@@ -469,7 +469,12 @@ test("the river only says the footbridge is gone, Bogdan names Zdzich", () => {
   assert.equal(api.dh({ f: { riverBlock: true } }, "zdzich"), false);
   assert.equal(api.dh({ f: { bogdanBridge: true } }, "zdzich"), true);
   let early = api.Zo({ f: { bogdan: true, cellarDone: true, riverBlock: true } });
-  assert.equal(early.zone, 2);
+  assert.equal(early.zone, 0);
+  assert.equal(early.x, 20);
+  assert.equal(early.y, 14);
+  assert.match(early.text, /Bogdan/);
+  let crossed = api.Zo({ f: { bogdan: true, cellarDone: true, riverBlock: true, spinacz: true } });
+  assert.equal(crossed.zone, 2);
   let told = api.Zo({ f: { bogdan: true, cellarDone: true, bogdanBridge: true } });
   assert.equal(told.zone, 0);
   assert.equal(told.x, 16);

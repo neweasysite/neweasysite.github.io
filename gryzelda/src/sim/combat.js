@@ -238,7 +238,7 @@ api.ph = function ph(e, t) {
           e.items.push({ kind: "root", x: t.x, y: t.y, v: 0, id: "root", taken: !1 }),
           api.ne(
             e,
-            "Kozacki Root pokonany! Token Root Access jest tw\xF3j. Wr\xF3\u0107 do Kryszta\u0142u w Serwerowni.",
+            "Kozacki Root pokonany! Token Root Access jest tw\xF3j, a krata do Serca Kolejki puszcza. Wr\xF3\u0107 do Kryszta\u0142u w Serwerowni.",
             4,
           ),
           api.Ct(e, 1.5, 1.5, t.x, t.y),
@@ -249,8 +249,8 @@ api.ph = function ph(e, t) {
           (e.layerDirty = !0),
           api.ne(
             e,
-            "Lichwa Lidia upad\u0142a \u2014 ale to nie koniec. Krata na po\u0142udniu sali puszcza: za ni\u0105 bije Serce Kolejki.",
-            4.5,
+            "Lichwa Lidia upad\u0142a, ale Token Root Access nie wypad\u0142. Eskalowa\u0142a go wy\u017Cej, do Kozackiego Roota. Krata na po\u0142udniu sali puszcza: za ni\u0105 bije Serce Kolejki.",
+            6,
           ),
           api.Ct(e, 1.4, 1.3, t.x, t.y),
           api.G(e, "win"))),

@@ -175,36 +175,65 @@ function fixAct23() {
   set(Q[5], 46, 17, "E");
   Q[5].gateFlag = "root";
   Q[5].gateHint = "Krata na wschodniej ścianie Serwerowni. Tabliczka: „Archiwum. Wstęp po zamknięciu sprawy.”";
-  // 15 Sala Eskalacji: południe zamknięte kratą, dopóki Lidia stoi
+  // 37 Archiwum Milczenia (v1.5.3): Serwerownia wychodzi na WSCHÓD, więc Archiwum ma wejście od ZACHODU
+  {
+    let z = Q[37];
+    rect(z, 10, 15, 11, 15, "#");
+    rect(z, 0, 7, 0, 8, ".");
+    z.exits = [{ x0: 0, y0: 7, x1: 0, y1: 8, to: 5, tx: 45, ty: 16 }];
+    let h = exitTo(Q[5], 37);
+    h.tx = 2;
+    h.ty = 7;
+  }
+  // 13 → 15: Kraina Nieumarłego wychodzi na WSCHÓD, więc Sala Eskalacji ma wejście od ZACHODU (v1.5.3)
+  // 15 Sala Eskalacji: wejście z zachodu, południe zamknięte kratą, dopóki Lidia stoi
   {
     let z = Q[15];
     z.gateFlag = "lich";
+    rect(z, 12, 0, 13, 1, "#");
+    rect(z, 0, 9, 1, 10, ".");
+    let w = exitTo(z, 13);
+    w.x0 = w.x1 = 0;
+    w.y0 = 9;
+    w.y1 = 10;
     rect(z, 20, 19, 21, 19, ".");
     rect(z, 20, 18, 21, 18, "E");
     let s = exitTo(z, 24);
     s.y0 = s.y1 = 19;
+    s.tx = 15;
+    s.ty = 2;
+    let h = exitTo(Q[13], 15);
+    h.tx = 2;
+    h.ty = 9;
   }
-  // 24 Serce Kolejki: bez niewidzialnego skrótu; brama na północ dopiero po Roocie
+  // 24 Serce Kolejki (v1.5.3): z Sali Eskalacji wchodzi się od PÓŁNOCY, Sala Roota leży na POŁUDNIU
+  // (krata na południu, otwiera się dopiero po Kozackim Roocie); wschód to Cmentarzysko.
   {
     let z = Q[24];
     z.gateFlag = "kozacki";
-    z.exits = z.exits.filter((e) => !(e.to === 25 && e.y0 === 2));
-    rect(z, 15, 0, 16, 0, ":");
-    rect(z, 15, 1, 16, 1, "E");
-    z.exits.push({ x0: 15, y0: 0, x1: 16, y1: 0, to: 25, tx: 12, ty: 17 });
+    z.exits = z.exits.filter((e) => e.to === 26);
+    rect(z, 15, 0, 16, 1, ":");
+    rect(z, 15, 22, 16, 22, "E");
+    rect(z, 15, 23, 16, 23, ":");
+    z.exits.push({ x0: 15, y0: 0, x1: 16, y1: 0, to: 15, tx: 20, ty: 17 });
+    z.exits.push({ x0: 15, y0: 23, x1: 16, y1: 23, to: 25, tx: 12, ty: 2 });
     rect(z, 31, 12, 31, 13, ".");
     let e = exitTo(z, 26);
     e.x0 = e.x1 = 31;
     rect(z, 15, 2, 16, 23, ":");
     rect(z, 17, 12, 31, 13, ":");
   }
-  // 25 Sala Roota: wejście od Przedpokoju, powrót do Serca za kratą
+  // 25 Sala Roota (v1.5.3): od Serca wchodzi się od PÓŁNOCY (krata na górze), Przedpokój leży na POŁUDNIU
   {
     let z = Q[25];
     z.gateFlag = "kozacki";
-    rect(z, 12, 18, 13, 18, "E");
-    rect(z, 12, 19, 13, 19, ":");
-    rect(z, 12, 0, 13, 17, ":");
+    rect(z, 12, 0, 13, 0, ":");
+    rect(z, 12, 1, 13, 1, "E");
+    rect(z, 12, 2, 13, 19, ":");
+    z.exits = [
+      { x0: 12, y0: 0, x1: 13, y1: 0, to: 24, tx: 15, ty: 21 },
+      { x0: 12, y0: 19, x1: 13, y1: 19, to: 29, tx: 11, ty: 2 },
+    ];
   }
   // 26 Cmentarzysko: wyjścia na krawędziach, tam gdzie kończą się drogi
   {
@@ -244,6 +273,8 @@ function fixAct23() {
     rect(z, 10, 0, 10, 1, "#");
     rect(z, 13, 0, 13, 1, "#");
     let n = exitTo(z, 25);
+    n.tx = 12;
+    n.ty = 17;
     n.x0 = 11;
     n.x1 = 12;
     rect(z, 11, 0, 12, 15, ":");
@@ -252,11 +283,30 @@ function fixAct23() {
   }
 }
 
+/* v1.5.3: każda krata (E) mówi przy zderzeniu, co ją otwiera. */
+const HINTS = {
+  15: "Krata do Serca Kolejki ani drgnie, dopóki Lichwa Lidia stoi na nogach.",
+  25: "Krata do Serca Kolejki jest zamknięta, dopóki Kozacki Root stoi.",
+  44: "Krata zagrody. Dwa kamienie trzeba wepchnąć na dwie płyty, a krata puści.",
+  45: "Krata siana. Belki są powiązane: pociągnij którąś, a krata pokaże wzór, który ma wyjść.",
+  49: "Zamknięte. Dźwignie w tej sali to otwierają, ale każda ciągnie za sobą sąsiadkę. Pociągnij, a krata pokaże wzór.",
+  51: "Krata wagi. Belki ustawiają się wedle wzoru. Pociągnij którąś, krata pokaże, jak ma wyglądać.",
+  54: "Krata kręgu. Trzy kamienie trzeba wepchnąć na trzy płyty.",
+  55: "Zamknięte. Dźwignie w tej sali to otwierają, ale ciągną jedna drugą. Pociągnij, a krata pokaże wzór.",
+  63: "Krata sali. Kamieni jest tyle, ile płyt. Wepchnij je wszystkie, a krata puści.",
+  64: "Krata sali. Kamieni jest tyle, ile płyt. Wepchnij je wszystkie, a krata puści.",
+  65: "Krata sali. Kamieni jest tyle, ile płyt. Wepchnij je wszystkie, a krata puści.",
+};
+api.gateHints = function gateHints() {
+  for (let id in HINTS) if (api.qe[id] && !api.qe[id].gateHint) api.qe[id].gateHint = HINTS[id];
+};
+
 api.fixWorld = function fixWorld() {
   buildPrzystan();
   buildChatkaWladka();
   fixOutdoor();
   fixAct23();
+  api.gateHints();
 };
 
 /* ---------- lądowanie: 2 kafelki na wprost wejścia ---------- */

@@ -137,7 +137,7 @@ api.plateCheck = function plateCheck(e, zone, tx, ty) {
   flag === "plate"
     ? (api.ne(e, "Płyta wciśnięta! Krata do Sali Kryształów się otwiera.", 3.2),
       api.Ct(e, 1.35, 1.3, 28 * api.T, 15 * api.T))
-    : (api.ne(e, "Kamienie siadły na płytach. Krata puszcza.", 3.2),
+    : (api.ne(e, flag === "kamienie" ? "Kamienie siadły na płytach. Krata zagrody puszcza, a na Zachodnich Polach coś zgrzytnęło: krata Skarbca też stoi otworem." : "Kamienie siadły na płytach. Krata puszcza.", flag === "kamienie" ? 5 : 3.2),
       api.Ct(e, 1.25, 1.1, tx * api.T, ty * api.T));
   (api.Bt(e, 3), api.G(e, "lever"));
 };

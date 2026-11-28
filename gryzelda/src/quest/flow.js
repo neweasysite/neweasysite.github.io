@@ -106,7 +106,7 @@ api.Zo = function Zo(e) {
                                             y: 14,
                                           }
                                         : {
-                                            text: "Akt 3: przez krat\u0119 na po\u0142udniu Sali Eskalacji do Serca Kolejki, stamt\u0105d wschodnim wyj\u015Bciem na Cmentarzysko Ticket\xF3w.",
+                                            text: "Akt 3: Lidia eskalowała Token Root do Kozackiego Roota. Droga: przez krat\u0119 na po\u0142udniu Sali Eskalacji do Serca Kolejki, stamt\u0105d wschodnim wyj\u015Bciem na Cmentarzysko Ticket\xF3w.",
                                             zone: 26,
                                             x: 20,
                                             y: 12,
@@ -230,6 +230,13 @@ api.Zo = function Zo(e) {
           zone: 2,
           x: 31,
           y: 30,
+        }
+    : e.f.riverBlock && !e.f.bogdanBridge && !e.f["sqd:kamMost"] && !e.f.spinacz
+      ? {
+          text: "Kładki na rzece nie ma. Wróć do mistrza Bogdana w Wiosce i powiedz mu, że nie da się przejść na wschód.",
+          zone: 0,
+          x: 20,
+          y: 14,
         }
     : e.f.bogdanBridge && !e.f["sqd:kamMost"]
       ? {

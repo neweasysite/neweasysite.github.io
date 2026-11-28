@@ -1156,6 +1156,10 @@ api.Qf = function Qf() {
                     ? p.f.audit
                       ? "Root i audyt zamkni\u0119te. Kolejka \u015Bpiewa z rado\u015Bci. Id\u017A, odpocznij \u2014 albo szukaj sekret\xF3w."
                       : "Root przyj\u0119ty, ale Archiwum Milczenia na wschodzie Serwerowni jeszcze warczy. AUDYT-BOT nie odpuszcza."
+                    : p.f.kozacki
+                      ? "Kozacki Root padł? To Token Root Access masz w kieszeni. Zanieś go do Kryształu w Serwerowni, tylko on go przyjmie."
+                      : p.f.lich
+                        ? "Lidia to była tylko eskalacja. Token Root Access poszedł z jej zgłoszeniem wyżej, do Kozackiego Roota. Przez kratę na południu Sali Eskalacji, Serce Kolejki i Cmentarzysko dojdziesz do jego Przedpokoju."
                     : p.f.act2
                       ? p.f.westDone && p.f.southDone
                         ? "Piotr i Basia podpisali. Portal w Call Center Cieni powinien \u015Bwieci\u0107. Nieumar\u0142y Support czeka."
@@ -1267,7 +1271,7 @@ api.Qf = function Qf() {
                             U())
                           : X === "undead"
                             ? (K(
-                                "Kraina Nieumar\u0142ego Supportu. Hold music na wieki. Lichwa Lidia trzyma Token Root Access. Bez treningu i ostrzenia u Wandy nawet nie pr\xF3buj.",
+                                "Kraina Nieumar\u0142ego Supportu. Hold music na wieki. Token Root Access wisi gdzieś na szczycie tej kolejki, a pierwsza stoi Lichwa Lidia. Bez treningu i ostrzenia u Wandy nawet nie pr\xF3buj.",
                               ),
                               B("", "Inne pytanie"),
                               U())
@@ -1900,7 +1904,7 @@ api.Qf = function Qf() {
       else if (m === "ghost")
         X === ""
           ? (K(
-              "By\u0142em agentem helpdesku. Teraz duchem. Hold music... nigdy nie milknie. Lichwa Lidia w Sali Eskalacji (wschód hubu) trzyma Token Root. Magini mo\u017Ce ode mnie wzi\u0105\u0107 Migni\u0119cie, Mr\xF3z i Barier\u0119.",
+              "By\u0142em agentem helpdesku. Teraz duchem. Hold music... nigdy nie milknie. Lichwa Lidia w Sali Eskalacji (wschód hubu) stoi na drodze do Tokenu Root. Sam Token jest wyżej w kolejce. Magini mo\u017Ce ode mnie wzi\u0105\u0107 Migni\u0119cie, Mr\xF3z i Barier\u0119.",
             ),
             B("lich", "Kim jest Lidia?"),
             B("how", "Jak przetrwa\u0107?"),
@@ -1920,7 +1924,7 @@ api.Qf = function Qf() {
                 B("", "Wr\xF3\u0107"))
               : X === "how" &&
                 (K(
-                  "Kapliczki tu dzia\u0142aj\u0105. Zombie wolne, ale bol\u0105. Telefony najpierw migaj\u0105. A Ostrze Eskalacji z Lichwy przebija tarcze \u2014 Wanda b\u0119dzie zazdrosna.",
+                  "Kapliczki tu dzia\u0142aj\u0105. Zombie wolne, ale bol\u0105. Telefony najpierw migaj\u0105. A Ostrze Eskalacji, które idzie w parze z Tokenem Root, przebija tarcze \u2014 Wanda b\u0119dzie zazdrosna.",
                 ),
                 B("", "Wr\xF3\u0107"));
       else if (m === "lidia")
@@ -5100,7 +5104,7 @@ api.Qf = function Qf() {
                                   : p.f.kozacki
                                     ? "Kozacki Root pad\u0142. Zanie\u015B Token do Kryszta\u0142u \u2014 dopiero wtedy \u015Bwiat b\u0119dzie uratowany."
                                     : p.f.lich
-                                      ? "Twist: Lichwa Lidia by\u0142a tylko eskalacj\u0105 Hold Music. Krata na po\u0142udniu Sali Eskalacji pu\u015Bci\u0142a \u2014 za ni\u0105 bije Serce Kolejki, a dalej Cmentarzysko i Przedpok\xF3j Kozackiego Roota."
+                                      ? "Twist: Lichwa Lidia by\u0142a tylko eskalacj\u0105 Hold Music, a Token Root Access eskalowa\u0142a wy\u017Cej, do Kozackiego Roota. Krata na po\u0142udniu Sali Eskalacji pu\u015Bci\u0142a \u2014 za ni\u0105 bije Serce Kolejki, a dalej Cmentarzysko i Przedpok\xF3j Kozackiego Roota."
                                       : "Kryszta\u0142 mrugn\u0105\u0142 tylko tymczasow\u0105 odpowiedzi\u0105. To nie koniec \u2014 wr\xF3\u0107 do Bogdana w Wiosce. On og\u0142osi Akt 2 i powie, kto trzyma klucze do portalu.",
                           }),
                           (0, api.h.jsxs)("div", {

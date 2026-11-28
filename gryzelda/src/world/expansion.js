@@ -202,7 +202,7 @@ function buildVault() {
   set(p, 8, 5, "H");
   p.gateFlag = "kamienie";
   p.gateHint =
-    "Krata Skarbca ani drgnie. Na tabliczce: „Wstęp tylko dla osób, które przesunęły już coś w życiu. Najlepiej kamień.”";
+    "Krata Skarbca ani drgnie. Na tabliczce: „Wstęp tylko dla osób, które przesunęły już coś w życiu. Najlepiej kamień.” Kredą dopisano: „Klucz to Kamienna Zagroda na Pastwisku za Płotem. Dwa kamienie, dwie płyty.”";
   p.npcs = [{ id: "kustosz", tx: 3, ty: 4 }];
   p.exits = [
     { x0: 5, y0: 8, x1: 5, y1: 8, to: 9, tx: 38, ty: 26 },
@@ -426,6 +426,7 @@ api.expandWorld = function expandWorld() {
   buildLoch();
   buildKreg();
   placeStamps();
+  api.gateHints && api.gateHints();
 };
 api.vaultZones = [62, 63, 64, 65, 66];
 api.vaultAct = 2;

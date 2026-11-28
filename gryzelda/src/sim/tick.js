@@ -666,7 +666,7 @@ api.yh = function yh(e, t, n) {
             (e.win = !0),
             (e.dirty = !0),
             (e.coins += 100),
-            api.ne(e, "Kryszta\u0142 Odpowiedzi: ROOT OK. Kolejka rozwi\u0105zana. Na zawsze. Premia za zamkni\u0119cie zg\u0142oszenia: +100 groszy.", 4),
+            api.ne(e, "Kryszta\u0142 Odpowiedzi: ROOT OK. Kolejka rozwi\u0105zana. Na zawsze. Premia za zamkni\u0119cie zg\u0142oszenia: +100 groszy. W Serwerowni puści\u0142a krata do Archiwum.", 5),
             api.G(e, "win"),
             api.se(e, l.x, l.y, "#6adf6a", 50, 120, 1))
           : e.f.won || ((e.f.won = !0), (e.win = !0), (e.dirty = !0), api.G(e, "win")),
