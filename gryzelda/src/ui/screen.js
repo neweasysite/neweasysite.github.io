@@ -1038,7 +1038,7 @@ api.Qf = function Qf() {
         name: "Hart Root",
         desc: "Ranga 1: +15% obra\u017Ce\u0144 i przebija tarcze jak Ostrze Eskalacji. Rangi 2 i 3: po +5%.",
         costs: api.forgeCosts.rootEdge,
-        need: "Token Root Access (po Lichwie).",
+        need: "Wymaga Tokenu Root Access.",
         ok: (m) => !!m.f.rootTok,
       },
     ].map((m) => Object.defineProperty(m, "cost", { get: () => m.costs[Math.min(2, p ? api.forgeRank(p, m.id) : 0)] })),
@@ -1676,7 +1676,7 @@ api.Qf = function Qf() {
                     B("", "Wr\xF3\u0107"))
                   : X === "gossip" &&
                     (K(
-                      p.f.boss
+                      p.f.won
                         ? "Podobno Kryszta\u0142 Odpowiedzi zn\xF3w dzia\u0142a. Ludzie dostaj\u0105 maile \u201ETwoje zg\u0142oszenie zosta\u0142o rozwi\u0105zane\u201D. P\u0142acz\u0105 ze szcz\u0119\u015Bcia."
                         : p.f.lever1
                           ? "Kupcy gadaj\u0105, \u017Ce za drzwiami w Ruinach stoi co\u015B, co m\xF3wi \u201Eprosz\u0119 czeka\u0107\u201D na okr\u0105g\u0142o."

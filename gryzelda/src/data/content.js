@@ -8,7 +8,7 @@ function wn(target, key, value) {
 }
 
 api.initData = function initData() {
-  ((api.mk = "v1.5.1"),
+  ((api.mk = "v1.5.2"),
     (api.T = 16),
     (api.oe = 320),
     (api.de = 180),
@@ -117,7 +117,7 @@ api.initData = function initData() {
       after: "kam2",
       ask: "Mam jeszcze si\u0142\u0119 na papierologi\u0119",
       offer:
-        "Pierwszy most Zdzicha stoi na głównej drodze. Wschodnia, ta niższa, dalej jest wodą. Składam wniosek, żeby i tam poszły deski, bez szukania ich po łące. Potrzebuję trzech załączników: opinii Naczelnika Piotra, harmonogramu od zegarmistrza Horacego z wieży i opinii środowiskowej od Pustelnika Mirka z Bagien. Potem komisja zada pytania kontrolne, a ja mam już za mało kawy we krwi.",
+        "Pierwszy most Zdzicha stoi na głównej drodze, tej górnej. Dolna droga przez łąkę, ta od południa, dalej kończy się na wodzie. Składam wniosek, żeby i tam poszły deski, bez szukania ich po łące. Potrzebuję trzech załączników: opinii Naczelnika Piotra, harmonogramu od zegarmistrza Horacego z wieży i opinii środowiskowej od Pustelnika Mirka z Bagien. Potem komisja zada pytania kontrolne, a ja mam już za mało kawy we krwi.",
       accept:
         "Kolejno\u015B\u0107 dowolna, byle wszystkie trzy. Mirek mieszka na Po\u0142udniowych Bagnach i rozmawia z lud\u017Ami raz w roku. Masz szcz\u0119\u015Bcie, ten rok jeszcze trwa.",
       prog: "Za\u0142\u0105czniki: {s}/3. Komisja czeka. Ja czekam na kaw\u0119.",
@@ -145,7 +145,7 @@ api.initData = function initData() {
       wrong:
         "Komisja kr\u0119ci nosem. Spr\xF3bujmy jeszcze raz od pocz\u0105tku, tym razem z kaw\u0105.",
       turn: "Mam za\u0142\u0105czniki, czas na komisj\u0119",
-      done: "Wniosek przyjęty. Na wschodniej drodze, tej niższej, stoi drugi most. Desek drugi raz nie nosisz, papier je położył. Masz 90 groszy i punkt. Awansowałaś na moją ulubioną petentkę.",
+      done: "Wniosek przyjęty. Na dolnej drodze, tej od południa łąki, stoi drugi most. Desek drugi raz nie nosisz, papier je położył. Masz 90 groszy i punkt. Awansowałaś na moją ulubioną petentkę.",
       reward: { c: 90, xp: 90, p: 1 },
       steps: [
         {
@@ -1136,7 +1136,7 @@ api.initData = function initData() {
         "Bo to ja miałem tę kładkę postawić z powrotem. Zgniła, została rzeka, a mistrz Bogdan i tak wysyła ludzi do Lasu Szeptów. Deski przygotowałem, ale w nocy wichura zwiała je z drogi. Na Łąkę Czekania idzie się ze wsi na wschód. Deski wylądowały w krzakach w północno-zachodnim rogu łąki, pod samymi drzewami, daleko od rzeki. Zanieś je Kamili. Ona podpisze, ja położę.",
       accept:
         "Z drogi ich nie zobaczysz. Wejdź na łąkę i idź w górę, pod drzewa, aż do samego rogu. Krzaki trzeba przyciąć. Jak Kamila podpisze, wróć do mnie. Dopiero wtedy kładę deski na głównej drodze.",
-      prog: "Deski leżą na drodze albo Kamila jeszcze nie stempluje.",
+      prog: "Deski dalej leżą w krzakach w rogu łąki albo Kamila jeszcze nie stempluje.",
       turn: "Kamila podpisała odbiór",
       done: "Podpis jest. Kładę trzy deski tam, gdzie droga urywała się na wodzie. Możesz iść. To nie jest most docelowy. To trzy deski.",
       reward: { c: 40, xp: 45 },

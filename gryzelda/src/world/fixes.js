@@ -169,6 +169,12 @@ function fixAct23() {
   // 5 Serwerownia: zachodnia przerwa w murze szersza niż wyjście
   set(Q[5], 0, 14, "#");
   set(Q[5], 0, 17, "#");
+  // 5 Serwerownia: przejście do Archiwum Milczenia za kratą, dopóki Kryształ nie przyjmie roota
+  // (teksty mówią, że „otworzyło się” po roocie; wcześniej Roma i AUDYT-BOT zdradzały finał)
+  set(Q[5], 46, 16, "E");
+  set(Q[5], 46, 17, "E");
+  Q[5].gateFlag = "root";
+  Q[5].gateHint = "Krata na wschodniej ścianie Serwerowni. Tabliczka: „Archiwum. Wstęp po zamknięciu sprawy.”";
   // 15 Sala Eskalacji: południe zamknięte kratą, dopóki Lidia stoi
   {
     let z = Q[15];

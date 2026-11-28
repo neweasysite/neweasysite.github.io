@@ -155,7 +155,7 @@ api.Ks = function Ks(e, t, n, i) {
       ((e.cut["hint:arch"] = !0),
       api.ne(
         e,
-        "Wschodnia \u015Bciana serwerowni pu\u015Bci\u0142a. Archiwum Milczenia czeka na audyt.",
+        "Wschodnia krata serwerowni pu\u015Bci\u0142a. Archiwum Milczenia czeka na audyt.",
         3.6,
       )),
     t === 44 &&
