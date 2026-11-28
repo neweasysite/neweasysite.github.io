@@ -427,6 +427,7 @@ api.expandWorld = function expandWorld() {
   buildKreg();
   placeStamps();
   api.gateHints && api.gateHints();
+  api.fixTransitions && api.fixTransitions();
 };
 api.vaultZones = [62, 63, 64, 65, 66];
 api.vaultAct = 2;

@@ -31,6 +31,8 @@ import "./ui/screen.js";
 import "./boot/helpers.js";
 import "./system/rest.js";
 import "./data/content.js";
+import "./world/transitions.js";
+import "./system/kamil.js";
 
 export function startGame(host) {
   api.h = { jsx, jsxs, Fragment };
