@@ -250,10 +250,10 @@ function pixText(c, s, x, y, col) {
   return w;
 }
 api.pixText = pixText;
-function signBoard(c, cx, top, lines, col, font, ink, pad = 3) {
+function signBoard(c, cx, top, lines, col, font, ink, pad = 3, forceFont = false) {
   /* tablica dopasowana do napisu: szerokość = najdłuższy wiersz + margines, więc napis nigdy nie wystaje.
      Domyślnie pikselowa czcionka 3×5 (ostra); gdy jakiegoś znaku w niej brak, zwykła czcionka. */
-  let pix = lines.every((l) => api.pixW(l) >= 0),
+  let pix = !forceFont && lines.every((l) => api.pixW(l) >= 0),
     lh = pix ? 7 : parseInt(font, 10) + 1;
   if (!pix) c.font = font;
   let tw = Math.ceil(Math.max(...lines.map((l) => (pix ? api.pixW(l) : c.measureText(l).width)))) + pad * 2,
@@ -296,9 +296,19 @@ function drawProp(c, p, e) {
       return;
     }
     case "welcome": {
-      let b = signBoard(c, x + 24, y - 12, ["WITAMY W", "CICHYCH WZGÓRZACH"], rustify("#3a6a4a", e), "5px monospace", "#e8e8d8");
-      o(c, "#5a4a3a", b.x + 3, y + 1, 2, 13);
-      o(c, "#5a4a3a", b.x + b.w - 5, y + 1, 2, 13);
+      /* v1.5.6d: napis w pierwotnym rozmiarze (zwykła czcionka 5 px, jak przed v1.5.6b), tablica dopasowana do napisu z marginesem,
+         dwie nogi od spodu tablicy do ziemi (z cieniem), cała tablica mieści się w duszku (nic nie jest obcinane) */
+      let top = y - 14,
+        b = signBoard(c, x + 24, top, ["WITAMY W", "CICHYCH WZGÓRZACH"], rustify("#3a6a4a", e), "5px monospace", "#e8e8d8", 4, true),
+        foot = y + 14,
+        l1 = b.x + 4,
+        l2 = b.x + b.w - 6;
+      o(c, "rgba(0,0,0,0.28)", l1 - 2, foot - 1, 6, 2);
+      o(c, "rgba(0,0,0,0.28)", l2 - 2, foot - 1, 6, 2);
+      o(c, "#1b1424", l1 - 1, top + b.h + 1, 4, foot - top - b.h - 1);
+      o(c, "#1b1424", l2 - 1, top + b.h + 1, 4, foot - top - b.h - 1);
+      o(c, "#6a5a48", l1, top + b.h + 1, 2, foot - top - b.h - 2);
+      o(c, "#6a5a48", l2, top + b.h + 1, 2, foot - top - b.h - 2);
       return;
     }
     case "barrier":
@@ -349,12 +359,23 @@ function drawProp(c, p, e) {
       o(c, "#3a3a40", x + 3, y + 7, 2, 6);
       o(c, "#3a3a40", x + 27, y + 7, 2, 6);
       return;
-    case "lamp":
-      o(c, "#3a3a40", x + 7, y - 18, 2, 32);
-      o(c, "#3a3a40", x + 7, y - 18, 7, 2);
-      o(c, "#e8e0a0", x + 12, y - 16, 3, 2);
-      o(c, "rgba(0,0,0,0.25)", x + 4, y + 12, 8, 3);
+    case "lamp": {
+      /* v1.5.6d: latarnia uliczna z lat 80.: wyższy słup z cokołem, wygięte ramię, klosz z żarówką.
+         Poświata i plama światła na ziemi rysuje co klatkę api.zoneOver (nad mgłą), więc latarnia jest widoczna z daleka. */
+      let ink = "#1b1424", pole = rustify("#4a4e56", e), hi = "#6a707a";
+      o(c, "rgba(0,0,0,0.3)", x + 2, y + 12, 12, 3);
+      o(c, ink, x + 4, y + 9, 8, 6);
+      o(c, pole, x + 5, y + 10, 6, 4);
+      o(c, ink, x + 6, y - 30, 4, 40);
+      o(c, pole, x + 7, y - 30, 2, 40);
+      o(c, hi, x + 7, y - 30, 1, 40);
+      o(c, ink, x + 6, y - 34, 12, 4);
+      o(c, pole, x + 7, y - 33, 10, 2);
+      o(c, ink, x + 13, y - 31, 8, 4);
+      o(c, "#2a2a30", x + 14, y - 31, 6, 2);
+      o(c, e && e.other ? "#c05040" : "#fff4c0", x + 14, y - 29, 6, 2);
       return;
+    }
     case "swings":
       o(c, "#5a5a60", x + 2, y - 12, 2, 26);
       o(c, "#5a5a60", x + 28, y - 12, 2, 26);
@@ -415,7 +436,8 @@ function wrapLayer() {
     n = n.filter((q) => !(q.kind.indexOf("furn:B") === 0 && propAt.has(q.tx + "," + q.ty)));
     for (let q of n) if (q.kind === "h") { let b = t.bld[q.tx + "," + q.ty]; b && ((q.y = q.ty * T - 22), (q.h = b.h * T + 30), (q.x = q.tx * T - 6), (q.w = b.w * T + (b.style === "stacja" ? 76 : 12)), (q.base = (q.ty + b.h - 1) * T + 10)); }
     for (let p of t.props || [])
-      n.push({ x: p.x * T - 4, y: p.y * T - 26, w: p.w * T + 8, h: p.h * T + 30, base: (p.y + p.h - 1) * T + 12, kind: "lm", tx: p.x, ty: p.y, lm: { townProp: p } });
+      /* v1.5.6d: duszek rekwizytu z dużym zapasem (±40 px w bok, 48 px w górę), żeby szerokie tablice, nogi i latarnie nie były obcinane przez ramkę */
+      n.push({ x: p.x * T - 40, y: p.y * T - 48, w: p.w * T + 80, h: p.h * T + 56, base: (p.y + p.h - 1) * T + 12, kind: "lm", tx: p.x, ty: p.y, lm: { townProp: p } });
     return n;
   };
   api.jh.townWrapped = !0;

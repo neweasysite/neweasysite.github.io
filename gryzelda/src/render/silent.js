@@ -132,21 +132,64 @@ function scene(c, t, r) {
   if (s.fa > 0) {
     c.save();
     c.globalAlpha = s.fa;
-    c.drawImage(api.Yp("filip_t", s.ffx, 0, s.t >= 2.4 ? frame : 0), Math.round(s.fx - 11), Math.round(s.fy - 24));
+    c.drawImage(api.Yp("filip_t", s.ffx, 0, s.fm ? frame : 0), Math.round(s.fx - 11), Math.round(s.fy - 24));
     c.restore();
   }
   if (s.ka > 0) {
     c.save();
     c.globalAlpha = s.ka;
-    c.drawImage(api.Yp("kamil", 1, 0, frame), Math.round(s.kx - 11), Math.round(s.ky - 24));
+    c.drawImage(api.Yp("kamil", 1, 0, s.km ? frame : 0), Math.round(s.kx - 11), Math.round(s.ky - 24));
     c.restore();
   }
 }
+/* v1.5.6d: latarnie uliczne świecą nad mgłą: miękka poświata wokół klosza i plama światła na ziemi, lekkie migotanie.
+   W Innym Świecie światło jest czerwonawe i mruga mocniej. */
+function lampGlow(c, t, a, r) {
+  let G = c.createRadialGradient ? 1 : 0;
+  for (let p of a.props || []) {
+    if (p.k !== "lamp") continue;
+    let bx = p.x * T + 17,
+      by = p.y * T - 28,
+      fl = t.other ? (Math.sin(r * 23 + p.x) > 0.6 ? 0.35 : 1) : 0.92 + 0.08 * Math.sin(r * 7 + p.x * 3),
+      col = t.other ? "255,90,60" : "255,236,170";
+    c.save();
+    if (G) {
+      let g = c.createRadialGradient(bx, by, 1, bx, by, 30);
+      g.addColorStop(0, "rgba(" + col + "," + (0.85 * fl).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(" + col + ",0)");
+      c.fillStyle = g;
+      c.fillRect(bx - 30, by - 30, 60, 60);
+      let gy = p.y * T + 14,
+        g2 = c.createRadialGradient(bx, gy, 2, bx, gy, 34);
+      g2.addColorStop(0, "rgba(" + col + "," + (0.45 * fl).toFixed(3) + ")");
+      g2.addColorStop(1, "rgba(" + col + ",0)");
+      c.fillStyle = g2;
+      c.beginPath();
+      c.ellipse(bx, gy, 34, 16, 0, 0, Math.PI * 2);
+      c.fill();
+      /* snop od klosza w dół */
+      c.globalAlpha = 0.2 * fl;
+      c.fillStyle = "rgb(" + col + ")";
+      c.beginPath();
+      c.moveTo(bx - 3, by + 2);
+      c.lineTo(bx + 3, by + 2);
+      c.lineTo(bx + 22, gy);
+      c.lineTo(bx - 22, gy);
+      c.closePath();
+      c.fill();
+    }
+    c.globalAlpha = fl;
+    o(c, t.other ? "#ff8060" : "#fffbe0", bx - 3, by - 1, 6, 2);
+    c.restore();
+  }
+}
+api.lampGlow = lampGlow;
 /* rozproszona mgła nad scenką: Filip znika w niej, a nie po prostu blednie */
 const prevZO = api.zoneOver;
 api.zoneOver = function zoneOver(c, t, a, r) {
   prevZO && prevZO(c, t, a, r);
-  if (t.cs && t.cs.t > 2.6) {
+  a.town && a.outdoor && lampGlow(c, t, a, r);
+  if (t.cs && t.cs.b >= 2) {
     c.fillStyle = "rgba(200,204,210,0.22)";
     for (let k = 0; k < 4; k++) (c.beginPath(), c.ellipse(t.cs.fx + 10 + k * 14, t.cs.fy - 8 + Math.sin(r + k) * 4, 26, 14, 0, 0, Math.PI * 2), c.fill());
   }
@@ -157,7 +200,7 @@ api.screenOver = function screenOver(c, t, a, r) {
   let W = api.oe,
     H = api.de;
   if (t.cs) {
-    let k = Math.min(1, t.cs.t / 0.6, Math.max(0, (8.6 - t.cs.t) / 0.6));
+    let k = Math.min(1, t.cs.t / 0.6, Math.max(0, ((api.CS_TOTAL || 15.6) - t.cs.t) / 0.6));
     (o(c, "#000", 0, 0, W, Math.round(18 * k)), o(c, "#000", 0, H - Math.round(18 * k), W, Math.round(18 * k)));
     return;
   }
@@ -246,8 +289,8 @@ const prevRh = api.Rh;
 api.Rh = function Rh(c, t, s) {
   prevRh(c, t, s);
   if (!t || !t.cs || t.cs.t <= 0.5) return;
-  (c.save(), (c.font = "7px monospace"), (c.textAlign = "center"), (c.fillStyle = "rgba(0,0,0,0.6)"), c.fillRect(api.oe / 2 - 52, 3, 104, 11));
-  ((c.fillStyle = "rgba(230,230,230,0.85)"), c.fillText("Pomiń: atak / spacja", api.oe / 2, 11), c.restore());
+  (c.save(), (c.font = "7px monospace"), (c.textAlign = "center"), (c.fillStyle = "rgba(0,0,0,0.6)"), c.fillRect(api.oe / 2 - 74, 3, 148, 11));
+  ((c.fillStyle = "rgba(230,230,230,0.85)"), c.fillText("Dalej: atak / spacja · Pomiń: unik", api.oe / 2, 11), c.restore());
 };
 
 /* v1.5.6b: wycięte ikony przedmiotów. Większość ikon (klucz, kawa, notatki, przedmioty zadań…) rysowała najpierw

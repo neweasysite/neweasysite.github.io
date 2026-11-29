@@ -48,6 +48,7 @@ function bus(a) {
   dl.connect(wet);
   wet.connect(out);
   out.connect(a.master);
+  a.cwOut = out;
   a.cwBus = lp;
   return lp;
 }
@@ -142,6 +143,17 @@ api.cwTick = function cwTick(a) {
 api.cwSfx = function cwSfx(a, t) {
   if (!a || !a.ctx || !a.sfx) return;
   let now = a.ctx.currentTime;
+  if (t.indexOf("estep:") === 0) {
+    /* v1.5.6d: cichy, stłumiony krok chodzącego potwora (szum przez dolnoprzepustowy, 40–70 ms) */
+    let [, gs, m] = t.split(":"),
+      g = Math.max(0, Math.min(1, parseFloat(gs) || 0));
+    if (g <= 0) return;
+    let f = m === "heavy" ? 160 : m === "light" ? 520 : 260,
+      len = m === "heavy" ? 0.07 : m === "light" ? 0.035 : 0.05;
+    hiss(a, now, 0.3 * g, len, f * (0.9 + Math.random() * 0.2));
+    return;
+  }
+  if (t.indexOf("radio:") === 0) return radioLevel(a, Math.max(0, Math.min(1, parseFloat(t.slice(6)) || 0)));
   if (t === "static" || t.indexOf("static:") === 0) {
     /* v1.5.6b: szum radia był ~25 dB cichszy od innych efektów (gain 0,06 na szumie po filtrze pasmowym) i ginął,
        zwłaszcza w głośniku telefonu. Teraz: głośność 0,55–1,7 zależna od bliskości potwora, dłuższy szum + trzaski. */
@@ -162,4 +174,65 @@ api.cwSfx = function cwSfx(a, t) {
     for (let k = 0; k < 9; k++) a.tone(k % 2 ? 1580 : 1250, 0.05, "square", 0.05 * g, k * 0.044);
     return;
   }
+};
+
+/* v1.5.6d: radio jak w Silent Hill. Wcześniej co 0,16–1,1 s leciał osobny „puff” szumu z szybkim wygaszaniem,
+   co przy zbliżaniu się potwora brzmiało jak rytmiczne „ha-ha-ha” (śmiech), a muzyka szła obok bez ściszenia.
+   Teraz: jeden ciągły szum (pętla 2 s, filtr górno- i pasmowoprzepustowy jak głośniczek radia), głośność płynnie
+   z bliskości potwora, na to nieregularne trzaski i krótkie „zrywy” sygnału; muzyka miasteczka ścisza się, gdy radio szumi. */
+function radioNoise(a) {
+  if (a._rnz) return a._rnz;
+  let sr = a.ctx.sampleRate,
+    b = a.ctx.createBuffer(1, Math.floor(sr * 2), sr),
+    d = b.getChannelData(0),
+    last = 0;
+  /* lekko „brązowiony” biały szum: mniej syczenia, więcej trzeszczenia */
+  for (let i = 0; i < d.length; i++) ((last = last * 0.35 + (Math.random() * 2 - 1) * 0.65), (d[i] = last));
+  return (a._rnz = b);
+}
+function radioChain(a) {
+  if (a._radio) return a._radio;
+  let x = a.ctx,
+    src = x.createBufferSource(),
+    hp = x.createBiquadFilter(),
+    bp = x.createBiquadFilter(),
+    g = x.createGain();
+  src.buffer = radioNoise(a);
+  src.loop = !0;
+  hp.type = "highpass";
+  hp.frequency.value = 450;
+  bp.type = "bandpass";
+  bp.frequency.value = 2300;
+  bp.Q.value = 0.55;
+  g.gain.value = 0;
+  src.connect(hp);
+  hp.connect(bp);
+  bp.connect(g);
+  g.connect(a.master);
+  src.start();
+  return (a._radio = { src, bp, g, k: 0 });
+}
+function radioLevel(a, k) {
+  let r = radioChain(a),
+    now = a.ctx.currentTime;
+  r.k = k;
+  r.at = now;
+  /* ciągły szum: od cichego na granicy zasięgu do głośnego tuż przy potworze */
+  r.g.gain.setTargetAtTime(k > 0 ? 0.35 + 1.25 * k : 0, now, 0.12);
+  /* delikatne pływanie strojenia (powolne, bez rytmu) */
+  r.bp.frequency.setTargetAtTime(1900 + Math.random() * 900, now, 0.6);
+  /* muzyka ścisza się pod szum (do ~30% przy samym potworze) i wraca, gdy cisza */
+  a.cwOut && a.cwOut.gain.setTargetAtTime(0.9 * (1 - 0.7 * k), now, 0.25);
+  if (k <= 0) return;
+  /* trzaski: nieregularne, gęstsze, im bliżej */
+  let n = Math.random() < 0.35 + 0.6 * k ? 1 + Math.floor(Math.random() * (1 + 3 * k)) : 0;
+  for (let q = 0; q < n; q++) hiss(a, now + Math.random() * 0.1, (0.5 + Math.random() * 0.7) * (0.6 + k), 0.008 + Math.random() * 0.014, 2500 + Math.random() * 2500);
+  /* czasem krótki zryw sygnału (głośniejszy, niższy) */
+  Math.random() < 0.05 + 0.12 * k && hiss(a, now + Math.random() * 0.1, 0.6 + 0.8 * k, 0.09 + Math.random() * 0.1, 1100 + Math.random() * 600);
+}
+api.cwRadioLevel = radioLevel;
+/* strażnik: gdy gra przestaje podawać poziom (pauza, menu, karta w tle), szum gaśnie sam po 0,4 s */
+api.cwRadioWatch = function (a) {
+  let r = a && a._radio;
+  r && r.k > 0 && a.ctx && a.ctx.currentTime - (r.at || 0) > 0.4 && radioLevel(a, 0);
 };

@@ -568,45 +568,86 @@ api.Ks = function Ks(e, t, n, i) {
   if (t === 77 && !e.f.introCW && !e.cs) startScene(e);
 };
 
-/* ---------- scenka: Filip znika we mgle, Kamil biegnie za nim ---------- */
+/* ---------- scenka: Filip znika we mgle, Kamil biegnie za nim ----------
+   v1.5.6d: dłuższa (~15,6 s zamiast 8,6 s), kamera bliżej (zoom 1,5), każda kwestia stoi co najmniej 3,4 s
+   (tap/atak = dalej, ale nie wcześniej niż po 1 s; unik/umiejętność = pomiń całość).
+   Trasa biegu kończy się przed pierwszym autem na Rogatkach (auto w (18,13)), więc nikt nie wbiega „pod” samochód:
+   postacie scenki są rysowane pod warstwą rekwizytów, a wcześniej Kamil biegł aż do x≈25 przez auto. */
+const BEATS = [2.4, 3.4, 3.4, 2.2, 4.2];
+api.CS_BEATS = BEATS;
+api.CS_TOTAL = BEATS.reduce((a, b) => a + b, 0);
+const CS_ZOOM = 1.5;
+api.CS_ZOOM = CS_ZOOM;
 function startScene(e) {
   let px = e.px,
     py = e.py;
-  e.cs = { t: 0, px, py, fx: px + 150, fy: py - 6, kx: px - 40, ky: py + 12, said: 0 };
+  e.cs = { t: 0, b: 0, bt: 0, px, py, fx: px + 130, fy: py - 4, kx: px - 44, ky: py + 6, said: 0, fa: 0, ka: 0, ffx: -1, fm: 0, km: 0 };
   api.G(e, "mus:filip");
 }
 function endScene(e) {
+  let c = e.cs;
   e.cs = null;
   ((e.f.introCW = !0), (e.f.filipReveal = !0), (e.dirty = !0));
   api.Ct(e, 1, 0.01, -1, -1);
-  say(e, api.introLine ? api.introLine(e) : "Gryzelda: „Filip?”", 5.5);
+  /* kwestia Gryzeldy: jeśli scenkę pominięto przed nią, pokaż ją teraz; jeśli już była, zostaw ją jeszcze chwilę */
+  say(e, api.introLine ? api.introLine(e) : "Gryzelda: „Filip?”", c && c.b >= 4 ? 2.4 : 5.5);
+}
+function beatStart(e, c) {
+  let b = c.b;
+  if (b === 1) say(e, "Kamil: „Filip?! Filip, to ty?!”", BEATS[1] + 0.4), api.G(e, "dash");
+  if (b === 2) say(e, "Kamil: „FILIP! Czekaj! To ja, tata!”", BEATS[2] + 0.4);
+  if (b === 4) say(e, api.introLine ? api.introLine(e) : "Gryzelda: „Filip?”", BEATS[4] + 0.6);
 }
 const BLANK = { jx: 0, jy: 0, l: !1, r: !1, u: !1, d: !1 };
+api.sceneTick = sceneTick;
 function sceneTick(e, t, n, prev) {
   let c = e.cs;
   c.t += n;
-  let skip = c.t > 0.5 && t && (t.atk || t.talk || t.dash || t.skill);
+  c.bt += n;
+  let next = c.bt > 1.0 && t && (t.atk || t.talk),
+    skip = c.t > 0.5 && t && (t.dash || t.skill);
   t && ((t.atk = !1), (t.talk = !1), (t.dash = !1), (t.skill = !1), (t.swap = !1));
   let en = e.enemies;
   e.enemies = [];
   prev(e, BLANK, n);
   e.enemies = en;
   ((e.px = c.px), (e.py = c.py), (e.inv = Math.max(e.inv, 0.3)));
-  if (skip || c.t > 8.6) return endScene(e);
-  let s = c.t,
-    camX = s < 6.4 ? c.fx - 30 : c.px,
-    camY = s < 6.4 ? c.fy : c.py;
-  api.Ct(e, 1.08, 0.2, camX, camY);
-  /* Filip stoi, patrzy, potem ucieka w prawo i rozpływa się */
-  c.fa = s < 2.8 ? 1 : Math.max(0, 1 - (s - 2.8) / 1.4);
-  c.ffx = s < 2.4 ? -1 : 1;
-  s >= 2.4 && (c.fx += 70 * n);
-  /* Kamil wbiega z lewej, mija Gryzeldę i biegnie za synem */
-  if (s >= 2.0) c.kx += (s < 5.4 ? 105 : 80) * n;
-  c.ka = s < 2.0 ? 0 : s < 5.6 ? 1 : Math.max(0, 1 - (s - 5.6) / 0.9);
-  if (s > 1.9 && c.said < 1) ((c.said = 1), api.Ne(e, c.fx, c.fy - 26, "?", "#ffffff"));
-  if (s > 3.0 && c.said < 2) ((c.said = 2), say(e, "Kamil: „Filip?! Filip, to ty?!”", 2.6), api.G(e, "dash"));
-  if (s > 4.9 && c.said < 3) ((c.said = 3), say(e, "Kamil: „FILIP! Czekaj! To ja, tata!”", 2.4));
+  if (skip) return endScene(e);
+  if (next || c.bt >= BEATS[c.b]) {
+    c.b++;
+    c.bt = 0;
+    if (c.b >= BEATS.length) return endScene(e);
+    beatStart(e, c);
+  }
+  let b = c.b,
+    bt = c.bt,
+    FMAX = c.px + 215,
+    KMAX = c.px + 185,
+    KSTOP = c.px + 40;
+  c.fm = 0;
+  c.km = 0;
+  if (b === 0) {
+    c.fa = Math.min(1, bt / 0.8);
+    c.ffx = -1;
+    bt > 1.0 && c.said < 1 && ((c.said = 1), api.Ne(e, c.fx, c.fy - 26, "?", "#ffffff"));
+  } else if (b === 1) {
+    c.fa = 1;
+    c.ka = 1;
+    if (c.kx < KSTOP) ((c.kx = Math.min(KSTOP, c.kx + 110 * n)), (c.km = 1));
+  } else if (b >= 2) {
+    c.ka = c.ka || 1;
+    c.ffx = 1;
+    let run = b === 2 ? bt : BEATS[2] + bt;
+    c.fx < FMAX && ((c.fx = Math.min(FMAX, c.fx + 60 * n)), (c.fm = 1));
+    c.kx < KSTOP && (c.kx = KSTOP);
+    run > 0.6 && c.kx < KMAX && ((c.kx = Math.min(KMAX, c.kx + 75 * n)), (c.km = 1));
+    if (b === 3) ((c.fa = Math.max(0, 1 - bt / 1.4)), (c.ka = Math.max(0, 1 - bt / 1.8)));
+    if (b >= 4) ((c.fa = 0), (c.ka = 0));
+  }
+  /* kamera: w trakcie akcji między Gryzeldą a Filipem, na koniec na Gryzeldzie */
+  let camX = b < 4 ? (c.px + Math.min(c.fx, c.px + 170)) / 2 + 10 : c.px,
+    camY = b < 4 ? c.py - 4 : c.py;
+  api.Ct(e, CS_ZOOM, 0.25, camX, camY);
 }
 
 /* ---------- co klatkę: latarka, radio, scenka, muzyka ---------- */
@@ -622,10 +663,11 @@ function patchAudio() {
       m !== this.cwMode && ((this.cwMode = m), (this.cwStep = 0));
       return;
     }
-    if (t === "static" || t.indexOf("static:") === 0 || t === "alarm" || t === "ring" || t.indexOf("ring:") === 0) return this.sfx && this.ctx && api.cwSfx && api.cwSfx(this, t);
+    if (t.indexOf("radio:") === 0 || t.indexOf("estep:") === 0 || t === "static" || t.indexOf("static:") === 0 || t === "alarm" || t === "ring" || t.indexOf("ring:") === 0) return this.sfx && this.ctx && api.cwSfx && api.cwSfx(this, t);
     return play.call(this, t);
   };
   P.tick = function () {
+    api.cwRadioWatch && api.cwRadioWatch(this);
     if (this.cwMode && this.cwMode !== "none") {
       if (!this.ctx || !this.music || this.ctx.state !== "running") return;
       return api.cwTick && api.cwTick(this);
@@ -711,8 +753,9 @@ api.yh = function yh(e, t, n) {
     e.radK = d < 170 ? 1 - d / 170 : 0;
     e.radT = (e.radT || 0) - n;
     /* v1.5.6b: szum co 1,1 s z daleka, prawie ciągły tuż przy potworze; głośność rośnie z bliskością */
-    if (e.radK > 0 && e.radT <= 0) ((e.radT = Math.max(0.16, 1.1 - e.radK * 0.95)), api.G(e, "static:" + e.radK.toFixed(2)));
-  }
+    /* v1.5.6d: zamiast pojedynczych „puffów” szumu (brzmiały jak śmiech) poziom ciągłego szumu co 0,1 s; muzyka ścisza się pod szum */
+    if (e.radT <= 0 && (e.radK > 0 || (e._radSent || 0) > 0)) ((e.radT = 0.1), (e._radSent = e.radK), api.G(e, "radio:" + e.radK.toFixed(2)));
+  } else if ((e._radSent || 0) > 0) ((e._radSent = 0), api.G(e, "radio:0"));
   /* dzwoniące budki telefoniczne (v1.5.6b): dzwonią co 5 s dwa razy po 0,4 s (dwa „drrr”, dźwięk dokładnie wtedy, gdy nad budką widać DRRR), słychać je z daleka,
      a głośność rośnie, im bliżej budki (zasięg 9 kratek, z 2 kratek prawie pełna głośność) */
   if (Z && Z.town && Z.props) {

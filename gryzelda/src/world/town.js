@@ -152,8 +152,9 @@ function build77() {
   prop(z, "pump", 17, 9);
   prop(z, "pylon", 21, 7);
   prop(z, "welcome", 4, 17, 3, 1);
-  /* v1.5.6c: latarnia uliczna przy wjeździe do miasteczka (od strony Latarni, zachodnia brama) */
-  prop(z, "lamp", 3, 11);
+  /* v1.5.6d: latarnia uliczna tuż przy miejscu wejścia (zachodnia brama od Latarni), po południowej stronie drogi przy tablicy;
+     w v1.5.6c stała w (3,11), przy górnej krawędzi ekranu pod paskiem z nazwą miejsca i ginęła we mgle */
+  prop(z, "lamp", 2, 16);
   // radiowóz Celiny, kapliczka, porzucone auta
   prop(z, "police", 27, 17, 2, 1, { dir: "l" });
   set(z, 32, 19, "H");
