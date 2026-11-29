@@ -2531,7 +2531,16 @@ api.Qf = function Qf() {
         },
       });
   let pokeTitle = () => {
-      if (godAsk || godHot) return;
+      if (godAsk) return;
+      if (godHot) {
+        let g0 = godTap.current;
+        if (++g0.n >= 3) {
+          g0.n = 0;
+          let msg = "Tryb boga już jest włączony. W grze: Menu, Postać, sekcja Tryb boga.";
+          M === "menu" ? q(msg) : p && (api.ne(p, msg, 3.2), xt());
+        }
+        return;
+      }
       let g = godTap.current;
       g.n++;
       g.n >= 7 && ((g.n = 0), setGodPw(""), setGodBad(""), setGodAsk(!0));
@@ -2544,11 +2553,84 @@ api.Qf = function Qf() {
           setGodAsk(!1),
           setGodPw(""),
           setGodBad(""),
-          q("Tryb boga włączony. W grze: menu, Postać."));
+          M === "menu"
+            ? q("Tryb boga włączony. W grze: menu, Postać.")
+            : p && (api.godBind(p), api.ne(p, "Tryb boga włączony. Sekcja Tryb boga jest niżej w zakładce Postać.", 3.4), xt()));
         return;
       }
       setGodBad("Nie pasuje.");
     },
+    godModal = () =>
+(0, api.h.jsxs)("div", {
+                        style: {
+                          position: "fixed",
+                          left: "50%",
+                          top: "38%",
+                          transform: "translate(-50%, -50%)",
+                          width: "min(360px, calc(100% - 28px))",
+                          padding: 12,
+                          background: "rgba(32,21,46,0.97)",
+                          boxShadow: Vs(E.woodL, E.woodD),
+                          pointerEvents: "auto",
+                          zIndex: 60,
+                          display: "grid",
+                          gap: 8,
+                          boxSizing: "border-box",
+                        },
+                        children: [
+                          (0, api.h.jsx)("div", {
+                            style: { ...Za, fontSize: 16 },
+                            children: "Hasło",
+                          }),
+                          (0, api.h.jsx)("input", {
+                            ref: godIn,
+                            value: godPw,
+                            maxLength: 32,
+                            onChange: (m) => {
+                              (setGodPw(m.target.value), godBad && setGodBad(""));
+                            },
+                            onKeyDown: (m) => {
+                              (m.stopPropagation(), m.key === "Enter" && (m.preventDefault(), sealTitle()));
+                            },
+                            style: {
+                              width: "100%",
+                              boxSizing: "border-box",
+                              minHeight: 48,
+                              padding: "10px 12px",
+                              border: "none",
+                              boxShadow: `inset 0 0 0 2px ${E.gold}, 0 0 0 2px ${E.ink}`,
+                              background: E.ink,
+                              color: E.text,
+                              fontSize: 18,
+                              fontWeight: 700,
+                              fontFamily: Ft,
+                              userSelect: "text",
+                            },
+                          }),
+                          godBad &&
+                            (0, api.h.jsx)("div", {
+                              style: { ...Lt, color: "#ff9aa8" },
+                              children: godBad,
+                            }),
+                          (0, api.h.jsxs)("div", {
+                            style: { display: "flex", gap: 8, justifyContent: "flex-end" },
+                            children: [
+                              (0, api.h.jsx)("button", {
+                                style: { ...Ti, margin: 0, minHeight: 44 },
+                                onClick: () => {
+                                  (setGodAsk(!1), setGodPw(""), setGodBad(""));
+                                },
+                                children: "Anuluj",
+                              }),
+                              (0, api.h.jsx)("button", {
+                                style: { ...Ut, margin: 0, minHeight: 44 },
+                                onClick: sealTitle,
+                                children: "Wejdź",
+                              }),
+                            ],
+                          }),
+                        ],
+                      }),
     godBump = (kind, key, dir) => {
       if (!p || !godHot) return;
       if (kind === "st") {
@@ -2718,6 +2800,7 @@ api.Qf = function Qf() {
           children: (0, api.h.jsxs)("div", {
             style: { position: "relative", width: "100%", height: "100%", pointerEvents: "none" },
             children: [
+              godAsk && M !== "menu" && godModal(),
               M === "play" &&
                 (0, api.h.jsxs)(api.h.Fragment, {
                   children: [
@@ -3183,77 +3266,7 @@ api.Qf = function Qf() {
                 (0, api.h.jsxs)("div", {
                   style: { ...na("end"), pointerEvents: "none" },
                   children: [
-                    godAsk &&
-                      (0, api.h.jsxs)("div", {
-                        style: {
-                          position: "absolute",
-                          left: "50%",
-                          top: "38%",
-                          transform: "translate(-50%, -50%)",
-                          width: "min(360px, calc(100% - 28px))",
-                          padding: 12,
-                          background: "rgba(32,21,46,0.97)",
-                          boxShadow: Vs(E.woodL, E.woodD),
-                          pointerEvents: "auto",
-                          zIndex: 5,
-                          display: "grid",
-                          gap: 8,
-                          boxSizing: "border-box",
-                        },
-                        children: [
-                          (0, api.h.jsx)("div", {
-                            style: { ...Za, fontSize: 16 },
-                            children: "Hasło",
-                          }),
-                          (0, api.h.jsx)("input", {
-                            ref: godIn,
-                            value: godPw,
-                            maxLength: 32,
-                            onChange: (m) => {
-                              (setGodPw(m.target.value), godBad && setGodBad(""));
-                            },
-                            onKeyDown: (m) => {
-                              (m.stopPropagation(), m.key === "Enter" && (m.preventDefault(), sealTitle()));
-                            },
-                            style: {
-                              width: "100%",
-                              boxSizing: "border-box",
-                              minHeight: 48,
-                              padding: "10px 12px",
-                              border: "none",
-                              boxShadow: `inset 0 0 0 2px ${E.gold}, 0 0 0 2px ${E.ink}`,
-                              background: E.ink,
-                              color: E.text,
-                              fontSize: 18,
-                              fontWeight: 700,
-                              fontFamily: Ft,
-                              userSelect: "text",
-                            },
-                          }),
-                          godBad &&
-                            (0, api.h.jsx)("div", {
-                              style: { ...Lt, color: "#ff9aa8" },
-                              children: godBad,
-                            }),
-                          (0, api.h.jsxs)("div", {
-                            style: { display: "flex", gap: 8, justifyContent: "flex-end" },
-                            children: [
-                              (0, api.h.jsx)("button", {
-                                style: { ...Ti, margin: 0, minHeight: 44 },
-                                onClick: () => {
-                                  (setGodAsk(!1), setGodPw(""), setGodBad(""));
-                                },
-                                children: "Anuluj",
-                              }),
-                              (0, api.h.jsx)("button", {
-                                style: { ...Ut, margin: 0, minHeight: 44 },
-                                onClick: sealTitle,
-                                children: "Wejdź",
-                              }),
-                            ],
-                          }),
-                        ],
-                      }),
+                    godAsk && godModal(),
                     Vi === "" &&
                       (0, api.h.jsxs)("div", {
                         style: {
@@ -3335,6 +3348,15 @@ api.Qf = function Qf() {
                             },
                             onClick: Fs,
                             children: ["\u26F6 ", fd],
+                          }),
+                          (0, api.h.jsx)("button", {
+                            type: "button",
+                            "aria-label": "Wersja gry",
+                            style: { ...Ti, flex: "0 0 auto", width: "100%", minHeight: 28, padding: "2px 8px", fontSize: 11, margin: 0, opacity: 0.6, background: "transparent", boxShadow: "none" },
+                            onClick: (m) => {
+                              (m.stopPropagation(), pokeTitle());
+                            },
+                            children: "Gryzelda " + api.mk,
                           }),
                           O &&
                             (0, api.h.jsx)("div", {
@@ -3901,6 +3923,16 @@ api.Qf = function Qf() {
                                     ],
                                   }),
                                 ),
+                                !godHot &&
+                                  (0, api.h.jsx)("button", {
+                                    type: "button",
+                                    "aria-label": "Wersja gry",
+                                    style: { ...Ti, width: "100%", minHeight: 28, padding: "2px 8px", fontSize: 11, margin: "4px 0", opacity: 0.6, background: "transparent", boxShadow: "none" },
+                                    onClick: (m) => {
+                                      (m.stopPropagation(), pokeTitle());
+                                    },
+                                    children: "Gryzelda " + api.mk,
+                                  }),
                                 godHot &&
                                   Ee(
                                     "Tryb boga",
