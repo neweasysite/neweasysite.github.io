@@ -81,16 +81,8 @@ function drawBuilding(c, e, z, tx, ty, b) {
   if (b.lock && !api.lockOk(e, b.lock)) (o(c, "#1b1424", cx - 3, dy + 5, 6, 6), o(c, "#c0a040", cx - 2, dy + 6, 4, 4), o(c, "#1b1424", cx - 1, dy + 7, 2, 2));
   // szyld nad drzwiami
   if (b.sign) {
-    let tw = Math.min(w - 4, b.sign.length * 4 + 6);
-    o(c, "#1b1424", cx - (tw >> 1) - 1, dy - 12, tw + 2, 9);
-    o(c, rustify(s.sign, e), cx - (tw >> 1), dy - 11, tw, 7);
-    c.font = "6px monospace";
-    c.textAlign = "center";
-    c.textBaseline = "top";
-    c.fillStyle = "#1b1424";
-    c.fillText(b.sign, cx, dy - 11);
-    c.textAlign = "left";
-    c.textBaseline = "alphabetic";
+    /* szyld: szerokość z długości napisu; gdy szyld nie mieści się na ścianie, mniejsza czcionka */
+    signBoard(c, cx, dy - 12, [b.sign], rustify(s.sign, e), "5px monospace", "#1b1424");
   }
   if (b.style === "szpital") (o(c, "#f0f0f0", cx - 4, y - 8, 8, 8), o(c, "#c02a2a", cx - 1, y - 7, 2, 6), o(c, "#c02a2a", cx - 3, y - 5, 6, 2));
   if (b.style === "stacja") (o(c, "#a33b2b", x + w, y + 4, 4 * T, 4), o(c, "#e8e0c8", x + w, y + 8, 4 * T, 2), o(c, "#6a6a70", x + w + 4 * T - 4, y + 4, 3, 3 * T));
@@ -112,113 +104,87 @@ function deadTree(c, z, tx, ty, e) {
 }
 
 /* ---------- rekwizyty (auta, dystrybutory, latarnie) ---------- */
-/* v1.5.6: auta w czterech ustawieniach (bokiem w prawo/lewo, przodem, tyłem) + przechylone wraki.
+/* v1.5.6b: auta tylko z góry (pionowo i poziomo – poziome to ten sam rysunek obrócony o 90°), bez przechylonych wraków.
+   Pochyłe szyby: przednia szyba to trapez szerszy przy dachu, tylna węższa; maska i bagażnik zwężają się do zderzaków.
    Stan rozbicia z zapisu: e.f["car:z:x:y"] (1 = wgniecione, 2 = rozbite i ograbione). */
 api.carKey = (p) => "car:" + p.z + ":" + p.x + ":" + p.y;
 api.carHits = (e, p) => (e && e.f && p ? e.f[api.carKey(p)] || 0 : 0);
-function glass(c, x, y, w, h, hits) {
-  o(c, "#2a3038", x, y, w, h);
-  if (hits >= 2) {
-    o(c, "#14161a", x, y, w, h);
-    o(c, "#c8d8e0", x, y + h - 1, w, 1);
-    o(c, "#a8c0cc", x + 1, y, 1, 2);
-    w > 4 && o(c, "#a8c0cc", x + w - 2, y + 1, 1, 2);
-  } else if (hits === 1) (o(c, "#8aa0aa", x + 1, y + 1, 1, 1), o(c, "#8aa0aa", x + 2, y + 2, 1, 1), o(c, "#8aa0aa", x + 3, y + 1, 1, 1));
-  else o(c, "#4a5866", x + 1, y + 1, 2, 1);
-}
-function carSide(c, col, hits, kind, rust) {
-  /* bokiem, przód w prawo; płótno 34×22, auto od x=1, dach od y=4 */
-  let dk = api.ot(col, -0.3),
-    lt = api.ot(col, 0.15);
-  o(c, "rgba(0,0,0,0.3)", 2, 18, 31, 4);
-  o(c, "#1b1424", 5, 15, 7, 6);
-  o(c, "#1b1424", 23, 15, 7, 6);
-  o(c, "#5a5a60", 7, 17, 3, 2);
-  o(c, "#5a5a60", 25, 17, 3, 2);
-  if (kind === "ambulance") {
-    o(c, dk, 1, 3, 32, 15);
-    o(c, col, 2, 3, 30, 13);
-    o(c, "#c02a2a", 2, 10, 30, 2);
-    o(c, "#c02a2a", 9, 5, 2, 5);
-    o(c, "#c02a2a", 7, 6, 6, 2);
-    glass(c, 25, 4, 6, 5, hits);
-    o(c, "#e8e0a0", 31, 12, 2, 2);
-    o(c, "#d82a2a", 14, 1, 4, 2);
-  } else {
-    o(c, dk, 1, 9, 32, 9);
-    o(c, col, 2, 9, 30, 7);
-    o(c, lt, 8, 3, 17, 7);
-    o(c, api.ot(col, 0.3), 8, 3, 17, 1);
-    glass(c, 10, 4, 6, 5, hits);
-    glass(c, 17, 4, 6, 5, hits);
-    o(c, dk, 16, 10, 1, 6);
-    o(c, "#e8e0a0", 31, 11, 2, 2);
-    o(c, "#8a2a2a", 1, 11, 1, 2);
-    if (kind === "police") (o(c, "#2a3a6a", 2, 13, 30, 2), o(c, "#2a5ad8", 13, 1, 4, 2), o(c, "#d82a2a", 17, 1, 4, 2));
+/* szyba jako trapez: rzędy od y0, szerokość od wA do wB (wyśrodkowana w aucie o środku cx) */
+function glassTrap(c, cx, y0, rows, wA, wB, hits) {
+  for (let k = 0; k < rows; k++) {
+    let w = Math.round(wA + ((wB - wA) * k) / Math.max(1, rows - 1)),
+      x = cx - (w >> 1);
+    o(c, hits >= 2 ? "#14161a" : "#2a3038", x, y0 + k, w, 1);
+    if (!hits && k === 1) o(c, "#5a6a78", x + 1, y0 + k, 2, 1);
   }
-  if (rust) (o(c, "rgba(90,40,20,0.6)", 6, 11, 7, 3), o(c, "rgba(90,40,20,0.5)", 22, 13, 5, 2));
-  if (hits >= 1) (o(c, dk, 26, 9, 5, 3), o(c, "#1b1424", 27, 10, 3, 1));
-  if (hits >= 2) {
-    o(c, api.ot(col, -0.45), 3, 12, 9, 3);
-    o(c, "#1b1424", 30, 11, 3, 2);
-    o(c, "#1b1424", 12, 15, 5, 1);
-    o(c, "#c8d8e0", 13, 19, 1, 1);
-    o(c, "#c8d8e0", 18, 20, 1, 1);
-    o(c, "#a8c0cc", 21, 19, 1, 1);
-  }
+  if (hits === 1) (o(c, "#8aa0aa", cx - 2, y0 + 1, 1, 1), o(c, "#8aa0aa", cx - 1, y0 + 2, 1, 1), o(c, "#8aa0aa", cx + 1, y0 + 1, 1, 1));
+  if (hits >= 2) (o(c, "#c8d8e0", cx - 3, y0 + rows - 1, 1, 1), o(c, "#a8c0cc", cx + 2, y0, 1, 1), o(c, "#a8c0cc", cx, y0 + 1, 1, 1));
 }
 function carTop(c, col, hits, kind, rust) {
-  /* przodem do dołu ekranu; płótno 18×36 (auto 16×32 od y=2) */
-  let dk = api.ot(col, -0.3);
-  o(c, "rgba(0,0,0,0.3)", 2, 4, 15, 32);
-  o(c, "#1b1424", 0, 7, 2, 6);
-  o(c, "#1b1424", 15, 7, 2, 6);
-  o(c, "#1b1424", 0, 24, 2, 6);
-  o(c, "#1b1424", 15, 24, 2, 6);
-  o(c, dk, 1, 2, 15, 32);
-  o(c, col, 2, 3, 13, 30);
-  o(c, api.ot(col, 0.2), 3, 11, 11, 10);
-  glass(c, 3, 21, 11, 5, hits);
-  glass(c, 3, 8, 11, 3, hits);
-  o(c, "#e8e0a0", 3, 31, 3, 2);
-  o(c, "#e8e0a0", 11, 31, 3, 2);
+  /* przodem do dołu ekranu; płótno 18×36, auto 16×32 od (1,2), środek x = 9 */
+  let dk = api.ot(col, -0.32),
+    lt = api.ot(col, 0.18),
+    hl = api.ot(col, 0.32),
+    van = kind === "ambulance";
+  o(c, "rgba(0,0,0,0.3)", 2, 5, 15, 31);
+  /* koła wystające spod nadwozia */
+  for (let [x, y] of [[0, 7], [15, 7], [0, 25], [15, 25]]) (o(c, "#1b1424", x, y, 2, 5), o(c, "#3a3a40", x + (x ? 0 : 1), y + 1, 1, 3));
+  /* nadwozie z zaokrąglonymi rogami: zwęża się przy zderzakach */
+  o(c, dk, 2, 2, 13, 32);
+  o(c, dk, 1, 4, 15, 28);
+  o(c, col, 3, 3, 11, 30);
+  o(c, col, 2, 5, 13, 26);
+  if (van) {
+    /* karetka: krótka maska z przodu, długa skrzynia z tyłu */
+    o(c, lt, 3, 4, 11, 19);
+    o(c, hl, 3, 4, 11, 1);
+    glassTrap(c, 9, 24, 3, 11, 9, hits);
+    o(c, dk, 3, 27, 11, 1);
+    o(c, "#c02a2a", 8, 8, 2, 10);
+    o(c, "#c02a2a", 5, 12, 8, 2);
+    o(c, "#c02a2a", 2, 20, 13, 1);
+    o(c, "#2a5ad8", 4, 22, 3, 1);
+    o(c, "#d82a2a", 10, 22, 3, 1);
+  } else {
+    /* maska (dół), szyba przednia, dach, szyba tylna, bagażnik (góra) */
+    o(c, api.ot(col, 0.06), 4, 27, 9, 5);
+    o(c, dk, 8, 27, 1, 5);
+    glassTrap(c, 9, 21, 5, 9, 13, hits);
+    o(c, lt, 3, 13, 11, 8);
+    o(c, hl, 4, 13, 9, 1);
+    o(c, dk, 2, 13, 1, 8);
+    o(c, dk, 14, 13, 1, 8);
+    glassTrap(c, 9, 9, 4, 10, 12, hits);
+    o(c, api.ot(col, -0.08), 4, 4, 9, 4);
+    /* lusterka przy przedniej szybie */
+    o(c, dk, 0, 21, 2, 2);
+    o(c, dk, 15, 21, 2, 2);
+    if (kind === "police") (o(c, "#1b1424", 4, 16, 9, 3), o(c, "#2a5ad8", 4, 16, 4, 2), o(c, "#d82a2a", 9, 16, 4, 2), o(c, "#2a3a6a", 2, 24, 1, 6), o(c, "#2a3a6a", 14, 24, 1, 6));
+  }
+  /* światła: przód żółte (dół), tył czerwone (góra) */
+  o(c, "#e8e0a0", 3, 32, 3, 1);
+  o(c, "#e8e0a0", 11, 32, 3, 1);
   o(c, "#8a2a2a", 3, 3, 3, 1);
   o(c, "#8a2a2a", 11, 3, 3, 1);
-  if (kind === "police") (o(c, "#2a5ad8", 4, 15, 4, 2), o(c, "#d82a2a", 9, 15, 4, 2));
-  if (kind === "ambulance") (o(c, "#c02a2a", 7, 12, 3, 8), o(c, "#c02a2a", 5, 15, 7, 2));
-  if (rust) o(c, "rgba(90,40,20,0.6)", 4, 4, 6, 4);
-  if (hits >= 1) (o(c, dk, 10, 28, 4, 3), o(c, "#1b1424", 11, 29, 2, 1));
-  if (hits >= 2) (o(c, "#1b1424", 2, 31, 5, 2), o(c, api.ot(col, -0.45), 3, 13, 4, 6), o(c, "#c8d8e0", 1, 27, 1, 1), o(c, "#a8c0cc", 16, 18, 1, 1));
+  if (rust) (o(c, "rgba(90,40,20,0.6)", 4, 5, 5, 3), o(c, "rgba(90,40,20,0.5)", 10, 29, 3, 2));
+  if (hits >= 1) (o(c, dk, 10, 28, 3, 3), o(c, "#1b1424", 11, 29, 1, 1));
+  if (hits >= 2) (o(c, "#1b1424", 2, 31, 5, 2), o(c, api.ot(col, -0.45), 3, 14, 4, 5), o(c, "#c8d8e0", 1, 27, 1, 1), o(c, "#a8c0cc", 16, 18, 1, 1), o(c, "#1b1424", 11, 32, 3, 1));
 }
 function carSprite(p, e) {
   let hits = Math.min(2, api.carHits(e, p)),
     other = e && e.other ? 1 : 0,
     col = rustify(p.k === "police" ? "#e8e8ec" : p.k === "ambulance" ? "#d8d8d0" : p.col || "#6a6a6a", e),
-    d = p.dir || (p.vert ? "u" : "r"),
-    vert = d === "u" || d === "d",
-    key = "car_" + p.k + col + d + hits + other + (p.wreck ? "w" : "");
-  if (vert) {
-    let base = api.Ue(key + "_b", 18, 36, (c) => carTop(c, col, hits, p.k, p.wreck));
-    if (d === "d") return base;
-    return api.Ue(key, 18, 36, (c) => {
-      c.save();
-      c.translate(0, 36);
-      c.scale(1, -1);
-      c.drawImage(base, 0, 0);
-      c.restore();
-      /* tył auta: czerwone światła na dole, cień pod spodem */
-      o(c, "#c02a2a", 3, 31, 3, 2);
-      o(c, "#c02a2a", 11, 31, 3, 2);
-      o(c, "rgba(0,0,0,0.3)", 2, 34, 14, 2);
-    });
-  }
-  let base = api.Ue(key + "_b", 34, 22, (c) => carSide(c, col, hits, p.k, p.wreck));
-  if (d === "r") return base;
-  return api.Ue(key, 34, 22, (c) => {
+    d = p.dir || (p.h > p.w ? "u" : "r"),
+    key = "car6b_" + p.k + col + hits + other + (p.wreck ? "w" : ""),
+    base = api.Ue(key + "_d", 18, 36, (c) => carTop(c, col, hits, p.k, p.wreck));
+  if (d === "d") return base;
+  /* ten sam rysunek z góry, obrócony (bez podwójnego konturu: rysujemy od nowa w obróconym układzie) */
+  return api.Ue(key + "_" + d, d === "u" ? 18 : 36, d === "u" ? 36 : 18, (c) => {
     c.save();
-    c.translate(34, 0);
-    c.scale(-1, 1);
-    c.drawImage(base, 0, 0);
+    if (d === "u") (c.translate(18, 36), c.rotate(Math.PI));
+    else if (d === "r") (c.translate(0, 18), c.rotate(-Math.PI / 2));
+    else (c.translate(36, 0), c.rotate(Math.PI / 2));
+    carTop(c, col, hits, p.k, p.wreck);
     c.restore();
   });
 }
@@ -226,16 +192,86 @@ function car(c, p, e) {
   let x = p.x * T,
     y = p.y * T,
     cv = carSprite(p, e),
-    d = p.dir || (p.vert ? "u" : "r"),
-    vert = d === "u" || d === "d";
-  if (vert) return c.drawImage(cv, x - 1, y - 4);
-  if (!p.tilt) return c.drawImage(cv, x - 1, y - 6);
-  /* przechylony wrak: kolumny po 2 px przesunięte schodkowo (wygląda jak auto wjechane krzywo) */
-  for (let sx = 0; sx < 34; sx += 2) {
-    let dy = Math.round(((sx - 17) * p.tilt) / 8);
-    c.drawImage(cv, sx, 0, 2, 22, x - 1 + sx, y - 6 + dy, 2, 22);
-  }
+    d = p.dir || (p.h > p.w ? "u" : "r");
+  if (d === "u" || d === "d") return c.drawImage(cv, x - 2, y - 3);
+  return c.drawImage(cv, x - 3, y - 2);
 }
+/* światła auta w pikselach świata (te same lampy, co na rysunku, dla każdego ustawienia):
+   przednie reflektory w rysunku z góry leżą w (3,32) i (11,32), 3×1 px; tylne w (3,3) i (11,3) */
+function lampRect(p, lx, ly, w, h) {
+  let x = p.x * T,
+    y = p.y * T,
+    d = p.dir || (p.h > p.w ? "u" : "r");
+  if (d === "d") return { x: x - 1 + lx, y: y - 2 + ly, w, h };
+  if (d === "u") return { x: x - 1 + 18 - lx - w, y: y - 2 + 36 - ly - h, w, h };
+  if (d === "r") return { x: x - 2 + ly, y: y - 1 + 18 - lx - w, w: h, h: w };
+  return { x: x - 2 + 36 - ly - h, y: y - 1 + lx, w: h, h: w };
+}
+api.carLamps = (p, rear) => (rear ? [lampRect(p, 3, 3, 3, 1), lampRect(p, 11, 3, 3, 1)] : [lampRect(p, 3, 32, 3, 1), lampRect(p, 11, 32, 3, 1)]);
+/* tablica z napisem: szerokość liczona z długości tekstu, więc napis nigdy nie wychodzi poza tablicę */
+/* v1.5.6b: pikselowa czcionka 3×5 do tablic i szyldów (czytelna po powiększeniu, bez rozmytego antyaliasingu).
+   Polskie znaki: litera bazowa + kreska/kropka nad (wiersz −1) albo ogonek pod (wiersz 5). */
+const PX = {
+  A: ".#.|#.#|###|#.#|#.#", B: "##.|#.#|##.|#.#|##.", C: ".##|#..|#..|#..|.##", D: "##.|#.#|#.#|#.#|##.", E: "###|#..|##.|#..|###",
+  F: "###|#..|##.|#..|#..", G: ".##|#..|#.#|#.#|.##", H: "#.#|#.#|###|#.#|#.#", I: "###|.#.|.#.|.#.|###", J: "..#|..#|..#|#.#|.#.",
+  K: "#.#|#.#|##.|#.#|#.#", L: "#..|#..|#..|#..|###", M: "#...#|##.##|#.#.#|#...#|#...#", N: "#..#|##.#|#.##|#..#|#..#",
+  O: ".#.|#.#|#.#|#.#|.#.", P: "##.|#.#|##.|#..|#..", Q: ".#.|#.#|#.#|##.|.##", R: "##.|#.#|##.|#.#|#.#", S: ".##|#..|.#.|..#|##.",
+  T: "###|.#.|.#.|.#.|.#.", U: "#.#|#.#|#.#|#.#|###", V: "#.#|#.#|#.#|#.#|.#.", W: "#...#|#...#|#.#.#|##.##|#...#", X: "#.#|#.#|.#.|#.#|#.#",
+  Y: "#.#|#.#|.#.|.#.|.#.", Z: "###|..#|.#.|#..|###",
+  0: "###|#.#|#.#|#.#|###", 1: ".#.|##.|.#.|.#.|###", 2: "##.|..#|.#.|#..|###", 3: "##.|..#|.#.|..#|##.", 4: "#.#|#.#|###|..#|..#",
+  5: "###|#..|##.|..#|##.", 6: ".##|#..|###|#.#|###", 7: "###|..#|.#.|.#.|.#.", 8: "###|#.#|###|#.#|###", 9: "###|#.#|###|..#|##.",
+  " ": "..|..|..|..|..", ",": ".|.|.|#|#", ".": ".|.|.|.|#", "-": "...|...|###|...|...", ":": ".|#|.|#|.", "!": "#|#|#|.|#", "?": "##.|..#|.#.|...|.#."
+};
+const PXD = { Ó: ["O", "acute"], Ś: ["S", "acute"], Ć: ["C", "acute"], Ń: ["N", "acute"], Ź: ["Z", "acute"], Ż: ["Z", "dot"], Ł: ["L", "bar"], Ą: ["A", "ogon"], Ę: ["E", "ogon"] };
+function pixGlyph(ch) {
+  ch = ch.toUpperCase();
+  let d = PXD[ch], g = PX[d ? d[0] : ch];
+  return g ? { rows: g.split("|"), mark: d && d[1] } : null;
+}
+api.pixW = (s) => {
+  let w = 0;
+  for (let ch of String(s)) { let g = pixGlyph(ch); if (!g) return -1; w += g.rows[0].length + 1; }
+  return Math.max(0, w - 1);
+};
+/* rysuje napis od lewego górnego rogu (x, y); zwraca szerokość w pikselach */
+function pixText(c, s, x, y, col) {
+  let cx = x;
+  for (let ch of String(s)) {
+    let g = pixGlyph(ch), gw = g.rows[0].length;
+    g.rows.forEach((r, j) => { for (let i = 0; i < gw; i++) r[i] === "#" && o(c, col, cx + i, y + j, 1, 1); });
+    if (g.mark === "acute") o(c, col, cx + gw - 2, y - 1, 1, 1);
+    else if (g.mark === "dot") o(c, col, cx + (gw >> 1), y - 1, 1, 1);
+    else if (g.mark === "bar") (o(c, col, cx + 1, y + 2, 1, 1), o(c, col, cx + 2, y + 1, 1, 1));
+    else if (g.mark === "ogon") o(c, col, cx + gw - 1, y + 5, 1, 1);
+    cx += gw + 1;
+  }
+  let w = Math.max(0, cx - x - 1);
+  api.onPixText && api.onPixText(c, s, x, y, w);
+  return w;
+}
+api.pixText = pixText;
+function signBoard(c, cx, top, lines, col, font, ink, pad = 3) {
+  /* tablica dopasowana do napisu: szerokość = najdłuższy wiersz + margines, więc napis nigdy nie wystaje.
+     Domyślnie pikselowa czcionka 3×5 (ostra); gdy jakiegoś znaku w niej brak, zwykła czcionka. */
+  let pix = lines.every((l) => api.pixW(l) >= 0),
+    lh = pix ? 7 : parseInt(font, 10) + 1;
+  if (!pix) c.font = font;
+  let tw = Math.ceil(Math.max(...lines.map((l) => (pix ? api.pixW(l) : c.measureText(l).width)))) + pad * 2,
+    th = lines.length * lh + (pix ? 2 : 3),
+    x = Math.round(cx - tw / 2);
+  o(c, "#1b1424", x - 1, top - 1, tw + 2, th + 2);
+  o(c, col, x, top, tw, th);
+  o(c, api.ot(col, 0.18), x, top, tw, 1);
+  if (pix) lines.forEach((l, i) => pixText(c, l, x + Math.floor((tw - api.pixW(l)) / 2), top + 2 + lh * i, ink));
+  else {
+    c.fillStyle = ink;
+    c.textAlign = "center";
+    lines.forEach((l, i) => c.fillText(l, Math.round(cx), top + 1 + lh * (i + 1) - 1));
+    c.textAlign = "left";
+  }
+  return { x, w: tw, h: th };
+}
+api.signBoard = signBoard;
 function drawProp(c, p, e) {
   let x = p.x * T,
     y = p.y * T;
@@ -252,35 +288,61 @@ function drawProp(c, p, e) {
       o(c, "#1b1424", x + 6, y - 3, 4, 2);
       o(c, "#2a2a30", x + 12, y, 2, 8);
       return;
-    case "pylon":
+    case "pylon": {
+      /* tablica cen na stacji: zamiast cen „BRAK” (paliwa nie ma od 1987) */
       o(c, "#5a5a60", x + 7, y - 6, 2, 22);
-      o(c, "#1b1424", x, y - 22, 16, 16);
-      o(c, "#d8c040", x + 1, y - 21, 14, 14);
-      c.font = "5px monospace";
-      c.fillStyle = "#1b1424";
-      c.fillText("NIE", x + 3, y - 15);
-      c.fillText("MA", x + 4, y - 9);
+      let b = signBoard(c, x + 8, y - 26, ["PALIWO", "BRAK"], rustify("#d8c040", e), "5px monospace", "#1b1424");
+      o(c, "#a33b2b", b.x, y - 26, b.w, 2);
       return;
-    case "welcome":
-      o(c, "#5a4a3a", x + 4, y + 2, 2, 12);
-      o(c, "#5a4a3a", x + 42, y + 2, 2, 12);
-      o(c, "#1b1424", x, y - 10, 48, 13);
-      o(c, rustify("#3a6a4a", e), x + 1, y - 9, 46, 11);
-      c.font = "5px monospace";
-      c.fillStyle = "#e8e8d8";
-      c.fillText("WITAMY W", x + 13, y - 4);
-      c.fillText("CICHYCH WZGÓRZACH", x + 2, y + 1);
+    }
+    case "welcome": {
+      let b = signBoard(c, x + 24, y - 12, ["WITAMY W", "CICHYCH WZGÓRZACH"], rustify("#3a6a4a", e), "5px monospace", "#e8e8d8");
+      o(c, "#5a4a3a", b.x + 3, y + 1, 2, 13);
+      o(c, "#5a4a3a", b.x + b.w - 5, y + 1, 2, 13);
       return;
+    }
     case "barrier":
       for (let k = 0; k < 4; k++) o(c, k % 2 ? "#e8e8e0" : "#c02a2a", x + k * 4, y + 4, 4, 4);
       o(c, "#3a3a40", x + 1, y + 8, 2, 7);
       o(c, "#3a3a40", x + 13, y + 8, 2, 7);
       return;
-    case "phone":
-      o(c, "#1b1424", x + 2, y - 14, 12, 28);
-      o(c, rustify("#c8b040", e), x + 3, y - 13, 10, 26);
-      o(c, "#2a3038", x + 5, y - 9, 6, 10);
+    case "phone": {
+      /* v1.5.6b: stara, zardzewiała budka telefoniczna (statyczna część w warstwie planszy):
+         rdza na ramie, brudne szyby ze smugami i pęknięciem, zgaszona świetlówka pod dachem, aparat na żetony.
+         Miganie świetlówki i dzwonienie (słuchawka, fale, DRRR) rysuje co klatkę api.boothOverlay (render/silent.js). */
+      let fr = rustify("#4a5a58", e),
+        frD = api.ot(fr, -0.35),
+        rust = rustify("#7a4a2a", e),
+        bx = x + 1;
+      o(c, "rgba(0,0,0,0.32)", x + 1, y + 12, 15, 4);
+      o(c, "#1b1424", bx - 1, y - 22, 16, 36);
+      o(c, frD, bx, y - 21, 14, 35);
+      o(c, "#1b1424", bx - 2, y - 24, 18, 4);
+      o(c, fr, bx - 1, y - 23, 16, 2);
+      o(c, rust, bx + 9, y - 23, 4, 1);
+      o(c, "#3a3c38", bx + 2, y - 19, 10, 2);
+      o(c, "#303834", bx + 1, y - 16, 12, 26);
+      o(c, frD, bx + 6, y - 16, 2, 26);
+      o(c, frD, bx + 1, y - 4, 12, 1);
+      o(c, "rgba(90,80,60,0.55)", bx + 1, y + 4, 12, 6);
+      o(c, "rgba(110,100,80,0.4)", bx + 2, y - 15, 1, 9);
+      o(c, "rgba(110,100,80,0.35)", bx + 10, y - 13, 1, 7);
+      o(c, "#8a948c", bx + 9, y - 10, 1, 1);
+      o(c, "#8a948c", bx + 10, y - 9, 1, 1);
+      o(c, "#8a948c", bx + 11, y - 9, 1, 2);
+      o(c, "#8a948c", bx + 10, y - 7, 1, 1);
+      o(c, "#1b1424", bx + 2, y - 13, 6, 9);
+      o(c, "#4a4e54", bx + 3, y - 12, 4, 7);
+      o(c, "#2a3a2a", bx + 3, y - 12, 4, 1);
+      o(c, "#1b1424", bx + 7, y - 12, 2, 5);
+      o(c, "#1b1424", bx + 6, y - 7, 1, 4);
+      o(c, rust, bx, y - 2, 1, 5);
+      o(c, rust, bx + 13, y - 14, 1, 4);
+      o(c, frD, bx, y + 10, 14, 3);
+      o(c, rust, bx + 2, y + 11, 5, 2);
+      o(c, "#8a8a80", bx + 11, y + 1, 1, 3);
       return;
+    }
     case "bench":
       o(c, "#5a3a20", x + 1, y + 4, 30, 3);
       o(c, "#7a5230", x + 1, y + 1, 30, 3);
@@ -304,11 +366,7 @@ function drawProp(c, p, e) {
       return;
     case "mailbox":
       o(c, "#3a3a40", x + 7, y, 2, 14);
-      o(c, "#1b1424", x + 2, y - 6, 12, 8);
-      o(c, rustify("#3a5a8a", e), x + 3, y - 5, 10, 6);
-      c.font = "4px monospace";
-      c.fillStyle = "#e8e8e0";
-      c.fillText("GODA", x + 3, y - 1);
+      signBoard(c, x + 8, y - 7, ["GODA"], rustify("#3a5a8a", e), "4px monospace", "#e8e8e0", 2);
       return;
   }
 }
@@ -551,9 +609,7 @@ api.zoneDraw = function zoneDraw(c, t, a, r) {
     o(c, "#2a7a3a", x + 50, y + 12, 12, 3);
     o(c, "#1b1424", x + 8, y + 20, 8, 5);
     o(c, "#1b1424", x + 46, y + 20, 8, 5);
-    c.font = "5px monospace";
-    c.fillStyle = "#1b1424";
-    c.fillText("LINIA 0", x + 6, y + 15);
+    pixText(c, "LINIA 0", x + 6, y + 10, "#1b1424");
   }
   if (a.plot) {
     let x = a.plot.x * T,
@@ -603,3 +659,4 @@ api.zoneOver = function zoneOver(c, t, a, r) {
 wrapLayer();
 wrapEnemies();
 wrapNpcAndIcons();
+api.townDrawProp = (c, p, e) => drawProp(c, p, e);

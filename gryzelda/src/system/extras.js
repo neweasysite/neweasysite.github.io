@@ -18,7 +18,31 @@ const BEAST_NOTE = {
   zombie: "Wolny, ale przyprowadza kolegów.", spider: "Zachodzi od boku. Taki styl.",
   rat: "Szybki. Ranny ucieka i wraca z pretensjami.", snake: "Pluje z dystansu. Zielone „!” = zaraz splunie.",
 };
-const BOSSY = new Set(["king", "golem", "phantom", "lich", "audit", "morok", "stamper", "reklamator", "nest"]);
+Object.assign(BEAST_NOTE, {
+  gold: "Glut, który odłożył na emeryturę. Pęka od groszy.", nest: "Rodzi spam. Zniszcz, zanim ktoś odpisze.",
+  king: "Korona z galarety. Rządzi, bo nikt nie chciał.", golem: "Kamień, który przeczytał regulamin w całości.",
+  phantom: "Znika w pół zdania. Jak wsparcie techniczne.", lich: "Lichwa Lidia. Liczy procent od każdego oddechu.",
+  audit: "Sprawdza wszystko. Ciebie też. Dwa razy.", morok: "Ciemność, która wie, jak masz na imię.",
+  stamper: "Ryszard przybija pieczątki. Na czole też.", reklamator: "Każdą reklamację odrzuca z uśmiechem i formularzem.",
+  mglak: "Kiedyś czekał w kolejce. Mgła przyszła szybciej niż numerek.", szarpak: "Skrzydła ze zszywek. Szarpie za rękaw jak klient bez numerka.",
+  kundel: "Szczeka szumem radia. Radio szczeka mu odpowiedź.", rejestr: "Rejestruje cię na wizytę. Termin: nigdy. Szarżuje, gdy protestujesz.",
+  ordynator: "Ordynator Mgły. Ma twój wynik w szufladzie i klucz do niej w sobie.",
+});
+const BOSSY = new Set(["king", "golem", "phantom", "lich", "audit", "morok", "stamper", "reklamator", "nest", "ordynator"]);
+/* v1.5.6b: Bestiariusz jako lista kart (sprajt, nazwa, licznik, ranga, opis); nieznane potwory jako „???”. */
+api.beastOrder = ["slime", "gold", "bat", "spam", "nest", "ticket", "charger", "shield", "phone", "zombie", "spider", "rat", "snake", "mglak", "szarpak", "kundel", "rejestr", "king", "golem", "phantom", "lich", "audit", "stamper", "reklamator", "morok", "ordynator"];
+api.bestiary = function bestiary(e) {
+  return api.beastOrder.filter((k) => api.beastNames[k]).map((k) => {
+    let c = (e && e.f && e.f["bk:" + k]) || 0,
+      boss = BOSSY.has(k);
+    return {
+      kind: k, known: c > 0, boss, count: c, name: c > 0 ? api.beastNames[k] : "???",
+      note: c > 0 ? BEAST_NOTE[k] || "" : boss ? "Ktoś duży. Jeszcze się nie spotkałyście." : "Jeszcze nie spotkany.",
+      tier: !c ? "" : boss ? "pokonany" : c >= 25 ? "Pogromczyni · +10% obrażeń" : c >= 10 ? "Znawczyni · +5% obrażeń" : "",
+      next: !c || boss ? 0 : c < 10 ? 10 : c < 25 ? 25 : 0,
+    };
+  });
+};
 api.beastKill = function beastKill(e, t) {
   let k = "bk:" + t.kind,
     n = (e.f[k] || 0) + 1;
@@ -212,14 +236,7 @@ api.journalExtra = function journalExtra(e) {
     n = api.stampCount(e);
   (n > 0 || e.f["tk:wladek"]) &&
     out.push("Zaginione Pieczątki: " + n + "/" + api.stampTotal + (n < api.stampTotal ? ". Władek zbiera. Szukaj w kątach, które nikt nie sprząta." : ". Komplet!"));
-  let kinds = Object.keys(api.beastNames).filter((k) => e.f["bk:" + k] > 0);
-  if (kinds.length)
-    for (let k of kinds) {
-      let c = e.f["bk:" + k],
-        tier = BOSSY.has(k) ? " (pokonany)" : c >= 25 ? " · Pogromczyni +10%" : c >= 10 ? " · Znawczyni +5% (do 25: " + (25 - c) + ")" : " (do Znawczyni: " + (10 - c) + ")";
-      out.push(api.beastNames[k] + " ×" + c + tier + (BEAST_NOTE[k] ? " — " + BEAST_NOTE[k] : ""));
-    }
-  else out.push("Bestiariusz jest pusty. Potwory jeszcze nie wiedzą, że się ich spisuje.");
+  /* potwory: osobna sekcja Bestiariusz (api.bestiary) */
   return out;
 };
 

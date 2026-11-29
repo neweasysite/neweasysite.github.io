@@ -142,7 +142,24 @@ api.cwTick = function cwTick(a) {
 api.cwSfx = function cwSfx(a, t) {
   if (!a || !a.ctx || !a.sfx) return;
   let now = a.ctx.currentTime;
-  if (t === "static") return (hiss(a, now, 0.06, 0.16, 1600), hiss(a, now + 0.08, 0.04, 0.14, 2600));
+  if (t === "static" || t.indexOf("static:") === 0) {
+    /* v1.5.6b: szum radia był ~25 dB cichszy od innych efektów (gain 0,06 na szumie po filtrze pasmowym) i ginął,
+       zwłaszcza w głośniku telefonu. Teraz: głośność 0,55–1,7 zależna od bliskości potwora, dłuższy szum + trzaski. */
+    let k = t === "static" ? 0.6 : Math.max(0, Math.min(1, parseFloat(t.slice(7)) || 0)),
+      g = 0.55 + 1.15 * k,
+      len = 0.2 + 0.18 * k;
+    hiss(a, now, g, len, 1500);
+    hiss(a, now + 0.05, g * 0.7, len * 0.8, 3000);
+    for (let q = 0; q < 2 + Math.round(k * 4); q++) hiss(a, now + Math.random() * len, g * 0.9, 0.025, 4200);
+    return;
+  }
   if (t === "alarm") return [0, 0.22, 0.44].forEach((d, k) => a.tone(k % 2 ? 660 : 880, 0.18, "square", 0.06, d));
-  if (t === "ring") return [0, 0.12, 0.6, 0.72].forEach((d) => a.tone(1250, 0.09, "square", 0.035, d));
+  if (t === "ring" || t.indexOf("ring:") === 0) {
+    /* stary dzwonek telefonu: dwa szybkie uderzenia młoteczka o dwa dzwonki (1250 i 1580 Hz), głośność z odległości */
+    let g = t === "ring" ? 1 : Math.max(0, Math.min(1, parseFloat(t.slice(5)) || 0));
+    if (g <= 0) return;
+    /* 0,4 s dzwonienia = tyle, ile widać „DRRR” */
+    for (let k = 0; k < 9; k++) a.tone(k % 2 ? 1580 : 1250, 0.05, "square", 0.05 * g, k * 0.044);
+    return;
+  }
 };

@@ -15,16 +15,49 @@ const PRINTS = {
   80: [[30, 15], [39, 15]],
 };
 function prints(c, a, r) {
+  /* v1.5.6b: ślady donikąd rysują się na żywo: niewidzialny ktoś idzie po ścieżce, stopa lewa/prawa na zmianę
+     (przesunięte w bok, palcami w stronę marszu), starsze ślady powoli bledną, a gdy ślad dochodzi „donikąd”,
+     po chwili wszystko zaczyna się od nowa */
   let P = PRINTS[a.id];
   if (!P) return;
   let [[x0, y0], [x1, y1]] = P,
-    n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2;
-  for (let k = 0; k < n; k++) {
-    let x = (x0 + ((x1 - x0) * k) / n) * T + 6,
-      y = (y0 + ((y1 - y0) * k) / n) * T + 6,
-      s = k % 2 ? 3 : -3,
-      vert = x0 === x1;
-    o(c, "rgba(40,36,34,0.55)", x + (vert ? s : 0), y + (vert ? 0 : s), 2, 3);
+    len = Math.hypot(x1 - x0, y1 - y0) * T,
+    ux = ((x1 - x0) * T) / (len || 1),
+    uy = ((y1 - y0) * T) / (len || 1),
+    STEP = 8,
+    DT = 0.55,
+    LIFE = 4.2,
+    n = Math.max(1, Math.floor(len / STEP)),
+    cyc = n * DT + LIFE + 1.2,
+    t = ((r % cyc) + cyc) % cyc,
+    vert = Math.abs(uy) > Math.abs(ux);
+  for (let k = 0; k <= n; k++) {
+    let age = t - k * DT;
+    if (age < 0 || age > LIFE) continue;
+    let al = 0.8 * (1 - age / LIFE) * (age < 0.12 ? age / 0.12 : 1),
+      side = k % 2 ? 1 : -1,
+      cx = x0 * T + 8 + ux * k * STEP - uy * side * 2.5,
+      cy = y0 * T + 8 + uy * k * STEP + ux * side * 2.5,
+      col = "rgba(30,22,20," + al.toFixed(3) + ")",
+      X = Math.round(cx),
+      Y = Math.round(cy);
+    /* stopa: pięta 2×2, wąskie śródstopie, szersza przednia część 3×2 i palce — palce w stronę marszu,
+       szersza strona na zewnątrz (lewa i prawa stopa są lustrzane) */
+    if (vert) {
+      let d = uy > 0 ? 1 : -1,
+        sx = side * (uy > 0 ? -1 : 1) > 0 ? 0 : -1;
+      o(c, col, X - 1, Y - 3 * d - (d < 0 ? 1 : 0), 2, 2);
+      o(c, col, X + (sx ? -1 : 0), Y - d, 1, 1);
+      o(c, col, X - 1 + sx, Y + (d > 0 ? 0 : -1), 3, 2);
+      o(c, col, X - 1 + sx, Y + (d > 0 ? 2 : -2), 3, 1);
+    } else {
+      let d = ux > 0 ? 1 : -1,
+        sy = side * (ux > 0 ? 1 : -1) > 0 ? 0 : -1;
+      o(c, col, X - 3 * d - (d < 0 ? 1 : 0), Y - 1, 2, 2);
+      o(c, col, X - d, Y + (sy ? -1 : 0), 1, 1);
+      o(c, col, X + (d > 0 ? 0 : -1), Y - 1 + sy, 2, 3);
+      o(c, col, X + (d > 0 ? 2 : -2), Y - 1 + sy, 1, 3);
+    }
   }
 }
 function otherworld(c, t, a, r) {
@@ -33,16 +66,48 @@ function otherworld(c, t, a, r) {
     y0 = Math.max(0, Math.floor((t.camY - 120) / T)),
     y1 = Math.min(a.h - 1, Math.ceil((t.camY + 120) / T));
   /* rdzawa krata na ziemi, jak podłoga z siatki */
-  c.fillStyle = "rgba(20,6,4,0.16)";
+  /* v1.5.6b: kolor kraty ustawiany przy każdym kafelku. Wcześniej fillStyle ustawiano raz przed pętlą, a plamy krwi/rdzy
+     (o()) go nadpisywały — kolor kraty zależał więc od tego, od którego kafelka zaczyna się okno kamery (a ta przesuwa się,
+     gdy gracz się obraca), i deseń „pojawiał się i znikał”. Teraz wygląd kafelka zależy tylko od jego położenia. */
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     let ch = api.Pe(t, a.id, x, y);
     if (ch !== "." && ch !== ":" && ch !== ",") continue;
+    c.fillStyle = "rgba(20,6,4,0.16)";
     for (let k = 0; k < T; k += 4) (c.fillRect(x * T + k, y * T, 1, T), c.fillRect(x * T, y * T + k, T, 1));
     let q = h3(x, y, 61);
     if (q < 0.05) (o(c, "rgba(90,8,6,0.55)", x * T + 3, y * T + 5, 9, 5), o(c, "rgba(90,8,6,0.45)", x * T + 6, y * T + 3, 4, 9), o(c, "rgba(60,4,4,0.6)", x * T + 12, y * T + 11, 2, 2));
     else if (q < 0.08) o(c, "rgba(110,46,20,0.45)", x * T + 2, y * T + 2, 12, 12);
   }
 }
+/* budka: migająca świetlówka (zapalona światłem pada na brudne szyby) i dzwonienie zsynchronizowane z dźwiękiem:
+   „DRRR” nad budką, fale po bokach i podskakująca słuchawka są widoczne dokładnie wtedy, gdy gra dzwonek */
+function boothOverlay(c, t, p, x, y) {
+  let tm = t.time || 0,
+    ring = api.phoneRinging && api.phoneRinging(t),
+    seed = h3(p.x, p.y, 77),
+    fl = Math.sin(tm * 37 + seed * 9) + Math.sin(tm * 11.3 + seed * 3) + Math.sin(tm * 2.1 + seed),
+    on = ring || fl > -0.9,
+    bx = x + 1;
+  if (on) {
+    o(c, "#d8dcc0", bx + 2, y - 19, 10, 2);
+    o(c, "rgba(200,210,170,0.16)", bx + 1, y - 16, 12, 20);
+    o(c, "rgba(220,224,190,0.10)", bx - 3, y - 18, 20, 30);
+    o(c, "#7ab070", bx + 3, y - 12, 4, 1);
+  }
+  if (!ring) return;
+  let j = Math.floor(tm * 24) % 2;
+  /* słuchawka podskakuje na widełkach */
+  o(c, on ? "#4a5650" : "#303834", bx + 7, y - 12, 2, 5);
+  o(c, "#1b1424", bx + 7, y - 13 - j, 2, 5);
+  /* fale dźwięku po obu stronach dachu */
+  let k = Math.floor(api.phoneRingPhase(t) * 8) % 3;
+  for (let i = 0; i <= k; i++) {
+    let dx = 3 + i * 3;
+    (o(c, "#e8e0a0", x - dx + 1, y - 17 - i, 1, 3 + i * 2), o(c, "#e8e0a0", x + 15 + dx, y - 17 - i, 1, 3 + i * 2));
+  }
+  api.signBoard && api.signBoard(c, x + 8, y - 34, ["DRRR"], "#1b1424", "5px monospace", "#e8e0a0", 2);
+}
+api.boothOverlay = boothOverlay;
 const prevZD = api.zoneDraw;
 api.zoneDraw = function zoneDraw(c, t, a, r) {
   prevZD && prevZD(c, t, a, r);
@@ -52,15 +117,11 @@ api.zoneDraw = function zoneDraw(c, t, a, r) {
   for (let p of a.props || []) {
     let x = p.x * T,
       y = p.y * T;
-    if (p.k === "phone" && Math.floor(r * 2) % 10 < 3) {
-      let j = Math.floor(r * 30) % 2;
-      (o(c, "#1b1424", x + 4 + j, y - 20, 8, 3), c.font = "5px monospace", (c.fillStyle = "#e8e0a0"), c.fillText("drrr", x + 1, y - 22));
-    }
+    if (p.k === "phone") boothOverlay(c, t, p, x, y);
     let k = api.carKey ? api.carKey(p) : "";
-    if (t.carAlarm && t.carAlarm[k] > t.time && Math.floor(r * 6) % 2) {
-      let w = p.w * T,
-        h = p.h * T;
-      (o(c, "#ffb020", x - 1, y - 4, 3, 3), o(c, "#ffb020", x + w - 2, y - 4, 3, 3), o(c, "#ffb020", x - 1, y + h - 4, 3, 3), o(c, "#ffb020", x + w - 2, y + h - 4, 3, 3));
+    if (t.carAlarm && t.carAlarm[k] > t.time && Math.floor(r * 6) % 2 && api.carLamps) {
+      /* alarm: migają dokładnie dwa przednie reflektory auta (pozycja liczona z ustawienia auta) */
+      for (let L of api.carLamps(p)) (o(c, "rgba(255,190,60,0.35)", L.x - 1, L.y - 1, L.w + 2, L.h + 2), o(c, "#ffc040", L.x, L.y, L.w, L.h));
     }
   }
   if (t.cs) scene(c, t, r);
@@ -110,6 +171,16 @@ api.screenOver = function screenOver(c, t, a, r) {
     if (on && k > 0)
       for (let q = 0; q < 6; q++) Math.random() < k && o(c, "rgba(220,220,220,0.8)", x + 2 + Math.floor(Math.random() * 7), y + 2 + Math.floor(Math.random() * 6), 1, 1);
     !on && o(c, "#c02a2a", x, y + 4, 20, 1);
+    /* v1.5.6b: przy bliskim potworze ekran „śnieży” na brzegach jak radio (wizualny znak szumu, także przy wyciszonym telefonie) */
+    if (on && k > 0.25) {
+      let n = Math.round((k - 0.25) * 160);
+      for (let q = 0; q < n; q++) {
+        let side = q % 4,
+          px = side < 2 ? Math.random() * W : side === 2 ? Math.random() * 18 : W - Math.random() * 18,
+          py = side === 0 ? Math.random() * 14 : side === 1 ? H - Math.random() * 14 : Math.random() * H;
+        o(c, "rgba(230,230,230," + (0.25 + 0.4 * k).toFixed(2) + ")", Math.floor(px), Math.floor(py), 1, 1);
+      }
+    }
   }
 };
 
@@ -177,4 +248,79 @@ api.Rh = function Rh(c, t, s) {
   if (!t || !t.cs || t.cs.t <= 0.5) return;
   (c.save(), (c.font = "7px monospace"), (c.textAlign = "center"), (c.fillStyle = "rgba(0,0,0,0.6)"), c.fillRect(api.oe / 2 - 52, 3, 104, 11));
   ((c.fillStyle = "rgba(230,230,230,0.85)"), c.fillText("Pomiń: atak / spacja", api.oe / 2, 11), c.restore());
+};
+
+/* v1.5.6b: wycięte ikony przedmiotów. Większość ikon (klucz, kawa, notatki, przedmioty zadań…) rysowała najpierw
+   pełny ciemny prostokąt (#1b1424) jako „obrys”, a na nim przedmiot — w grze wyglądało to jak czarne tło.
+   api.SiCut rysuje ikonę na osobnym płótnie i usuwa ciemne piksele tła połączone z zewnętrzem ikony,
+   zostawiając tylko 1-pikselowy obrys dookoła kształtu (ciemne detale w środku przedmiotu zostają). */
+const CUT = 48,
+  cutCache = new Map();
+let cutCv = null,
+  cutCtx = null;
+function cutOut(d) {
+  let N = CUT,
+    isInk = (i) => d[i * 4 + 3] > 0 && d[i * 4] < 60 && d[i * 4 + 1] < 50 && d[i * 4 + 2] < 70 && Math.abs(d[i * 4] - 27) < 30,
+    isCol = (i) => d[i * 4 + 3] > 0 && !isInk(i),
+    out = new Uint8Array(N * N),
+    st = [];
+  for (let k = 0; k < N; k++) for (let i of [k, (N - 1) * N + k, k * N, k * N + N - 1]) out[i] || ((out[i] = 1), st.push(i));
+  while (st.length) {
+    let i = st.pop(),
+      x = i % N,
+      y = (i / N) | 0;
+    for (let [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let X = x + dx,
+        Y = y + dy;
+      if (X < 0 || Y < 0 || X >= N || Y >= N) continue;
+      let j = Y * N + X;
+      if (out[j] || isCol(j)) continue;
+      ((out[j] = 1), st.push(j));
+    }
+  }
+  let removed = 0;
+  for (let i = 0; i < N * N; i++) {
+    if (!out[i] || !isInk(i)) continue;
+    let x = i % N,
+      y = (i / N) | 0,
+      edge = !1;
+    for (let dy = -1; dy <= 1 && !edge; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        let X = x + dx,
+          Y = y + dy;
+        if (X >= 0 && Y >= 0 && X < N && Y < N && isCol(Y * N + X)) {
+          edge = !0;
+          break;
+        }
+      }
+    edge || ((d[i * 4 + 3] = 0), removed++);
+  }
+  return removed;
+}
+api.iconCutOut = cutOut;
+api.SiCut = function SiCut(c, t, n, i, a) {
+  if (!cutCv) {
+    cutCv = document.createElement("canvas");
+    cutCv.width = cutCv.height = CUT;
+    cutCtx = cutCv.getContext("2d");
+  }
+  let g = cutCtx;
+  (g.setTransform(1, 0, 0, 1, 0, 0), (g.globalAlpha = 1), g.clearRect(0, 0, CUT, CUT));
+  api.Si(g, t, CUT / 2, CUT / 2, a);
+  let im = g.getImageData(0, 0, CUT, CUT),
+    d = im.data,
+    h = 2166136261,
+    u = new Uint32Array(d.buffer, d.byteOffset, d.length >> 2);
+  for (let k = 0; k < u.length; k++) u[k] && (h = Math.imul(h ^ u[k] ^ k, 16777619));
+  let key = t + "|" + (h >>> 0),
+    cv = cutCache.get(key);
+  if (!cv) {
+    cutOut(d);
+    cv = document.createElement("canvas");
+    cv.width = cv.height = CUT;
+    cv.getContext("2d").putImageData(im, 0, 0);
+    cutCache.size > 400 && cutCache.clear();
+    cutCache.set(key, cv);
+  }
+  c.drawImage(cv, Math.round(n) - CUT / 2, Math.round(i) - CUT / 2);
 };

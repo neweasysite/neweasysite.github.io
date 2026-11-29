@@ -82,6 +82,8 @@ const NOTES = {
     "Karta pacjenta: „Zosia, lat 8. Badanie: zwykłe. Wynik: dobry. Wydać: kiedyś”. Pieczątka Ordynatora jest rozmazana, jakby się bała.",
 };
 api.townNotes = NOTES;
+/* od którego kroku zadania „mgla” notatka leży na ziemi */
+api.noteReq = { f_rys1: 0, n_stacja: 1, n_sklep: 1, n_sklep2: 1, f_rys3: 4 };
 const STOP_NAMES = { 72: "Przystanek Donikąd" };
 
 /* ---------- zadania ---------- */
@@ -422,7 +424,9 @@ api.Ks = function Ks(e, t, n, i) {
   let Z = api.qe[t];
   Z && Z.outdoor && Z.town && (Z.pal = e.other && !e.f.mglaDone ? "rust" : "fog");
   prevKs(e, t, n, i);
-  e.items = e.items.filter((l) => !(l.kind === "notka" && e.f["nt:" + l.id]));
+  /* v1.5.6b: część notatek pojawia się dopiero na swoim etapie zadania „Zgłoszenie z Mgły” (wątek po kolei) */
+  let st = e.f["sqd:mgla"] ? 99 : e.f["sq:mgla"] ? e.f["sqs:mgla"] || 0 : -1;
+  e.items = e.items.filter((l) => !(l.kind === "notka" && (e.f["nt:" + l.id] || (api.noteReq[l.id] != null && st < api.noteReq[l.id]))));
   if (t === 75 && e.f.lich && e.f.latarniaOn && !e.f.mostSeen)
     ((e.f.mostSeen = !0), say(e, "W świetle latarni z mgły wyłania się most. Wcześniej go tu nie było. Albo był, tylko się wstydził.", 4.4));
 };
@@ -486,13 +490,15 @@ const prevBK = api.beastKill;
 api.beastKill = function beastKill(e, t) {
   let Z = api.qe[e.zone],
     s = Z && Z.skins && Z.skins[t.kind];
+  /* v1.5.6b: boss w szpitalu (fantom w skórze Ordynatora) liczy się jako Ordynator Mgły, nie jako Fantom */
+  if (s === "ordynator") return prevBK && prevBK(e, { ...t, kind: "ordynator" });
   return prevBK && prevBK(e, s && !BOSSY.has(t.kind) ? { ...t, kind: s } : t);
 };
 const prevJ = api.journalExtra;
 api.journalExtra = function journalExtra(e) {
   let out = prevJ ? prevJ(e) : [],
     nt = Object.keys(NOTES).filter((k) => e.f["nt:" + k]).length;
-  nt && out.unshift("Notatki z Cichych Wzgórz: " + nt + "/" + Object.keys(NOTES).length + ". Mgła ma dużo do powiedzenia, ale pisze drobnym maczkiem.");
+  /* notatki: osobna sekcja Dziennik → Notatki (v1.5.6b) */
   e.f.makul && out.unshift("Makulatura: " + e.f.makul + ". Dobromir w Skupie Makulatury kupuje.");
   let s = api.plantState(e);
   s && out.unshift("Grządka w Altanie Ogrodniczki: " + SEEDS[s.p].name + (s.left > 0 ? ", jeszcze " + mins(s.left) : ", gotowe do zbioru") + ".");
@@ -525,7 +531,7 @@ api.extendNpcs = function extendNpcs() {
   api.bp.danuta.push("Rękawiczki? Mam tylko jedną parę, prawdziwą. Oddam ją komuś, kto odda innym ich rzeczy.");
   const DF = { 77: 19, 78: 20, 79: 20, 80: 21, 81: 19, 82: 20, 83: 20, 84: 20, 85: 20, 86: 21, 87: 21, 88: 22, 89: 23 };
   for (let id in DF) ((api.Df[id] = DF[id]), (api.Fk[id] = Math.round((4.4 + (DF[id] - 19) * 0.2) * 10) / 10));
-  Object.assign(api.beastNames, { mglak: "Mgławiec", szarpak: "Szarpak", kundel: "Kundel z Mgły", rejestr: "Rejestratorka" });
+  Object.assign(api.beastNames, { mglak: "Mgławiec", szarpak: "Szarpak", kundel: "Kundel z Mgły", rejestr: "Rejestratorka", ordynator: "Ordynator Mgły" });
   Object.assign(api.specialChests, CHESTS);
   Object.assign(api.enterHints, ENTER);
   quests();
@@ -552,7 +558,7 @@ const ENTER = {
   78: "Śródmieście. Sklep, apteka, komisariat. Wszystko otwarte i nikogo w środku. Syrena czasem przypomina, że to nie jest dobry znak.",
   79: "Ulica Lipowa. Dom Godów i szkoła. Na skrzynce pocztowej nazwisko: GODA.",
   80: "Wzgórze Szpitalne. Karetka z otwartymi drzwiami. Nikt nie wysiadł, nikt nie wsiadł.",
-  81: "Stacja Benzynowa. Ceny paliwa na tablicy: „NIE MA”.",
+  81: "Stacja Benzynowa. Na słupie z cenami zamiast cen tylko: „PALIWO — BRAK”. Od 1987.",
   82: "Sklep „Wszystko po 4,99”. Za kasą stoi ktoś, kto chyba dawno nie oddychał.",
   85: "Dom Godów. Pachnie sokiem pomidorowym i kurzem z 1987.",
   86: "Szkoła Podstawowa nr 0. Dzwonki wiszą nisko. Krata pokoju nauczycielskiego ma wyryty wzór.",

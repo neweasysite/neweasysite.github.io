@@ -71,7 +71,8 @@ api.Dh = function Dh(e, t, n, i) {
               api.o(F, "#c89050", 2, 1, 12, 1),
               api.o(F, "#ffd84a", 7, 6, 2, 3)));
       });
-    (e.drawImage(ye, R - 9, O - 9),
+    let tcs = api.townChestSprite && api.townChestSprite(a, z, q);
+    (tcs ? e.drawImage(tcs, R - 12, O - 16) : e.drawImage(ye, R - 9, O - 9),
       !q && Math.floor(r * 3) % 2 && api.o(e, "#ffffff", R + 5, O - 10, 1, 1),
       q || _.push([R, O, 26, 0.5]));
   }
@@ -93,7 +94,7 @@ api.Dh = function Dh(e, t, n, i) {
     z.kind === "klucz" && !t.f.gate && (e.globalAlpha = 0.4);
     let R = Math.round(Math.sin(r * 4 + z.x) * 1.5);
     (api.o(e, "rgba(0,0,0,0.25)", z.x - 4, z.y + 5, 8, 2),
-      api.Si(e, z.kind === "qi" ? "qi:" + api.oh(z.id) : z.kind, z.x, z.y + R - 2, r),
+      api.SiCut(e, z.kind === "qi" ? "qi:" + api.oh(z.id) : z.kind, z.x, z.y + R - 2, r),
       (e.globalAlpha = 1),
       (z.kind === "qi" ||
         z.kind === "grzyb" ||
@@ -694,7 +695,7 @@ api.Rh = function Rh(e, t, n) {
     M = (ue, z, R) => {
       z <= 0 ||
         (api.cn(e, b - 1, x, 13, 16),
-        api.Si(e, ue, b + 5, x + 7, i),
+        api.SiCut(e, ue, b + 5, x + 7, i),
         api.o(e, "#ffd84a", b, x + 12, Math.round((11 * z) / R), 1),
         (e.fillStyle = "#fff4b0"),
         (e.font = "5px monospace"),
@@ -706,7 +707,7 @@ api.Rh = function Rh(e, t, n) {
     M("magnes", t.buf.magnes, api.bt(t, "magnes")),
     t.ward > 0 &&
       (api.cn(e, b - 1, x, 13, 13),
-      api.Si(e, "banka", b + 5, x + 7, i),
+      api.SiCut(e, "banka", b + 5, x + 7, i),
       (e.fillStyle = "#fff"),
       e.fillText(String(t.ward), b + 8, x + 6),
       (b += 15)));
@@ -759,11 +760,11 @@ api.Rh = function Rh(e, t, n) {
       (e.textAlign = "left")));
   let W = d + 7,
     _ = v + l + 24;
-  (t.f.seal && !api.northOpen(t) && (api.Si(e, "seal", W, _, i), (W += 15)),
-    t.f.key && !t.f.door && (api.Si(e, "klucz", W, _, i), (W += 15)),
-    t.f.westKey && !t.f.westDone && (api.Si(e, "manifest", W, _, i), (W += 15)),
-    t.f.southKey && !t.f.southDone && (api.Si(e, "badge", W, _, i), (W += 15)),
-    t.f.rootTok && !t.f.root && api.Si(e, "root", W, _, i));
+  (t.f.seal && !api.northOpen(t) && (api.SiCut(e, "seal", W, _, i), (W += 15)),
+    t.f.key && !t.f.door && (api.SiCut(e, "klucz", W, _, i), (W += 15)),
+    t.f.westKey && !t.f.westDone && (api.SiCut(e, "manifest", W, _, i), (W += 15)),
+    t.f.southKey && !t.f.southDone && (api.SiCut(e, "badge", W, _, i), (W += 15)),
+    t.f.rootTok && !t.f.root && api.SiCut(e, "root", W, _, i));
   let ie = t.boss,
     ze = api.Pf,
     ke = Math.min(144, api.oe - 16);
@@ -832,12 +833,7 @@ api.Rh = function Rh(e, t, n) {
   }
   if (t.near) {
     e.font = "bold 7px monospace";
-    let ue =
-        t.near.kind === "lever" || t.near.kind === "toggle"
-          ? "U\u017Cyj d\u017Awigni"
-          : t.near.id === "kot"
-            ? "Pog\u0142aszcz kota"
-            : "M\xF3w: " + api.Zn[t.near.id],
+    let ue = api.nearLabel(t.near),
       z = e.measureText(ue).width + 26,
       R = Math.round(api.oe / 2 - z / 2 + (api.xi ? 0 : 30));
     (api.cn(e, R, tt, z, 12),

@@ -97,6 +97,8 @@ api.godTown = function godTown(e, where) {
   let w = GEAR[e.look && e.look.cls];
   w && e.weapons.indexOf(w) < 0 && e.weapons.push(w);
   w && (e.weapon = w);
+  /* v1.5.6b: skrót testowy daje od razu latarkę i radio (wcześniej radio było dopiero od Wacława, więc w skrócie nie było szumu) */
+  ((e.f.latarka = !0), (e.f.latarkaOn = !0), (e.f.radyjko = !0), (e.f.radioOff = !1));
   e.coins = Math.max(e.coins, 300);
   e.potsHp = Math.max(e.potsHp || 0, api.vi || 4);
   e.potsMp = Math.max(e.potsMp || 0, api.vi || 4);

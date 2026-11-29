@@ -157,13 +157,15 @@ function build77() {
   set(z, 32, 19, "H");
   prop(z, "car", 18, 13, 2, 1, { col: "#7a3a2a" });
   prop(z, "car", 33, 14, 2, 1, { col: "#3a5a7a", dir: "l" });
-  prop(z, "car", 9, 15, 2, 1, { col: "#6a6a5a", wreck: 1, tilt: 2 });
+  prop(z, "car", 9, 15, 2, 1, { col: "#6a6a5a", wreck: 1 });
   prop(z, "car", 11, 8, 1, 2, { col: "#4a5a3a", dir: "d" });
   prop(z, "phone", 23, 17);
   prop(z, "barrier", 36, 11);
   prop(z, "barrier", 36, 16);
   scatter(z, 77);
   rimTrees(z, 77);
+  /* v1.5.6b: pierwsza notatka wątku: wezwanie za wycieraczką radiowozu (prowadzi na komisariat) */
+  z.items.push({ kind: "notka", tx: 28, ty: 19, id: "n_goda3" });
   z.npcs = [{ id: "celina", tx: 25, ty: 17 }];
   z.spawns = [["zombie", 12, 21], ["zombie", 30, 6], ["bat", 22, 22], ["rat", 34, 22], ["zombie", 4, 6]];
   return z;
@@ -183,7 +185,7 @@ function build78() {
   bld(z, 8, 22, 9, 3, 84, "POLICJA", "policja", 26);
   road(z, 12, 26, 25, 27);
   prop(z, "car", 16, 16, 2, 1, { col: "#8a7a3a" });
-  prop(z, "car", 30, 18, 2, 1, { col: "#4a6a4a", wreck: 1, dir: "l", tilt: -2 });
+  prop(z, "car", 30, 18, 2, 1, { col: "#4a6a4a", wreck: 1, dir: "l" });
   prop(z, "car", 23, 6, 1, 2, { col: "#6a2a2a", dir: "u" });
   prop(z, "car", 24, 22, 1, 2, { col: "#8a8a8e", dir: "d" });
   prop(z, "phone", 27, 20);
@@ -234,12 +236,14 @@ function build80() {
     msg: "Szpital zamknięty. Czytnik przy drzwiach mruga: „Wstęp tylko z Kartą Oddziału”. Karta leży gdzieś w szkole, bo w tym mieście nic nie leży tam, gdzie powinno.",
   });
   prop(z, "ambulance", 24, 9, 2, 1);
-  prop(z, "car", 8, 13, 2, 1, { col: "#7a7a7a", wreck: 1, tilt: -2 });
+  prop(z, "car", 8, 13, 2, 1, { col: "#7a7a7a", wreck: 1 });
   prop(z, "car", 22, 8, 1, 2, { col: "#3a3a4a", dir: "u" });
   prop(z, "lamp", 13, 11);
   prop(z, "bench", 4, 17, 2, 1);
   scatter(z, 80);
   rimTrees(z, 80);
+  /* v1.5.6b: rysunek Filipa na ławce pod szpitalem, widoczny dopiero z Kartą Oddziału (krok 4 zadania) */
+  z.items.push({ kind: "notka", tx: 4, ty: 18, id: "f_rys3" });
   z.npcs = [{ id: "kamil_t", tx: 8, ty: 18 }];
   z.spawns = [["zombie", 6, 21], ["charger", 30, 20], ["bat", 33, 8], ["zombie", 22, 23], ["rat", 10, 5]];
   return z;
@@ -310,10 +314,9 @@ function build85() {
   z.gateHint = "Krata na schodach. Przypięty do niej formularz: „Wniosek o wejście do własnego domu”. Bez wypełnienia nie puści.";
   z.npcs = [{ id: "form_85", tx: 9, ty: 6 }];
   z.items.push(
+    /* v1.5.6b: w Domu Godów tylko to, co pasuje do domu: kartka z lodówki i pamiętnik (wskazuje szkołę) */
     { kind: "notka", tx: 4, ty: 7, id: "n_goda1" },
     { kind: "notka", tx: 11, ty: 8, id: "n_goda2" },
-    { kind: "notka", tx: 2, ty: 6, id: "n_goda3" },
-    { kind: "notka", tx: 3, ty: 9, id: "f_rys2" },
   );
   z.chests = [{ id: "cw_lodowka", tx: 12, ty: 2 }];
   return z;
@@ -336,7 +339,7 @@ function build86() {
   z.gateFlag = "dzwonki";
   z.solveMsg = "Trzy dzwonki dzwonią naraz: przerwa! Krata pokoju nauczycielskiego puszcza.";
   z.gateHint = "Krata pokoju nauczycielskiego. Otwiera się dzwonkami na przerwę: wzór jest wyryty na kracie.";
-  z.items.push({ kind: "notka", tx: 16, ty: 8, id: "n_szkola" }, { kind: "notka", tx: 2, ty: 9, id: "f_rys3" });
+  z.items.push({ kind: "notka", tx: 16, ty: 8, id: "n_szkola" }, { kind: "notka", tx: 2, ty: 9, id: "f_rys2" });
   z.spawns = [["zombie", 6, 9], ["charger", 15, 7]];
   return z;
 }

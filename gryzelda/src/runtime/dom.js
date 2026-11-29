@@ -132,6 +132,9 @@ function syncProps(record, vnode) {
   if ("rows" in props && props.rows != null) node.rows = props.rows;
   if ("maxLength" in props && props.maxLength != null) node.maxLength = props.maxLength;
   if ("type" in props && props.type != null) node.type = props.type;
+  /* v1.5.6b: obrazki (sprajty w Bestiariuszu) */
+  if ("src" in props && node.getAttribute("src") !== String(props.src)) setAttr(node, "src", props.src);
+  if ("alt" in props) setAttr(node, "alt", props.alt);
   setAttr(node, "role", props.role);
   setAttr(node, "aria-label", props["aria-label"]);
   if ("data-save-code" in props) setAttr(node, "data-save-code", props["data-save-code"]);

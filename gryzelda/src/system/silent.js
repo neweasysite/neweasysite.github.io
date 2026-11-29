@@ -84,7 +84,7 @@ const NOTES = {
   n_goda1:
     "Kartka, która spadła z lodówki: „Wyjechałem po sok pomidorowy. Bez soli i pieprzu, bo tak się pije. Wracam za piętnaście minut. K. Goda”. Data: 1987. Ktoś obrysował ją długopisem tyle razy, że papier się przetarł.",
   n_goda3:
-    "Wezwanie wsunięte pod drzwi: „Mieszkaniec K. Goda proszony jest o odbiór dziecka. Okienko 0, piętro. Godziny przyjęć: o właściwej godzinie”. Pieczątka urzędu jest mokra, chociaż papier ma trzydzieści lat.",
+    "Wezwanie zatknięte za wycieraczką radiowozu: „Mieszkaniec K. Goda proszony jest o odbiór dziecka. Okienko 0, piętro. Godziny przyjęć: o właściwej godzinie. Sprawę prowadzi Komisariat, Śródmieście”. Pieczątka urzędu jest mokra, chociaż papier jest stary.",
   n_sklep2:
     "Lista zakupów, dziecięce pismo: „1× baterie do radia taty. 1× sok pomidorowy (dla taty). 1× wyjście”. Ostatnia pozycja przekreślona przez kasę: BRAK NA STANIE.",
   f_rys1:
@@ -92,7 +92,7 @@ const NOTES = {
   f_rys2:
     "Kartka z zeszytu w kratkę: „Tata mówił w żartach, że jak ktoś za dużo wie, że to gra, to gra go zabiera do środka. Tato, to nie był żart”. Litery z każdą linijką są coraz mniejsze, jakby ktoś je oddalał.",
   f_rys3:
-    "Rysunek na ławce: ekran, a na nim dziewczyna z mieczem. Podpis: „ONA JESZCZE NIE WIE. JA WIEM. DLATEGO MNIE TU WZIĘLI”. Kredka przy słowie „WIEM” złamana.",
+    "Rysunek zostawiony na ławce pod szpitalem: ekran, a na nim dziewczyna z mieczem. Podpis: „ONA JESZCZE NIE WIE. JA WIEM. DLATEGO MNIE TU WZIĘLI”. Kredka przy słowie „WIEM” złamana.",
   f_rys4:
     "Rysunek zegara: mała wskazówka na siódemce, duża na dwunastce. Podpis: „O SIÓDMEJ TATA WOŁA NA KOLACJĘ. TU NIKT NIE WOŁA. MÓJ NUMEREK TO 0”.",
   f_rys5:
@@ -101,6 +101,30 @@ const NOTES = {
 function addNotes() {
   api.townNotes && Object.assign(api.townNotes, NOTES);
 }
+/* v1.5.6b: Dziennik → Notatki. Wszystkie znalezione kartki i rysunki Filipa z Cichych Wzgórz, w kolejności znalezienia
+   (flaga nt:<id> jest w zapisie), z miejscem znalezienia i znacznikiem „nowa”, dopóki nie otworzysz Dziennika. */
+api.noteWhere = function noteWhere(id) {
+  for (let z of api.qe) if (z && z.items && z.items.some((it) => it.kind === "notka" && it.id === id)) return z.name;
+  return "";
+};
+api.noteTitle = function noteTitle(id, text) {
+  if (id.indexOf("f_rys") === 0) return "Rysunek Filipa " + id.slice(5);
+  let m = String(text || "").match(/^([^:„.]{3,46})[:.]/);
+  return m ? m[1].trim() : "Kartka";
+};
+api.foundNotes = function foundNotes(e) {
+  let N = api.townNotes || {},
+    out = [];
+  for (let id in N) e && e.f && e.f["nt:" + id] && out.push({ id, title: api.noteTitle(id, N[id]), text: N[id], where: api.noteWhere(id), isNew: !e.f["ntr:" + id], drawing: id.indexOf("f_rys") === 0 });
+  return out;
+};
+api.noteCount = () => Object.keys(api.townNotes || {}).length;
+api.markNotesRead = function markNotesRead(e) {
+  let ch = !1;
+  for (let n of api.foundNotes(e)) n.isNew && ((e.f["ntr:" + n.id] = !0), (ch = !0));
+  ch && (e.dirty = !0);
+  return ch;
+};
 
 /* ---------- przedmioty: apteczka, plan miasta ---------- */
 const prevPick = api.pickExtra;
@@ -211,6 +235,37 @@ const DOORS = {
   drzwi_87: "Drzwi do kostnicy. Zamknięte. Tabliczka: „Wydawanie: jutro”. Tabliczka ma trzydzieści lat.",
 };
 const DOOR_AT = { drzwi_82: [82, 12, 1], drzwi_84: [84, 7, 1], drzwi_86: [86, 5, 5], drzwi_87: [87, 10, 1] };
+/* v1.5.6b: zamknięte drzwi są twarde. Drzwi-obiekty (zaplecze, cela na komisariacie, sala gimnastyczna, kostnica)
+   są zawsze zamknięte, a drzwi budynków i przejścia z warunkiem (lock) blokują, dopóki warunek nie jest spełniony.
+   Wcześniej dało się w nie wejść i „przenikać” przez drzwi. Gracz, który już stoi na kafelku, nie zostaje zamurowany. */
+api.closedDoorAt = function closedDoorAt(e, zid, tx, ty) {
+  for (let id in DOOR_AT) {
+    let [z, x, y] = DOOR_AT[id];
+    if (z === zid && x === tx && y === ty) return { id };
+  }
+  let Z = api.qe[zid];
+  if (!Z || !Z.exits || !api.lockOk) return null;
+  for (let ex of Z.exits) if (ex.lock && tx >= ex.x0 && tx <= ex.x1 && ty >= ex.y0 && ty <= ex.y1 && !api.lockOk(e, ex.lock)) return { ex };
+  return null;
+};
+const prevEf = api.Ef;
+api.Ef = function Ef(e, tx, ty) {
+  if (prevEf(e, tx, ty)) return !0;
+  if (!e || !e.f || e.zone == null) return !1;
+  let d = api.closedDoorAt(e, e.zone, tx, ty);
+  if (!d) return !1;
+  let T_ = T(),
+    pt = Math.floor(e.px / T_),
+    pq = Math.floor(e.py / T_);
+  if (pt === tx && pq === ty) return !1;
+  /* gracz wpada na zamknięte drzwi: komunikat (raz na 4 s) */
+  if (d.ex && Math.hypot(e.px - (tx * T_ + 8), e.py - (ty * T_ + 8)) < 20 && (e.lockHintT || 0) <= e.time) {
+    e.lockHintT = e.time + 4;
+    api.ne(e, d.ex.lock.msg || "Zamknięte.", 3.6);
+    api.G(e, "block");
+  }
+  return !0;
+};
 const KAMIL_T = [
   "Gryzelda? Ty też tutaj? Widziałaś małego? Czapka, buzia jak moja, tylko mądrzejsza. Filip. Mój syn.",
   "On zawsze mówił, że to wszystko gra. Śmiałem się i mówiłem, że jak ktoś za dużo wie, to gra go zabiera. To był żart. To miał być żart.",
@@ -556,7 +611,7 @@ function patchAudio() {
       m !== this.cwMode && ((this.cwMode = m), (this.cwStep = 0));
       return;
     }
-    if (t === "static" || t === "alarm" || t === "ring") return this.sfx && this.ctx && api.cwSfx && api.cwSfx(this, t);
+    if (t === "static" || t.indexOf("static:") === 0 || t === "alarm" || t === "ring" || t.indexOf("ring:") === 0) return this.sfx && this.ctx && api.cwSfx && api.cwSfx(this, t);
     return play.call(this, t);
   };
   P.tick = function () {
@@ -568,6 +623,22 @@ function patchAudio() {
   };
 }
 api.cwPatchAudio = patchAudio;
+/* v1.5.6b: do drzwi i przedmiotów się nie mówi. Przycisk akcji: „Mów” tylko przy ludziach (i duchach),
+   „Użyj” przy drzwiach, dźwigniach, kasie, zegarze; „Sprawdź” przy słupkach, wnioskach, tablicach; kot: „Pogłaszcz”. */
+const VERB_PREFIX = [["drzwi_", "Użyj"], ["kasa_", "Użyj"], ["zegar_", "Użyj"], ["form_", "Sprawdź"], ["slupek_", "Sprawdź"], ["tablica_", "Sprawdź"], ["notes_", "Sprawdź"], ["budka_", "Użyj"], ["skrzynka_", "Sprawdź"]];
+api.objVerb = (id) => { id = String(id || ""); for (const [p, v] of VERB_PREFIX) if (id.indexOf(p) === 0) return v; return null; };
+api.nearVerb = (n) => (!n ? "" : n.kind === "lever" || n.kind === "toggle" ? "Użyj" : n.id === "kot" ? "Pogłaszcz" : api.objVerb(n.id) || "Mów");
+api.nearLabel = (n) => (!n ? "" : n.kind === "lever" || n.kind === "toggle" ? "Użyj dźwigni" : n.id === "kot" ? "Pogłaszcz kota" : (api.objVerb(n.id) || "Mów") + ": " + api.Zn[n.id]);
+/* faza dzwonienia budek: cykl 5 s, dwa dzwonki „drrr” po 0,4 s (od 0 i od 0,6 s). Dźwięk startuje dokładnie
+   z początkiem dzwonka i trwa tyle, ile napis DRRR nad budką (api.phoneBurst wspólne dla dźwięku i rysunku) */
+api.phoneRingPhase = (e) => ((e.time || 0) % 5 + 5) % 5;
+api.phoneBurst = (e) => {
+  let ph = api.phoneRingPhase(e);
+  return ph < 0.4 ? 0 : ph >= 0.6 && ph < 1 ? 1 : -1;
+};
+api.phoneRinging = (e) => api.phoneBurst(e) >= 0;
+/* głośność dzwonka z odległości w pikselach: 9 kratek zasięgu, pełna do ~1 kratki */
+api.phoneGain = (d) => (d >= 144 ? 0 : Math.min(1, 0.15 + 0.85 * Math.pow(1 - Math.max(0, d - 16) / 128, 1.6)));
 function musicMode(e, Z) {
   if (e.cs) return "filip";
   if (!Z || !Z.town) return "none";
@@ -575,6 +646,24 @@ function musicMode(e, Z) {
   if ((e.zone === 89 && e.f.ordynator && sqs(e) < 7) || (e.zone === 80 && sqs(e) >= 7 && sqs(e) < 9)) return "filip";
   return "town";
 }
+/* latarka: kąt snopu dąży płynnie do kierunku ruchu (z joystickiem także po skosie), a na postoju do kierunku patrzenia */
+api.torchTarget = (e) => {
+  let mx = e.mvx || 0,
+    my = e.mvy || 0;
+  if (Math.hypot(mx, my) > 0.2) return Math.atan2(my, mx);
+  let fx = e.fx || 0,
+    fy = e.fy || 0;
+  return !fx && !fy ? Math.PI / 2 : Math.atan2(fy, fx);
+};
+api.torchStep = (e, n) => {
+  let goal = api.torchTarget(e);
+  if (e.torchA == null || !isFinite(e.torchA)) return void (e.torchA = goal);
+  let d = goal - e.torchA;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  let step = 7.5 * (n || 0);
+  e.torchA = Math.abs(d) <= step ? goal : e.torchA + Math.sign(d) * step;
+  e.torchA = Math.atan2(Math.sin(e.torchA), Math.cos(e.torchA));
+};
 const prevYh = api.yh;
 api.yh = function yh(e, t, n) {
   patchAudio();
@@ -593,6 +682,7 @@ api.yh = function yh(e, t, n) {
   }
   prevYh(e, t, n);
   if (!e || e.dead) return;
+  api.torchStep(e, n);
   let Z = api.qe[e.zone];
   if (e.f["sq:mgla"] && !e.f.latarka) {
     ((e.f.latarka = !0), (e.f.latarkaOn = !0), (e.dirty = !0), api.G(e, "item"));
@@ -609,14 +699,19 @@ api.yh = function yh(e, t, n) {
     for (let q of e.enemies) q.alive !== !1 && q.hp > 0 && (d = Math.min(d, Math.hypot(q.x - e.px, q.y - e.py)));
     e.radK = d < 170 ? 1 - d / 170 : 0;
     e.radT = (e.radT || 0) - n;
-    if (e.radK > 0 && e.radT <= 0) ((e.radT = 1.5 - e.radK * 1.2), api.G(e, "static"));
+    /* v1.5.6b: szum co 1,1 s z daleka, prawie ciągły tuż przy potworze; głośność rośnie z bliskością */
+    if (e.radK > 0 && e.radT <= 0) ((e.radT = Math.max(0.16, 1.1 - e.radK * 0.95)), api.G(e, "static:" + e.radK.toFixed(2)));
   }
-  /* dzwoniące budki telefoniczne */
+  /* dzwoniące budki telefoniczne (v1.5.6b): dzwonią co 5 s dwa razy po 0,4 s (dwa „drrr”, dźwięk dokładnie wtedy, gdy nad budką widać DRRR), słychać je z daleka,
+     a głośność rośnie, im bliżej budki (zasięg 9 kratek, z 2 kratek prawie pełna głośność) */
   if (Z && Z.town && Z.props) {
-    e.ringT = (e.ringT || 0) - n;
-    if (e.ringT <= 0) {
-      e.ringT = 5;
-      Z.props.some((p) => p.k === "phone" && Math.hypot(p.x * T() + 8 - e.px, p.y * T() + 8 - e.py) < 140) && api.G(e, "ring");
+    let burst = api.phoneBurst(e);
+    if (burst >= 0 && e._ringB !== burst + "@" + Math.floor(e.time / 5)) {
+      e._ringB = burst + "@" + Math.floor(e.time / 5);
+      let d = 1e9;
+      for (let p of Z.props) p.k === "phone" && (d = Math.min(d, Math.hypot(p.x * T() + 8 - e.px, p.y * T() + 8 - e.py)));
+      let g = api.phoneGain(d);
+      g > 0 && api.G(e, "ring:" + g.toFixed(2));
     }
   }
   syncMusic(e, Z);
@@ -639,8 +734,9 @@ api.fogRadius = function fogRadius(t, a) {
 };
 api.extraLights = function extraLights(t, a, L) {
   if (!a || !a.town || !t.f || !t.f.latarka || !t.f.latarkaOn) return;
-  let fx = t.fx || 0,
-    fy = t.fy || 0;
-  if (!fx && !fy) fy = 1;
-  L.push([t.px + fx * 34, t.py - 4 + fy * 30, 40, 0.85], [t.px + fx * 66, t.py - 4 + fy * 58, 30, 0.6]);
+  /* v1.5.6b: snop obraca się płynnie (kąt api.torchAngle, także po skosie), zamiast przeskakiwać pion↔poziom */
+  let A = t.torchA != null ? t.torchA : api.torchTarget(t),
+    fx = Math.cos(A),
+    fy = Math.sin(A);
+  L.push([t.px + fx * 32, t.py - 4 + fy * 30, 40, 0.85], [t.px + fx * 50, t.py - 4 + fy * 46, 34, 0.7], [t.px + fx * 66, t.py - 4 + fy * 60, 30, 0.6]);
 };

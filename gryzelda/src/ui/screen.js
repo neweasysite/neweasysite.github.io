@@ -232,13 +232,7 @@ api.Qf = function Qf() {
                     Gt("dead"))
                   : V.win &&
                     ((V.win = !1), api.fe(V), mn(), (ve.current = performance.now()), Gt("win"));
-              let $ = V.near
-                  ? V.near.kind === "lever" || V.near.kind === "toggle"
-                    ? "U\u017Cyj"
-                    : V.near.id === "kot"
-                      ? "Pog\u0142aszcz"
-                      : "M\xF3w"
-                  : "",
+              let $ = api.nearVerb(V.near),
                 re = !!(V.active && V.skills[V.active]) && V.mp >= api.Tf(V, V.active),
                 We = Math.ceil(api.Ze(V) / 2),
                 Ln = 3 + Math.ceil(We / api.o2(api.oe, api.Lf)) * 8 + 14 + 4,
@@ -2349,6 +2343,39 @@ api.Qf = function Qf() {
                 }),
             ae.length ? Je("\u2713 " + ae.length) : null,
           ),
+          /* v1.5.6b: Notatki z Cichych Wzgórz (kartki i rysunki Filipa) */
+          (() => {
+            let N = api.foundNotes ? api.foundNotes(p) : [];
+            if (!N.length && !p.f["vz:77"]) return null;
+            N.some((q) => q.isNew) && setTimeout(() => api.markNotesRead(p) && api.fe(p), 0);
+            return Ee(
+              "Notatki",
+              N.length
+                ? N.map((q) =>
+                    (0, api.h.jsxs)(
+                      "details",
+                      {
+                        style: { borderTop: `1px solid ${E.ink}`, padding: "6px 0" },
+                        children: [
+                          (0, api.h.jsxs)("summary", {
+                            style: { cursor: "pointer", fontSize: 14, lineHeight: "20px", color: E.text, minHeight: 28 },
+                            children: [
+                              (0, api.h.jsx)("span", { style: { color: q.drawing ? "#ff9a6a" : E.gold, fontWeight: 700, marginRight: 6 }, children: q.drawing ? "\u270E" : "\u25A4" }),
+                              q.title,
+                              q.isNew ? (0, api.h.jsx)("span", { style: { marginLeft: 8, color: "#1b1424", background: E.gold, padding: "0 5px", fontSize: 11, fontWeight: 700 }, children: "NOWA" }) : null,
+                              q.where ? (0, api.h.jsx)("div", { style: { fontSize: 12, color: E.dim, marginLeft: 22 }, children: q.where }) : null,
+                            ],
+                          }),
+                          (0, api.h.jsx)("div", { style: { fontSize: 14, lineHeight: "20px", color: E.text, margin: "6px 0 2px 22px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, children: q.text }),
+                        ],
+                      },
+                      q.id,
+                    ),
+                  )
+                : (0, api.h.jsx)("div", { style: { fontSize: 14, color: E.dim }, children: "Jeszcze żadnych. W Cichych Wzgórzach kartki leżą w budynkach: na ladach, pod drzwiami, na tablicach." }),
+              Je(N.length + "/" + api.noteCount()),
+            );
+          })(),
         ],
       });
     },
@@ -3219,7 +3246,7 @@ api.Qf = function Qf() {
                             children: [cd(Hs), Ja("\xBB", "Doskok", 20)],
                           }),
                           (0, api.h.jsx)("button", {
-                            "aria-label": "Rozmowa " + (P.near || ""),
+                            "aria-label": "Akcja " + (P.near || ""),
                             onPointerDown: Jo("talk"),
                             onContextMenu: Dn,
                             style: {
@@ -3231,7 +3258,7 @@ api.Qf = function Qf() {
                               bottom: hn - he.talk.y - he.talk.s,
                               pointerEvents: "auto",
                             },
-                            children: Ja("!", P.near || "M\xF3w", 18),
+                            children: Ja("!", P.near || "Akcja", 18),
                           }),
                           P.weapons > 1 &&
                             (0, api.h.jsx)("button", {
@@ -4809,12 +4836,92 @@ api.Qf = function Qf() {
                           D === "quest" && R2(),
                           D === "quest" &&
                             api.journalExtra &&
+                            api.journalExtra(p).length > 0 &&
                             Ee(
-                              "Bestiariusz i Pieczątki",
+                              "Kolekcje i drobiazgi",
                               (0, api.h.jsx)(api.h.Fragment, {
                                 children: api.journalExtra(p).map((J) => Qe(J)),
                               }),
                             ),
+                          D === "quest" &&
+                            api.bestiary &&
+                            (() => {
+                              /* v1.5.6b: Bestiariusz — karty z pikselowym sprajtem, licznikiem, rangą i opisem; nieznane jako cień „???” */
+                              let L = api.bestiary(p),
+                                known = L.filter((b) => b.known).length,
+                                img = (b) => {
+                                  let key = b.kind + (b.known ? "" : "?"),
+                                    C = (api._beastImg = api._beastImg || {});
+                                  if (C[key] !== void 0) return C[key];
+                                  try {
+                                    let src = api.bh(b.kind, 0, 0),
+                                      cv = document.createElement("canvas");
+                                    ((cv.width = src.width), (cv.height = src.height));
+                                    let g = cv.getContext("2d");
+                                    g.drawImage(src, 0, 0);
+                                    b.known || ((g.globalCompositeOperation = "source-in"), (g.fillStyle = "#3a3048"), g.fillRect(0, 0, cv.width, cv.height));
+                                    C[key] = { url: cv.toDataURL(), w: src.width, h: src.height };
+                                  } catch (x) {
+                                    C[key] = null;
+                                  }
+                                  return C[key];
+                                };
+                              return Ee(
+                                "Bestiariusz",
+                                (0, api.h.jsxs)(api.h.Fragment, {
+                                  children: [
+                                    Qe(known ? "Każdy pokonany potwór trafia tutaj. Po 10 pokonanych jesteś Znawczynią (+5% obrażeń), po 25 Pogromczynią (+10%)." : "Bestiariusz jest pusty. Potwory jeszcze nie wiedzą, że się je spisuje."),
+                                    (0, api.h.jsx)("div", {
+                                      style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(148px,1fr))", gap: 8, marginTop: 8 },
+                                      children: L.map((b) => {
+                                        let im = img(b),
+                                          sc = im ? Math.max(1, Math.min(2, Math.floor(64 / Math.max(im.w, im.h)))) : 1;
+                                        return (0, api.h.jsxs)(
+                                          "div",
+                                          {
+                                            style: { border: `2px solid ${E.ink}`, background: b.known ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.18)", padding: 8, display: "grid", gridTemplateRows: "68px auto", gap: 4, minWidth: 0 },
+                                            children: [
+                                              (0, api.h.jsx)("div", {
+                                                style: { display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.22)" },
+                                                children: im ? (0, api.h.jsx)("img", { src: im.url, alt: b.name, style: { width: im.w * sc, height: im.h * sc, imageRendering: "pixelated" } }) : "?",
+                                              }),
+                                              (0, api.h.jsxs)("div", {
+                                                style: { minWidth: 0 },
+                                                children: [
+                                                  (0, api.h.jsxs)("div", {
+                                                    style: { display: "flex", justifyContent: "space-between", gap: 6, fontSize: 14, fontWeight: 700, color: b.known ? E.text : E.dim, lineHeight: "18px" },
+                                                    children: [
+                                                      (0, api.h.jsx)("span", { style: { overflowWrap: "anywhere" }, children: b.name + (b.boss && b.known ? " ★" : "") }),
+                                                      b.known ? (0, api.h.jsx)("span", { style: { color: E.gold, whiteSpace: "nowrap" }, children: "×" + b.count }) : null,
+                                                    ],
+                                                  }),
+                                                  b.tier ? (0, api.h.jsx)("div", { style: { fontSize: 12, color: E.green, lineHeight: "16px" }, children: b.tier }) : null,
+                                                  b.next
+                                                    ? (0, api.h.jsxs)("div", {
+                                                        style: { fontSize: 11, color: E.dim, lineHeight: "15px" },
+                                                        children: [
+                                                          (0, api.h.jsx)("div", {
+                                                            style: { height: 4, background: "rgba(0,0,0,0.35)", margin: "3px 0" },
+                                                            children: (0, api.h.jsx)("div", { style: { height: 4, width: Math.round((100 * b.count) / b.next) + "%", background: E.gold } }),
+                                                          }),
+                                                          (b.next === 10 ? "do Znawczyni: " : "do Pogromczyni: ") + (b.next - b.count),
+                                                        ],
+                                                      })
+                                                    : null,
+                                                  (0, api.h.jsx)("div", { style: { fontSize: 12, color: E.dim, lineHeight: "16px", marginTop: 3, overflowWrap: "anywhere" }, children: b.note }),
+                                                ],
+                                              }),
+                                            ],
+                                          },
+                                          b.kind,
+                                        );
+                                      }),
+                                    }),
+                                  ],
+                                }),
+                                Je(known + "/" + L.length),
+                              );
+                            })(),
                           D === "settings" &&
                             (0, api.h.jsxs)("div", {
                               children: [
