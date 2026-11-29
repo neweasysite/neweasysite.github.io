@@ -553,6 +553,10 @@ api.Qf = function Qf() {
         r.current && (r.current.style.transform = "translate(0px,0px)"));
     },
     b2 = (m) => {
+      /* v1.5.6c: joystick nie może się zaciąć. Nowy palec na joysticku przejmuje go od „zgubionego” (brak pointerup),
+         a strażnik na oknie zwalnia sloty po pointercancel, utracie fokusu, obrocie, zmianie rozmiaru i pełnym ekranie. */
+      api.joyGuard && api.joyGuard(Ji.current, w2, () => (w.current.atkHeld = !1), m.pointerId);
+      Ji.current.joy !== null && Ji.current.joy !== m.pointerId && ((Ji.current.joy = null), w2());
       if (
         (m.preventDefault(), m.stopPropagation(), En(), !!api.kp(Ji.current, "joy", m.pointerId))
       ) {
@@ -569,6 +573,8 @@ api.Qf = function Qf() {
       api.hp(Ji.current, "joy", m.pointerId) && w2();
     },
     x2 = (m) => {
+      api.joyGuard && api.joyGuard(Ji.current, w2, () => (w.current.atkHeld = !1), m.pointerId);
+      Ji.current.atk !== null && Ji.current.atk !== m.pointerId && ((Ji.current.atk = null), (w.current.atkHeld = !1));
       if (
         (m.preventDefault(), m.stopPropagation(), En(), !!api.kp(Ji.current, "atk", m.pointerId))
       ) {
@@ -620,7 +626,7 @@ api.Qf = function Qf() {
     Fa = Math.max(1, Math.floor(Math.min(Math.max(240, qn.w), Math.max(200, qn.h)) / 180)),
     Us = Math.ceil(Math.max(240, qn.w) / Fa),
     Zs = Math.ceil(Math.max(200, qn.h) / Fa),
-    he = api.Kh(Math.max(240, qn.w), Math.max(200, qn.h)),
+    he = api.Kh(Math.max(240, qn.w), Math.max(200, qn.h), Xf || $f ? Math.round(Math.max(200, qn.h) * api.FS_LIFT) : 0),
     Ua = Math.ceil((he.top.y + he.top.h + 4) / Fa),
     Qs = Math.ceil((he.top.w / 2 + 4) / Fa),
     $s = Xo ? Math.ceil((he.joy.s * 0.6) / Fa) : 8;
@@ -2908,16 +2914,20 @@ api.Qf = function Qf() {
                         }),
                       ],
                     }),
-                    (P.potsHp > 0 || P.potsMp > 0) &&
+                    /* v1.5.6c: szybkie eliksiry nie zasłaniają HUD-u, komunikatów ani okienek: na dotyku stoją pionowo nad
+                       przyciskami akcji (prawy dół), na komputerze przy prawej krawędzi w połowie wysokości; zIndex 3, więc
+                       każde okienko (dziennik, rozmowa, menu: zIndex 5+) jest nad nimi; poza samą grą są ukryte. */
+                    (P.potsHp > 0 || P.potsMp > 0) && M === "play" &&
                       (0, api.h.jsxs)("div", {
+                        "data-pots": "1",
                         style: {
                           position: "absolute",
-                          right: Math.max(6, 3 * Nn),
-                          top: 66 * Nn,
+                          ...api.potsPos(Xo, he, hn),
                           display: "flex",
+                          flexDirection: "column",
                           gap: 6,
                           pointerEvents: "auto",
-                          zIndex: 5,
+                          zIndex: 3,
                         },
                         children: [
                           P.potsHp > 0 &&
@@ -3047,6 +3057,8 @@ api.Qf = function Qf() {
                           boxShadow: Vs(E.woodL, E.woodD),
                           padding: "10px 12px",
                           pointerEvents: "auto",
+                          /* v1.5.6c: mini-dziennik zawsze nad przyciskami eliksirów i sterowania */
+                          zIndex: 8,
                         },
                         children: [
                           (0, api.h.jsxs)("div", {

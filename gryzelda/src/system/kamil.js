@@ -437,7 +437,7 @@ const arrowText = (e) => {
 };
 /* tekst strzałki w szablonie tylko raz na każdy nowy cel (wcześniej był co drugi raz i dlatego „wciąż to samo o Lidii”) */
 let lastArrow = "";
-const searching = (e) => !!e.f.filipReveal && !e.f["sqd:mgla"];
+const searching = (e) => !!e.f.filipReveal && !e.f["sqd:mgla"] && !e.f.filipLeft;
 export function kamilLine(e, mode) {
   let name = e.look && e.look.name ? e.look.name : "ty";
   let r;

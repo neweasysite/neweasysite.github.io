@@ -41,6 +41,7 @@ import "./system/silent.js";
 import "./system/music.js";
 import "./render/dirs.js";
 import "./render/silent.js";
+import "./system/dialogfix.js";
 
 export function startGame(host) {
   api.h = { jsx, jsxs, Fragment };

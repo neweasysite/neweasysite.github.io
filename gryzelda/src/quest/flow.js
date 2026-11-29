@@ -599,7 +599,7 @@ api.uh = function uh(e, t, n) {
   else if (a === "to") {
     let c = api.Ci(e, r);
     c && c.t === "talk" && c.to === t
-      ? (s.push(c.txt),
+      ? (s.push(typeof c.txt === "function" ? c.txt(e) : c.txt),
         u.push({
           label: c.ok || "Przeka\u017C\u0119",
           act: (y) => (api.G(y, "item"), api.Gf(y, r), ""),
@@ -791,7 +791,7 @@ api.Zp = function Zp(e, t) {
               )
             : n.push(api.progLine(e, a))));
     let r = api.Ci(e, a);
-    r && r.t === "talk" && r.to === t && i.push({ label: r.ask, go: "sq:" + a.id + ":to" });
+    r && r.t === "talk" && r.to === t && i.push({ label: typeof r.ask === "function" ? r.ask(e) : r.ask, go: "sq:" + a.id + ":to" });
   }
   api.stampOpts && i.push(...api.stampOpts(e, t));
   return { lines: n, opts: i };

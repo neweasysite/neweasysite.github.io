@@ -169,8 +169,16 @@ const STEPS = [
     fin: "Wynik Badania Zosi, przez kopertę widać słowo „DOBRY”. Z klatki w rogu ktoś szepcze: „Pani Gryzeldo? To ty? Wiedziałem, że przyjdziesz, w grach zawsze ktoś przychodzi”.",
   },
   {
-    t: "talk", to: "filip_t", ask: "Filip? Mały Filip z Wioski?", hint: "Filip w klatce, Sala Zabiegowa",
-    txt: "To ja. Mówiłem ci w Wiosce, że to gra, pamiętasz? Wiedziałem za dużo i gra wciągnęła mnie do środka, tutaj, gdzie się czeka na numerek, który nigdy nie wychodzi. Tata mnie szuka? Tata Kamil? Ten, co gada do krzaków? Chodźmy do niego. Tylko trzymaj miecz, bo tu wszystko jest na niby, oprócz strachu.",
+    t: "talk", to: "filip_t", hint: "Filip w klatce, Sala Zabiegowa",
+    /* v1.5.6c: Filip pamięta tylko rozmowy, które naprawdę się odbyły (k:game = teoria o grze w Wiosce, met:filip = jakakolwiek rozmowa) */
+    ask: (e) => (api.metNpc(e, "filip") ? "Filip? Mały Filip z Wioski?" : "Filip? Ty jesteś synem Kamila?"),
+    txt: (e) =>
+      (e.f["k:game"]
+        ? "To ja. Mówiłem ci w Wiosce, że to gra, pamiętasz? Wiedziałem za dużo i gra wciągnęła mnie do środka,"
+        : api.metNpc(e, "filip")
+          ? "To ja. W Wiosce gadaliśmy o głupotach, a najważniejszego nie zdążyłem ci powiedzieć: to wszystko jest gra. Ktoś nas trzyma w telefonie i naciska guziki. Wiedziałem za dużo i gra wciągnęła mnie do środka,"
+          : "To ja, Filip z Wioski. Nie znamy się, bo zawsze przebiegałaś obok placu z mieczem, a ja nie zdążyłem ci powiedzieć: to wszystko jest gra. Ktoś nas trzyma w telefonie i naciska guziki. Wiedziałem za dużo i gra wciągnęła mnie do środka,") +
+      " tutaj, gdzie się czeka na numerek, który nigdy nie wychodzi. Tata mnie szuka? Tata Kamil? Ten, co gada do krzaków? Chodźmy do niego. Tylko trzymaj miecz, bo tu wszystko jest na niby, oprócz strachu.",
     ok: "Chodź, tata czeka przed szpitalem",
   },
   {
@@ -400,6 +408,7 @@ const WACLAW = [
   "Chłopak z klatki? Zabierz go do ojca, przed szpital. Ojciec siedzi tam od trzydziestu lat i od wczoraj.",
   "Zosia czeka w Izbie Przyjęć. Daj jej wynik, zanim mgła zje kopertę.",
   "Kamil siedzi przed szpitalem. Zaprowadź mu syna. Raport napiszę sam, pierwszy raz z dobrym zakończeniem.",
+  "Ojciec z synem poszli do domu, za rękę. Zgłoś to Celinie na Rogatkach, niech zamknie zgłoszenie zero.",
 ];
 
 /* kasa fiskalna: trzy cyfry */
@@ -538,8 +547,10 @@ function placeFilip(e) {
   setNpc(0, "filip", 15, 26, !f.lich || !!f.filipHome || !!f["sqd:mgla"]);
   /* klatka w Sali Zabiegowej → przed szpitalem obok taty → do domu */
   setNpc(89, "filip_t", 13, 2, s < 7 && !f.filipHome);
-  setNpc(80, "filip_t", 9, 18, s >= 7 && !f["sqd:mgla"]);
-  setNpc(80, "kamil_t", 8, 18, !f["sqd:mgla"]);
+  /* v1.5.6c: po rozmowie z Kamilem (krok 9) obaj odchodzą razem do Śródmieścia i znikają z mapy (flaga filipLeft w zapisie) */
+  setNpc(80, "filip_t", 9, 18, s >= 7 && !f["sqd:mgla"] && !f.filipLeft);
+  setNpc(80, "kamil_t", 8, 18, !f["sqd:mgla"] && !f.filipLeft);
+  if (e.np && f.filipLeft) (delete e.np.filip_t, delete e.np.kamil_t);
   if (e.np && e.zone === 80) for (let id of ["filip_t", "kamil_t"]) {
     let n = api.qe[80].npcs.find((q) => q.id === id);
     n && !e.np[id] && (e.np[id] = { x: api.Y(n.tx), y: api.Y(n.ty), gx: api.Y(n.tx), gy: api.Y(n.ty), fx: 0, fy: 1, walk: 0, moving: !1, wait: 1 });
@@ -568,7 +579,7 @@ function endScene(e) {
   e.cs = null;
   ((e.f.introCW = !0), (e.f.filipReveal = !0), (e.dirty = !0));
   api.Ct(e, 1, 0.01, -1, -1);
-  say(e, "Gryzelda: „Filip? Mały Filip z Wioski, który mówił, że to wszystko gra? A ten wariat z krzaków to… jego tata? Kamil?!”", 5.5);
+  say(e, api.introLine ? api.introLine(e) : "Gryzelda: „Filip?”", 5.5);
 }
 const BLANK = { jx: 0, jy: 0, l: !1, r: !1, u: !1, d: !1 };
 function sceneTick(e, t, n, prev) {

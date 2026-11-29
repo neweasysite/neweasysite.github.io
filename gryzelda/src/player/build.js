@@ -394,8 +394,10 @@ api.Bk = function Bk(e) {
   }
 };
 
+/* v1.5.6c: komunikaty wiszą o 1,25 s dłużej (prośba Kamila: „sekundę, półtorej dłużej”) */
+api.MSG_EXTRA = 1.25;
 api.ne = function ne(e, t, n = 2.8) {
-  ((e.msg = t), (e.msgT = n));
+  ((e.msg = t), (e.msgT = n + api.MSG_EXTRA));
 };
 
 api.se = function se(e, t, n, i, a, r = 60, s = 0.5, u = 0) {

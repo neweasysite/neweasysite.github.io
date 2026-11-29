@@ -405,7 +405,7 @@ api.pokeWorld = function pokeWorld(e, x, y, rad, dmg, token, fx, fy) {
           (n.homeX = n.x),
           (n.homeY = n.y));
         api.Ne && api.Ne(e, n.x, n.y - 28, "lvl " + lvl, "#ffd84a");
-        api.Ne && api.Ne(e, n.x, n.y - 18, NPC_LINE[id] || "Broń w dłoń.", "#f4ead8");
+        api.Ne && api.Ne(e, n.x, n.y - 18, (api.npcBark && api.npcBark(e, id)) || NPC_LINE[id] || "Broń w dłoń.", "#f4ead8");
       }
       ((n.hp -= Math.max(1, Math.round(dmg || 1))), (n.inv = 0.25));
       api.Ne && api.Ne(e, n.x, n.y - 12, String(Math.round(dmg || 1)), "#ffffff");
@@ -416,7 +416,7 @@ api.pokeWorld = function pokeWorld(e, x, y, rad, dmg, token, fx, fy) {
         api.Ap &&
         !api.Ap(e, zone, n.gx, n.gy, id) &&
         ((n.gx = n.x + dx * 8), (n.gy = n.y + dy * 6));
-      api.Ne && api.Ne(e, n.x, n.y - 18, n.lost ? NPC_LOSS[id] || "Ej." : NPC_LINE[id] || "Ej.", "#f4ead8");
+      api.Ne && api.Ne(e, n.x, n.y - 18, n.lost ? NPC_LOSS[id] || "Ej." : (api.npcBark && api.npcBark(e, id)) || NPC_LINE[id] || "Ej.", "#f4ead8");
     }
     api.G && api.G(e, "thud");
   }

@@ -1056,8 +1056,12 @@ api.Lh = function Lh(e, t, n, i, a) {
   return (u > 1 && ((r /= u), (s /= u)), u < 0.12 && ((r = 0), (s = 0)), [r, s]);
 };
 
-api.Kh = function Kh(e, t) {
-  let n = Math.min(e, t),
+/* v1.5.6c: na pełnym ekranie joystick i przyciski idą wyżej o lift px (FS_LIFT = 14% wysokości), żeby kciuki nie wisiały
+   na samej krawędzi; bez pełnego ekranu lift = 0 (dolny pasek telefonu i tak robi margines). */
+api.FS_LIFT = 0.14;
+api.Kh = function Kh(e, t, lift = 0) {
+  t = t - lift;
+  let n = Math.min(e, t + lift),
     i = 14,
     a = Math.round(Math.min(150, Math.max(104, n * 0.32))),
     r = Math.round(Math.min(100, Math.max(74, n * 0.23))),
@@ -1079,7 +1083,20 @@ api.Kh = function Kh(e, t) {
     talk: y(Math.PI * 1.5, c),
     swap: y(Math.PI * 1.5, c + s + 8),
     top: { x: Math.round(e / 2 - w / 2), y: 6, w, h: 46 },
+    lift,
   };
+};
+/* pozycja kolumny eliksirów: nad klastrem przycisków (dotyk) albo prawa krawędź, połowa wysokości (komputer) */
+api.potsPos = function potsPos(touch, he, H) {
+  if (!touch) return { right: 10, top: Math.round(H * 0.42) };
+  let B = ["swap", "talk", "skill", "dash", "atk"].map((k) => he[k]),
+    topBtn = Math.min(...B.map((r) => r.y)),
+    W = he.atk.x + he.atk.s + 14,
+    top = topBtn - 12 - 2 * 40 - 6;
+  if (top >= he.top.y + he.top.h + 70) return { right: 14, top };
+  /* poziomo (mało miejsca nad klastrem): na lewo od klastra, na dole */
+  let minX = Math.min(...B.map((r) => r.x));
+  return { right: W - minX + 12, top: he.atk.y + he.atk.s - 86 };
 };
 
 api.Oh = function Oh(e, t, n) {
@@ -1088,4 +1105,51 @@ api.Oh = function Oh(e, t, n) {
 
 api.Ih = function Ih(e, t, n) {
   return n ? e.fresh && t - e.open > 60 : !e.keyHeld && t - e.open > 250;
+};
+
+/* v1.5.6c: strażnik joysticka. Zacięcie brało się z „wiszącego” pointerId w slocie (kp odrzucał każdy nowy dotyk, dopóki
+   nie przyszedł pointerup tego starego palca; po przerenderowaniu, dialogu, obrocie czy pasku systemowym czasem nie
+   przychodził nigdy, a pełny ekran przemontowywał komponent i dopiero to czyściło slot). Teraz:
+   - pointerup/pointercancel na oknie (faza capture) zwalnia slot tego palca, nawet gdy element już nie ma capture,
+   - blur, visibilitychange, resize, orientationchange, fullscreenchange zwalniają wszystko,
+   - touchend/touchcancel: slot, którego palca nie ma już w e.touches, zostaje zwolniony,
+   - co 400 ms failsafe: slot palca, którego nie ma wśród wciśniętych, albo slot przy zerze dotyków na ekranie (0,6 s) → zwolnij. */
+api.joyGuard = function joyGuard(slots, releaseJoy, releaseAtk, curId) {
+  let g = api._joyG;
+  if (g) return ((g.slots = slots), (g.rj = releaseJoy), (g.ra = releaseAtk), curId != null && (g.down.add(curId), (g.seen[curId] = Date.now())), g);
+  g = api._joyG = { slots, rj: releaseJoy, ra: releaseAtk, seen: {}, down: new Set(), touches: 0, touchSeen: !1 };
+  const now = () => Date.now();
+  curId != null && (g.down.add(curId), (g.seen[curId] = now()));
+  const W = typeof window !== "undefined" ? window : null;
+  if (!W || !W.addEventListener) return g;
+  const rel = (k) => {
+    if (g.slots[k] === null || g.slots[k] === void 0) return;
+    g.slots[k] = null;
+    k === "joy" ? g.rj && g.rj() : g.ra && g.ra();
+  };
+  const relId = (id) => ["joy", "atk"].forEach((k) => g.slots[k] === id && rel(k));
+  const all = () => (rel("joy"), rel("atk"), g.down.clear());
+  g.all = all;
+  W.addEventListener("pointerdown", (ev) => (g.down.add(ev.pointerId), (g.seen[ev.pointerId] = now())), !0);
+  W.addEventListener("pointermove", (ev) => (g.seen[ev.pointerId] = now()), !0);
+  for (let t of ["pointerup", "pointercancel"]) W.addEventListener(t, (ev) => (g.down.delete(ev.pointerId), relId(ev.pointerId)), !0);
+  W.addEventListener("lostpointercapture", (ev) => !g.down.has(ev.pointerId) && relId(ev.pointerId), !0);
+  for (let t of ["touchend", "touchcancel"])
+    W.addEventListener(t, (ev) => {
+      g.touches = ev.touches ? ev.touches.length : 0;
+      if (!g.touches) all();
+    }, !0);
+  W.addEventListener("touchstart", (ev) => ((g.touchSeen = !0), (g.touches = ev.touches ? ev.touches.length : 1)), !0);
+  for (let t of ["blur", "resize", "orientationchange"]) W.addEventListener(t, all);
+  W.document && W.document.addEventListener && (W.document.addEventListener("visibilitychange", all), W.document.addEventListener("fullscreenchange", all), W.document.addEventListener("webkitfullscreenchange", all));
+  g.timer = setInterval(() => {
+    let t = now();
+    for (let k of ["joy", "atk"]) {
+      let id = g.slots[k];
+      if (id === null || id === void 0) continue;
+      if (!g.down.has(id) || (g.touchSeen && !g.touches && t - (g.seen[id] || 0) > 600)) (g.down.delete(id), rel(k));
+    }
+  }, 400);
+  g.timer && g.timer.unref && g.timer.unref();
+  return g;
 };
