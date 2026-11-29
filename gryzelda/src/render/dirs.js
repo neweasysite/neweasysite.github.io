@@ -63,14 +63,19 @@ function build(src, face) {
       ((o[i] = r), (o[i + 1] = g), (o[i + 2] = b), (o[i + 3] = a));
     };
   if (face === "u") {
+    /* tył = lustro przodu względem środka sylwetki: to, co potwór trzyma w prawej ręce
+       (na przodzie po prawej stronie ekranu), od tyłu jest po lewej (v1.5.6a) */
+    let mx = Math.round(2 * cx);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        let i = (y * w + x) * 4;
+        let sx = mx - x;
+        if (sx < 0 || sx >= w) continue;
+        let i = (y * w + sx) * 4;
         if (d[i + 3] < 10) continue;
         let r = d[i],
           g = d[i + 1],
           b = d[i + 2];
-        if (y <= headEnd && isFeature(A, x, y)) ((r = dom[0]), (g = dom[1]), (b = dom[2]));
+        if (y <= headEnd && isFeature(A, sx, y)) ((r = dom[0]), (g = dom[1]), (b = dom[2]));
         put(x, y, r * 0.82, g * 0.82, b * 0.86, d[i + 3]);
       }
     /* kręgosłup / szew na plecach */
