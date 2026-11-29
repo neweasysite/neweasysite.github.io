@@ -3977,6 +3977,34 @@ api.Qf = function Qf() {
                                             m[0],
                                           ),
                                         ),
+                                        [
+                                          ["town", "Skrót: Ciche Wzgórza", "Fabuła aktu 2 zaliczona, latarnia, poziom 16, sprzęt. Przenosi na Rogatki."],
+                                          ["latarnia", "Skrót: Latarnia Opóźnień", "To samo, ale przenosi do Latarni, przed most."],
+                                        ].map((m) =>
+                                          (0, api.h.jsxs)(
+                                            "div",
+                                            {
+                                              style: { ...yn, gridTemplateColumns: "minmax(0,1fr) auto" },
+                                              children: [
+                                                (0, api.h.jsxs)("div", {
+                                                  children: [
+                                                    (0, api.h.jsx)("div", { style: { ...Kt, fontSize: 14 }, children: m[1] }),
+                                                    (0, api.h.jsx)("div", { style: Qt, children: m[2] }),
+                                                  ],
+                                                }),
+                                                (0, api.h.jsx)("button", {
+                                                  "aria-label": m[1],
+                                                  style: { ...Rn(!1), minHeight: 44, minWidth: 72, margin: 0, padding: "6px 10px" },
+                                                  onClick: () => {
+                                                    godHot && p && api.godTown(p, m[0]) && (api.fe(p), Jn());
+                                                  },
+                                                  children: "IDŹ",
+                                                }),
+                                              ],
+                                            },
+                                            m[0],
+                                          ),
+                                        ),
                                       ],
                                     }),
                                   ),

@@ -76,3 +76,45 @@ api.godBind = function godBind(e) {
   e.god = api.godOpen() ? api.godFlags() : null;
   return e;
 };
+
+/* v1.5.5a: skrót testowy do Cichych Wzgórz (tylko w trybie boga, menu Postać).
+   Ustawia fabułę do pokonania Lichwy Lidii włącznie, zapala latarnię, podciąga poziom i sprzęt
+   i przenosi na Rogatki (albo do Latarni). Zmienia tylko bieżącą postać; zapis zostaje poprawny. */
+const STORY = ["bogdan", "cellarQ", "cellarDone", "riverBlock", "bogdanBridge", "sq:kamMost", "sqd:kamMost", "mostOpen", "depotDoor", "kamienie", "waga", "golem", "westKey", "phantom", "southKey", "pieczatkarz", "reklamator", "king", "seal", "northOpen", "lever1", "plate", "gate", "key", "door", "lever2", "boss", "won", "act2", "westQ", "westDone", "southQ", "southDone", "undead", "lich", "latarniaOn", "mostSeen"];
+const GEAR = { war: "eskalacja", ran: "kusza", mag: "burza" };
+const landing = (from, to) => {
+  let Z = api.qe[from],
+    ex = Z && Z.exits.find((x) => x.to === to);
+  return ex ? [ex.tx, ex.ty] : null;
+};
+api.godTown = function godTown(e, where) {
+  if (!e || !api.qe[77]) return !1;
+  for (let k of STORY) e.f[k] || (e.f[k] = !0);
+  e.f["sqs:kamMost"] = e.f["sqs:kamMost"] || 1;
+  for (let z of [0, 1, 2, 9, 11, 13, 15, 38, 60, 75]) e.f["vz:" + z] = !0;
+  while (e.lvl < 16) (e.lvl++, (e.pts += e.lvl % 5 === 0 ? 2 : 1));
+  e.xp = Math.min(e.xp, api.$o(e.lvl) - 1);
+  let w = GEAR[e.look && e.look.cls];
+  w && e.weapons.indexOf(w) < 0 && e.weapons.push(w);
+  w && (e.weapon = w);
+  e.coins = Math.max(e.coins, 300);
+  e.potsHp = Math.max(e.potsHp || 0, api.vi || 4);
+  e.potsMp = Math.max(e.potsMp || 0, api.vi || 4);
+  e.hp = api.Ze(e);
+  e.mp = api.ut(e);
+  let to = where === "latarnia" ? 75 : 77,
+    L = to === 77 ? landing(75, 77) : landing(60, 75);
+  if (!L) return !1;
+  to === 77 && (e.cp = { zone: 77, x: api.Y(32), y: api.Y(20) });
+  api.Ks(e, to, api.Y(L[0]), api.Y(L[1]));
+  e.layerDirty = !0;
+  e.dirty = !0;
+  api.ne(
+    e,
+    to === 77
+      ? "Skrót testowy: Ciche Wzgórza. Fabuła aktu 2 zaliczona, latarnia świeci, poziom 16. Punkty rozdaj w menu Postać."
+      : "Skrót testowy: Latarnia Opóźnień. Most do Cichych Wzgórz już widać.",
+    4.2,
+  );
+  return !0;
+};
