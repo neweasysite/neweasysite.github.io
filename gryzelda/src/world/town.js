@@ -106,9 +106,23 @@ function edge(z, side, a0, w, to) {
   z.exits.push(ex);
   return ex;
 }
+/* v1.5.6: rekwizyty stoją na kafelku 'Q' (zawsze twardy, nie znika po uderzeniu jak beczka 'B').
+   Pod spodem zapamiętujemy kafel (asfalt/trawa), żeby dobrze go narysować. */
 function prop(z, k, x, y, w = 1, h = 1, extra = {}) {
-  rect(z, x, y, x + w - 1, y + h - 1, "B");
-  z.props.push({ k, x, y, w, h, ...extra });
+  z.under = z.under || {};
+  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) (z.under[xx + "," + yy] = z.t[yy][xx] === "Q" ? "." : z.t[yy][xx]), set(z, xx, yy, "Q");
+  z.props.push({ k, x, y, w, h, z: z.id, ...extra });
+}
+/* martwe drzewka tuż przy urwisku (pierścień 1), z dala od wyjść i dróg */
+function rimTrees(z, seed) {
+  for (let y = 1; y < z.h - 1; y++)
+    for (let x = 1; x < z.w - 1; x++) {
+      if (!(x === 1 || y === 1 || x === z.w - 2 || y === z.h - 2) || z.t[y][x] !== ".") continue;
+      if (z.exits.some((e) => x >= e.x0 - 4 && x <= e.x1 + 4 && y >= e.y0 - 4 && y <= e.y1 + 4)) continue;
+      let nb = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) ":hdQH".includes((z.t[y + dy] || [])[x + dx]) && nb++;
+      if (!nb && hash(x, y, seed + 500) < 0.16) set(z, x, y, "t");
+    }
 }
 /* martwe drzewa i trawa tylko z dala od dróg, budynków i wyjść */
 function scatter(z, seed) {
@@ -118,7 +132,7 @@ function scatter(z, seed) {
   };
   for (let y = 2; y < z.h - 2; y++)
     for (let x = 2; x < z.w - 2; x++) {
-      if (z.t[y][x] !== "." || near(x, y, 2, ":hdB_UH")) continue;
+      if (z.t[y][x] !== "." || near(x, y, 2, ":hdBQ_UH")) continue;
       if (z.exits.some((e) => x >= e.x0 - 3 && x <= e.x1 + 3 && y >= e.y0 - 3 && y <= e.y1 + 3)) continue;
       let r = hash(x, y, seed);
       r < 0.05 ? set(z, x, y, "t") : r < 0.12 && set(z, x, y, ",");
@@ -139,14 +153,17 @@ function build77() {
   prop(z, "pylon", 21, 7);
   prop(z, "welcome", 4, 17, 3, 1);
   // radiowóz Celiny, kapliczka, porzucone auta
-  prop(z, "police", 27, 17, 2, 1);
+  prop(z, "police", 27, 17, 2, 1, { dir: "l" });
   set(z, 32, 19, "H");
   prop(z, "car", 18, 13, 2, 1, { col: "#7a3a2a" });
-  prop(z, "car", 33, 14, 2, 1, { col: "#3a5a7a" });
-  prop(z, "car", 9, 15, 2, 1, { col: "#6a6a5a", wreck: 1 });
+  prop(z, "car", 33, 14, 2, 1, { col: "#3a5a7a", dir: "l" });
+  prop(z, "car", 9, 15, 2, 1, { col: "#6a6a5a", wreck: 1, tilt: 2 });
+  prop(z, "car", 11, 8, 1, 2, { col: "#4a5a3a", dir: "d" });
+  prop(z, "phone", 23, 17);
   prop(z, "barrier", 36, 11);
   prop(z, "barrier", 36, 16);
   scatter(z, 77);
+  rimTrees(z, 77);
   z.npcs = [{ id: "celina", tx: 25, ty: 17 }];
   z.spawns = [["zombie", 12, 21], ["zombie", 30, 6], ["bat", 22, 22], ["rat", 34, 22], ["zombie", 4, 6]];
   return z;
@@ -166,13 +183,15 @@ function build78() {
   bld(z, 8, 22, 9, 3, 84, "POLICJA", "policja", 26);
   road(z, 12, 26, 25, 27);
   prop(z, "car", 16, 16, 2, 1, { col: "#8a7a3a" });
-  prop(z, "car", 30, 18, 2, 1, { col: "#4a6a4a", wreck: 1 });
-  prop(z, "car", 23, 6, 1, 2, { col: "#6a2a2a", vert: 1 });
+  prop(z, "car", 30, 18, 2, 1, { col: "#4a6a4a", wreck: 1, dir: "l", tilt: -2 });
+  prop(z, "car", 23, 6, 1, 2, { col: "#6a2a2a", dir: "u" });
+  prop(z, "car", 24, 22, 1, 2, { col: "#8a8a8e", dir: "d" });
   prop(z, "phone", 27, 20);
   prop(z, "bench", 18, 13, 2, 1);
   prop(z, "lamp", 20, 19);
   prop(z, "lamp", 27, 13);
   scatter(z, 78);
+  rimTrees(z, 78);
   z.spawns = [["zombie", 6, 20], ["charger", 38, 23], ["bat", 15, 5], ["rat", 40, 6], ["zombie", 30, 26], ["charger", 4, 4]];
   return z;
 }
@@ -183,21 +202,24 @@ function build79() {
   edge(z, "S", 21, 2, 78);
   bld(z, 6, 5, 7, 3, 85, "DOM GODÓW", "dom", 11, {
     q: "mgla",
-    n: 1,
+    n: 2,
     msg: "Dom Godów zamknięty na klucz. Na wycieraczce napis: „Klucz zostawiłem na stacji, pod kasą. Nie mówcie nikomu”. Właśnie powiedział wszystkim.",
   });
   bld(z, 26, 4, 11, 4, 86, "SZKOŁA", "szkola", 11, {
     q: "mgla",
-    n: 2,
+    n: 3,
     msg: "Szkoła zamknięta. Na drzwiach kartka: „Klucz u woźnego”. Woźny mieszkał w Domu Godów, bo czynsz był niski, a towarzystwo wysokie.",
   });
   prop(z, "car", 14, 13, 2, 1, { col: "#5a4a6a" });
-  prop(z, "car", 21, 22, 1, 2, { col: "#2a4a5a", vert: 1, wreck: 1 });
+  prop(z, "car", 21, 22, 1, 2, { col: "#2a4a5a", dir: "d", wreck: 1 });
+  prop(z, "car", 28, 14, 2, 1, { col: "#7a6a4a", dir: "l" });
+  prop(z, "phone", 33, 16);
   prop(z, "lamp", 19, 17);
   prop(z, "lamp", 24, 10);
   prop(z, "swings", 38, 18, 2, 1);
   prop(z, "mailbox", 13, 10);
   scatter(z, 79);
+  rimTrees(z, 79);
   z.spawns = [["zombie", 8, 20], ["bat", 30, 21], ["rat", 38, 25], ["charger", 14, 24], ["zombie", 40, 9]];
   return z;
 }
@@ -208,14 +230,17 @@ function build80() {
   road(z, 17, 7, 23, 11);
   bld(z, 14, 2, 13, 4, 87, "SZPITAL", "szpital", 11, {
     q: "mgla",
-    n: 3,
+    n: 4,
     msg: "Szpital zamknięty. Czytnik przy drzwiach mruga: „Wstęp tylko z Kartą Oddziału”. Karta leży gdzieś w szkole, bo w tym mieście nic nie leży tam, gdzie powinno.",
   });
   prop(z, "ambulance", 24, 9, 2, 1);
-  prop(z, "car", 8, 13, 2, 1, { col: "#7a7a7a", wreck: 1 });
+  prop(z, "car", 8, 13, 2, 1, { col: "#7a7a7a", wreck: 1, tilt: -2 });
+  prop(z, "car", 22, 8, 1, 2, { col: "#3a3a4a", dir: "u" });
   prop(z, "lamp", 13, 11);
   prop(z, "bench", 4, 17, 2, 1);
   scatter(z, 80);
+  rimTrees(z, 80);
+  z.npcs = [{ id: "kamil_t", tx: 8, ty: 18 }];
   z.spawns = [["zombie", 6, 21], ["charger", 30, 20], ["bat", 33, 8], ["zombie", 22, 23], ["rat", 10, 5]];
   return z;
 }
@@ -228,7 +253,13 @@ function build81() {
   set(z, 10, 2, "T");
   set(z, 2, 5, "T");
   set(z, 10, 5, "C");
-  z.items.push({ kind: "notka", tx: 8, ty: 4, id: "n_stacja" });
+  /* v1.5.6: zaplecze za kratą; kasa fiskalna z zamkiem na trzy cyfry (zagadka „4,99”) */
+  rect(z, 1, 4, 11, 4, "#");
+  set(z, 6, 4, "E");
+  z.gateFlag = "kasa";
+  z.gateHint = "Krata zaplecza. Elektrozamek podpięty pod kasę fiskalną: kasa chce kodu, trzy cyfry.";
+  z.npcs = [{ id: "kasa_81", tx: 3, ty: 6 }];
+  z.items.push({ kind: "notka", tx: 8, ty: 6, id: "n_stacja" }, { kind: "plan", tx: 9, ty: 5, id: "plan_cw" });
   z.chests = [{ id: "cw_stacja", tx: 10, ty: 6 }];
   z.spawns = [["rat", 4, 6]];
   return z;
@@ -241,7 +272,7 @@ function build82() {
   set(z, 5, 6, "B");
   set(z, 9, 6, "B");
   z.npcs = [{ id: "halszka", tx: 7, ty: 3 }];
-  z.items.push({ kind: "notka", tx: 11, ty: 8, id: "n_sklep" });
+  z.items.push({ kind: "notka", tx: 11, ty: 8, id: "n_sklep" }, { kind: "notka", tx: 3, ty: 8, id: "n_sklep2" });
   return z;
 }
 function build83() {
@@ -260,7 +291,7 @@ function build84() {
   set(z, 3, 6, "C");
   set(z, 11, 6, "C");
   z.npcs = [{ id: "waclaw", tx: 4, ty: 3 }];
-  z.items.push({ kind: "notka", tx: 11, ty: 4, id: "n_policja" });
+  z.items.push({ kind: "notka", tx: 11, ty: 4, id: "n_policja" }, { kind: "notka", tx: 7, ty: 7, id: "f_rys1" });
   z.chests = [{ id: "cw_policja", tx: 12, ty: 8 }];
   return z;
 }
@@ -272,7 +303,18 @@ function build85() {
   set(z, 12, 5, "J");
   set(z, 5, 5, "C");
   set(z, 6, 5, "T");
-  z.items.push({ kind: "notka", tx: 4, ty: 7, id: "n_goda1" }, { kind: "notka", tx: 10, ty: 7, id: "n_goda2" });
+  /* v1.5.6: piętro za kratą, formularz na drzwiach (zagadka „Wniosek o wejście do domu”) */
+  rect(z, 1, 4, 13, 4, "#");
+  set(z, 7, 4, "E");
+  z.gateFlag = "formularz";
+  z.gateHint = "Krata na schodach. Przypięty do niej formularz: „Wniosek o wejście do własnego domu”. Bez wypełnienia nie puści.";
+  z.npcs = [{ id: "form_85", tx: 9, ty: 6 }];
+  z.items.push(
+    { kind: "notka", tx: 4, ty: 7, id: "n_goda1" },
+    { kind: "notka", tx: 11, ty: 8, id: "n_goda2" },
+    { kind: "notka", tx: 2, ty: 6, id: "n_goda3" },
+    { kind: "notka", tx: 3, ty: 9, id: "f_rys2" },
+  );
   z.chests = [{ id: "cw_lodowka", tx: 12, ty: 2 }];
   return z;
 }
@@ -294,7 +336,7 @@ function build86() {
   z.gateFlag = "dzwonki";
   z.solveMsg = "Trzy dzwonki dzwonią naraz: przerwa! Krata pokoju nauczycielskiego puszcza.";
   z.gateHint = "Krata pokoju nauczycielskiego. Otwiera się dzwonkami na przerwę: wzór jest wyryty na kracie.";
-  z.items.push({ kind: "notka", tx: 16, ty: 8, id: "n_szkola" });
+  z.items.push({ kind: "notka", tx: 16, ty: 8, id: "n_szkola" }, { kind: "notka", tx: 2, ty: 9, id: "f_rys3" });
   z.spawns = [["zombie", 6, 9], ["charger", 15, 7]];
   return z;
 }
@@ -306,7 +348,7 @@ function build87() {
   rect(z, 11, 6, 13, 6, "C");
   set(z, 3, 9, "H");
   z.npcs = [{ id: "zosia", tx: 5, ty: 5 }];
-  z.items.push({ kind: "notka", tx: 15, ty: 9, id: "n_szpital" });
+  z.items.push({ kind: "notka", tx: 15, ty: 9, id: "n_szpital" }, { kind: "notka", tx: 9, ty: 9, id: "f_rys4" });
   z.spawns = [["charger", 12, 9]];
   return z;
 }
@@ -317,10 +359,14 @@ function build88() {
   set(z, 3, 8, "U");
   z.exits.push({ x0: 3, y0: 8, x1: 3, y1: 8, to: 87, tx: 0, ty: 0 });
   set(z, 10, 0, "_");
-  z.exits.push({ x0: 10, y0: 0, x1: 10, y1: 0, to: 89, tx: 0, ty: 0 });
+  z.exits.push({
+    x0: 10, y0: 0, x1: 10, y1: 0, to: 89, tx: 0, ty: 0,
+    lock: { f: ["zegar"], msg: "Drzwi na salę zabiegową. Zamek zepsuty, ale nad nim wisi zegar bez wskazówek, a obok tabliczka: „Przyjmujemy o właściwej godzinie”. Zegar jest w dyżurce." },
+  });
   for (let x of [6, 9, 12, 15]) (set(z, x, 2, "C"), set(z, x, 7, "C"));
   rect(z, 17, 3, 17, 6, "T");
-  z.items.push({ kind: "notka", tx: 15, ty: 5, id: "n_oddzial" });
+  z.npcs = [{ id: "zegar_88", tx: 18, ty: 4 }];
+  z.items.push({ kind: "notka", tx: 15, ty: 5, id: "n_oddzial" }, { kind: "notka", tx: 4, ty: 3, id: "f_rys5" });
   z.chests = [{ id: "cw_oddzial", tx: 18, ty: 8 }];
   z.spawns = [["charger", 8, 5], ["zombie", 13, 4], ["charger", 16, 8]];
   return z;
@@ -329,7 +375,13 @@ function build89() {
   let z = room(89, "Szpital: Sala Zabiegowa", 17, 13, "depot", "rust", 88);
   rect(z, 7, 3, 9, 3, "T");
   set(z, 3, 3, "K");
-  set(z, 13, 3, "K");
+  /* v1.5.6: klatka w rogu sali, a w niej Filip. Otwiera się, gdy padnie Ordynator. */
+  rect(z, 11, 1, 11, 4, "#");
+  rect(z, 11, 4, 15, 4, "#");
+  set(z, 13, 4, "E");
+  z.gateFlag = "ordynator";
+  z.gateHint = "Krata z kłódką w kształcie pieczątki. Klucz nosi Ordynator, przy kitlu.";
+  z.npcs = [{ id: "filip_t", tx: 13, ty: 2 }];
   z.boss = 1;
   return z;
 }

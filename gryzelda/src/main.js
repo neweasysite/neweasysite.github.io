@@ -36,6 +36,10 @@ import "./system/kamil.js";
 import "./world/town.js";
 import "./system/locations.js";
 import "./render/town.js";
+import "./system/silent.js";
+import "./system/music.js";
+import "./render/dirs.js";
+import "./render/silent.js";
 
 export function startGame(host) {
   api.h = { jsx, jsxs, Fragment };

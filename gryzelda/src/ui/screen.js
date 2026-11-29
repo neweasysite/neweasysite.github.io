@@ -496,6 +496,12 @@ api.Qf = function Qf() {
         case "q":
         case "Q":
           return (I && (A.swap = !0), !0);
+        case "f":
+        case "F":
+          return (I && (A.torch = !0), !0);
+        case "r":
+        case "R":
+          return (I && (A.radio = !0), !0);
         case "1":
           return (I && (A.potHp = !0), !0);
         case "2":
@@ -4519,6 +4525,22 @@ api.Qf = function Qf() {
                                           children: p.f.rekDanutyOn
                                             ? "\u2713 Rękawiczki Danuty"
                                             : "Załóż Rękawiczki Danuty",
+                                        }),
+                                      p.f.latarka &&
+                                        (0, api.h.jsx)("button", {
+                                          style: { ...Rn(!!p.f.latarkaOn), minHeight: 44, marginTop: 8 },
+                                          onClick: () => {
+                                            ((p.f.latarkaOn = !p.f.latarkaOn), api.fe(p), api.ne(p, p.f.latarkaOn ? "Latarka włączona." : "Latarka zgaszona.", 1.8), xt());
+                                          },
+                                          children: p.f.latarkaOn ? "\u2713 Latarka (klawisz F)" : "Włącz latarkę (klawisz F)",
+                                        }),
+                                      p.f.radyjko &&
+                                        (0, api.h.jsx)("button", {
+                                          style: { ...Rn(!p.f.radioOff), minHeight: 44, marginTop: 8 },
+                                          onClick: () => {
+                                            ((p.f.radioOff = !p.f.radioOff), api.fe(p), api.ne(p, p.f.radioOff ? "Radio wyciszone." : "Radio włączone. Szumi, kiedy coś się zbliża.", 1.8), xt());
+                                          },
+                                          children: p.f.radioOff ? "Włącz radio (klawisz R)" : "\u2713 Radio Wacława (klawisz R)",
                                         }),
                                     ],
                                   }),

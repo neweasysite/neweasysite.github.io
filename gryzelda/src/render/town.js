@@ -112,32 +112,129 @@ function deadTree(c, z, tx, ty, e) {
 }
 
 /* ---------- rekwizyty (auta, dystrybutory, latarnie) ---------- */
+/* v1.5.6: auta w czterech ustawieniach (bokiem w prawo/lewo, przodem, tyłem) + przechylone wraki.
+   Stan rozbicia z zapisu: e.f["car:z:x:y"] (1 = wgniecione, 2 = rozbite i ograbione). */
+api.carKey = (p) => "car:" + p.z + ":" + p.x + ":" + p.y;
+api.carHits = (e, p) => (e && e.f && p ? e.f[api.carKey(p)] || 0 : 0);
+function glass(c, x, y, w, h, hits) {
+  o(c, "#2a3038", x, y, w, h);
+  if (hits >= 2) {
+    o(c, "#14161a", x, y, w, h);
+    o(c, "#c8d8e0", x, y + h - 1, w, 1);
+    o(c, "#a8c0cc", x + 1, y, 1, 2);
+    w > 4 && o(c, "#a8c0cc", x + w - 2, y + 1, 1, 2);
+  } else if (hits === 1) (o(c, "#8aa0aa", x + 1, y + 1, 1, 1), o(c, "#8aa0aa", x + 2, y + 2, 1, 1), o(c, "#8aa0aa", x + 3, y + 1, 1, 1));
+  else o(c, "#4a5866", x + 1, y + 1, 2, 1);
+}
+function carSide(c, col, hits, kind, rust) {
+  /* bokiem, przód w prawo; płótno 34×22, auto od x=1, dach od y=4 */
+  let dk = api.ot(col, -0.3),
+    lt = api.ot(col, 0.15);
+  o(c, "rgba(0,0,0,0.3)", 2, 18, 31, 4);
+  o(c, "#1b1424", 5, 15, 7, 6);
+  o(c, "#1b1424", 23, 15, 7, 6);
+  o(c, "#5a5a60", 7, 17, 3, 2);
+  o(c, "#5a5a60", 25, 17, 3, 2);
+  if (kind === "ambulance") {
+    o(c, dk, 1, 3, 32, 15);
+    o(c, col, 2, 3, 30, 13);
+    o(c, "#c02a2a", 2, 10, 30, 2);
+    o(c, "#c02a2a", 9, 5, 2, 5);
+    o(c, "#c02a2a", 7, 6, 6, 2);
+    glass(c, 25, 4, 6, 5, hits);
+    o(c, "#e8e0a0", 31, 12, 2, 2);
+    o(c, "#d82a2a", 14, 1, 4, 2);
+  } else {
+    o(c, dk, 1, 9, 32, 9);
+    o(c, col, 2, 9, 30, 7);
+    o(c, lt, 8, 3, 17, 7);
+    o(c, api.ot(col, 0.3), 8, 3, 17, 1);
+    glass(c, 10, 4, 6, 5, hits);
+    glass(c, 17, 4, 6, 5, hits);
+    o(c, dk, 16, 10, 1, 6);
+    o(c, "#e8e0a0", 31, 11, 2, 2);
+    o(c, "#8a2a2a", 1, 11, 1, 2);
+    if (kind === "police") (o(c, "#2a3a6a", 2, 13, 30, 2), o(c, "#2a5ad8", 13, 1, 4, 2), o(c, "#d82a2a", 17, 1, 4, 2));
+  }
+  if (rust) (o(c, "rgba(90,40,20,0.6)", 6, 11, 7, 3), o(c, "rgba(90,40,20,0.5)", 22, 13, 5, 2));
+  if (hits >= 1) (o(c, dk, 26, 9, 5, 3), o(c, "#1b1424", 27, 10, 3, 1));
+  if (hits >= 2) {
+    o(c, api.ot(col, -0.45), 3, 12, 9, 3);
+    o(c, "#1b1424", 30, 11, 3, 2);
+    o(c, "#1b1424", 12, 15, 5, 1);
+    o(c, "#c8d8e0", 13, 19, 1, 1);
+    o(c, "#c8d8e0", 18, 20, 1, 1);
+    o(c, "#a8c0cc", 21, 19, 1, 1);
+  }
+}
+function carTop(c, col, hits, kind, rust) {
+  /* przodem do dołu ekranu; płótno 18×36 (auto 16×32 od y=2) */
+  let dk = api.ot(col, -0.3);
+  o(c, "rgba(0,0,0,0.3)", 2, 4, 15, 32);
+  o(c, "#1b1424", 0, 7, 2, 6);
+  o(c, "#1b1424", 15, 7, 2, 6);
+  o(c, "#1b1424", 0, 24, 2, 6);
+  o(c, "#1b1424", 15, 24, 2, 6);
+  o(c, dk, 1, 2, 15, 32);
+  o(c, col, 2, 3, 13, 30);
+  o(c, api.ot(col, 0.2), 3, 11, 11, 10);
+  glass(c, 3, 21, 11, 5, hits);
+  glass(c, 3, 8, 11, 3, hits);
+  o(c, "#e8e0a0", 3, 31, 3, 2);
+  o(c, "#e8e0a0", 11, 31, 3, 2);
+  o(c, "#8a2a2a", 3, 3, 3, 1);
+  o(c, "#8a2a2a", 11, 3, 3, 1);
+  if (kind === "police") (o(c, "#2a5ad8", 4, 15, 4, 2), o(c, "#d82a2a", 9, 15, 4, 2));
+  if (kind === "ambulance") (o(c, "#c02a2a", 7, 12, 3, 8), o(c, "#c02a2a", 5, 15, 7, 2));
+  if (rust) o(c, "rgba(90,40,20,0.6)", 4, 4, 6, 4);
+  if (hits >= 1) (o(c, dk, 10, 28, 4, 3), o(c, "#1b1424", 11, 29, 2, 1));
+  if (hits >= 2) (o(c, "#1b1424", 2, 31, 5, 2), o(c, api.ot(col, -0.45), 3, 13, 4, 6), o(c, "#c8d8e0", 1, 27, 1, 1), o(c, "#a8c0cc", 16, 18, 1, 1));
+}
+function carSprite(p, e) {
+  let hits = Math.min(2, api.carHits(e, p)),
+    other = e && e.other ? 1 : 0,
+    col = rustify(p.k === "police" ? "#e8e8ec" : p.k === "ambulance" ? "#d8d8d0" : p.col || "#6a6a6a", e),
+    d = p.dir || (p.vert ? "u" : "r"),
+    vert = d === "u" || d === "d",
+    key = "car_" + p.k + col + d + hits + other + (p.wreck ? "w" : "");
+  if (vert) {
+    let base = api.Ue(key + "_b", 18, 36, (c) => carTop(c, col, hits, p.k, p.wreck));
+    if (d === "d") return base;
+    return api.Ue(key, 18, 36, (c) => {
+      c.save();
+      c.translate(0, 36);
+      c.scale(1, -1);
+      c.drawImage(base, 0, 0);
+      c.restore();
+      /* tył auta: czerwone światła na dole, cień pod spodem */
+      o(c, "#c02a2a", 3, 31, 3, 2);
+      o(c, "#c02a2a", 11, 31, 3, 2);
+      o(c, "rgba(0,0,0,0.3)", 2, 34, 14, 2);
+    });
+  }
+  let base = api.Ue(key + "_b", 34, 22, (c) => carSide(c, col, hits, p.k, p.wreck));
+  if (d === "r") return base;
+  return api.Ue(key, 34, 22, (c) => {
+    c.save();
+    c.translate(34, 0);
+    c.scale(-1, 1);
+    c.drawImage(base, 0, 0);
+    c.restore();
+  });
+}
 function car(c, p, e) {
   let x = p.x * T,
     y = p.y * T,
-    col = rustify(p.col || "#6a6a6a", e);
-  if (p.vert) {
-    o(c, "rgba(0,0,0,0.3)", x + 1, y + 2, 15, 31);
-    o(c, api.ot(col, -0.3), x + 1, y, 14, 32);
-    o(c, col, x + 2, y + 1, 12, 30);
-    o(c, "#2a3038", x + 3, y + 7, 10, 6);
-    o(c, "#2a3038", x + 3, y + 21, 10, 5);
-    o(c, api.ot(col, 0.2), x + 3, y + 14, 10, 6);
-    o(c, "#e8e0a0", x + 3, y + 1, 3, 2);
-    o(c, "#e8e0a0", x + 10, y + 1, 3, 2);
-  } else {
-    o(c, "rgba(0,0,0,0.3)", x + 1, y + 12, 31, 4);
-    o(c, "#1b1424", x + 4, y + 11, 6, 4);
-    o(c, "#1b1424", x + 22, y + 11, 6, 4);
-    o(c, api.ot(col, -0.3), x, y + 4, 32, 9);
-    o(c, col, x + 1, y + 4, 30, 7);
-    o(c, api.ot(col, 0.15), x + 7, y - 2, 17, 7);
-    o(c, "#2a3038", x + 9, y - 1, 6, 5);
-    o(c, "#2a3038", x + 16, y - 1, 6, 5);
-    o(c, "#e8e0a0", x + 30, y + 6, 2, 2);
-    o(c, "#8a2a2a", x, y + 6, 1, 2);
+    cv = carSprite(p, e),
+    d = p.dir || (p.vert ? "u" : "r"),
+    vert = d === "u" || d === "d";
+  if (vert) return c.drawImage(cv, x - 1, y - 4);
+  if (!p.tilt) return c.drawImage(cv, x - 1, y - 6);
+  /* przechylony wrak: kolumny po 2 px przesunięte schodkowo (wygląda jak auto wjechane krzywo) */
+  for (let sx = 0; sx < 34; sx += 2) {
+    let dy = Math.round(((sx - 17) * p.tilt) / 8);
+    c.drawImage(cv, sx, 0, 2, 22, x - 1 + sx, y - 6 + dy, 2, 22);
   }
-  if (p.wreck) (o(c, "rgba(90,40,20,0.6)", x + 6, y + 5, 7, 3), o(c, "#1b1424", x + 18, y + 6, 4, 1), o(c, "#1b1424", x + 19, y + 7, 1, 3));
 }
 function drawProp(c, p, e) {
   let x = p.x * T,
@@ -146,21 +243,8 @@ function drawProp(c, p, e) {
     case "car":
       return car(c, p, e);
     case "police":
-      car(c, { ...p, col: "#e8e8ec" }, e);
-      o(c, "#2a3a6a", x + 1, y + 7, 30, 2);
-      o(c, "#2a5ad8", x + 12, y - 4, 4, 2);
-      o(c, "#d82a2a", x + 16, y - 4, 4, 2);
-      return;
     case "ambulance":
-      o(c, "rgba(0,0,0,0.3)", x + 1, y + 12, 31, 4);
-      o(c, "#1b1424", x + 4, y + 11, 6, 4);
-      o(c, "#1b1424", x + 22, y + 11, 6, 4);
-      o(c, "#d8d8d0", x, y - 6, 32, 18);
-      o(c, "#c02a2a", x, y + 2, 32, 2);
-      o(c, "#c02a2a", x + 8, y - 4, 2, 6);
-      o(c, "#c02a2a", x + 6, y - 2, 6, 2);
-      o(c, "#2a3038", x + 24, y - 4, 6, 5);
-      return;
+      return car(c, p, e);
     case "pump":
       o(c, "rgba(0,0,0,0.3)", x + 3, y + 12, 10, 3);
       o(c, "#a33b2b", x + 4, y - 6, 8, 18);
@@ -229,6 +313,38 @@ function drawProp(c, p, e) {
   }
 }
 
+/* ---------- urwisko w mgłę (krawędź miasta) i czerwony notes zapisu ---------- */
+function chasm(c, z, tx, ty, e) {
+  let x = tx * T,
+    y = ty * T,
+    inX = tx === 0 ? 1 : tx === z.w - 1 ? -1 : 0,
+    inY = ty === 0 ? 1 : ty === z.h - 1 ? -1 : 0,
+    deep = e && e.other ? "#120604" : "#0c0d10";
+  o(c, deep, x, y, T, T);
+  for (let k = 0; k < 4; k++) o(c, e && e.other ? "rgba(90,20,10,0.35)" : "rgba(150,154,160,0.22)", x + ((k * 5 + tx * 3) % 14), y + ((k * 7 + ty * 5) % 12), 2, 4);
+  /* poszarpana krawędź od strony ulicy */
+  let lip = e && e.other ? "#3a2a24" : "#5a5650";
+  for (let k = 0; k < 16; k += 2) {
+    let d = 1 + Math.floor(api.me(tx * 16 + k, ty, 51) * 4);
+    if (inY > 0) o(c, lip, x + k, y + T - d, 2, d);
+    if (inY < 0) o(c, lip, x + k, y, 2, d);
+    if (inX > 0) o(c, lip, x + T - d, y + k, d, 2);
+    if (inX < 0) o(c, lip, x, y + k, d, 2);
+  }
+}
+function notebook(c, x, y, u, e) {
+  o(c, "#1b1424", x + 3, y + 3, 10, 13);
+  o(c, "#4a3424", x + 4, y + 4, 8, 11);
+  o(c, "#6a4a30", x + 4, y + 4, 8, 2);
+  o(c, "#1b1424", x + 1, y - 5, 14, 10);
+  o(c, e && e.other ? "#7a1010" : "#b0201a", x + 2, y - 4, 12, 8);
+  o(c, "#e8e0d0", x + 8, y - 4, 5, 8);
+  o(c, "#8a8478", x + 9, y - 2, 3, 1);
+  o(c, "#8a8478", x + 9, y, 3, 1);
+  let a = 0.4 + Math.sin(u * 2.5) * 0.25;
+  o(c, "rgba(255,80,60," + a.toFixed(2) + ")", x + 2, y - 4, 1, 8);
+}
+
 /* ---------- wrappery rysowania warstwy ---------- */
 function wrapLayer() {
   if (api.jh.townWrapped) return;
@@ -259,9 +375,27 @@ function wrapLayer() {
         let b = z.bld[x + "," + y];
         if (b) return drawBuilding(c, e, z, x, y, b);
       }
-      if (u === "t") return deadTree(c, z, x, y, e);
+      if (u === "t") return z.outdoor && (x === 0 || y === 0 || x === z.w - 1 || y === z.h - 1) ? chasm(c, z, x, y, e) : deadTree(c, z, x, y, e);
+      if (u === "Q") return;
     }
     return baseGh(c, e, z, x, y);
+  };
+  /* kapliczki w mieście to czerwone notesy na pulpicie (zapis gry jak w SH1) */
+  const baseCh = api.Ch;
+  api.Ch = function Ch(cx, e, z, i, a, r, s, u, f) {
+    baseCh(cx, e, z, i, a, r, s, u, f);
+    if (!z.town) return;
+    for (let yy = a; yy <= s; yy++)
+      for (let xx = i; xx <= r; xx++) if (api.Pe(e, z.id, xx, yy) === "H") notebook(cx, xx * T, yy * T, u, e);
+  };
+  /* pod autem (kafel Q) rysuj to, co leżało tam przed postawieniem auta: asfalt, chodnik, trawę */
+  const baseI2 = api.i2;
+  api.i2 = function i2(cx, e, z, x, y, r) {
+    if (r == null && z.town && z.under) {
+      let u = z.under[x + "," + y];
+      if (u && api.Pe(e, z.id, x, y) === "Q") return baseI2(cx, e, z, x, y, u);
+    }
+    return baseI2(cx, e, z, x, y, r);
   };
   const basePh = api.Ph;
   api.Ph = function Ph(e, t) {

@@ -45,6 +45,7 @@ api.Dh = function Dh(e, t, n, i) {
     W = (S - g + 1) * api.T;
   e.drawImage(s.ground, P, N, Q, W, P, N, Q, W);
   let _ = [[t.px, t.py - 4, a.theme === "grass" || a.theme === "garden" ? 0 : a.fog && api.fogRadius ? api.fogRadius(t, a) : 78, 1]];
+  api.extraLights && api.extraLights(t, a, _);
   if ((api.Ch(e, t, a, v, g, C, S, r, _), a.theme === "grass" || a.theme === "garden")) {
     e.fillStyle = "rgba(20,30,40,0.10)";
     for (let z = 0; z < 5; z++) {
@@ -161,8 +162,11 @@ api.Dh = function Dh(e, t, n, i) {
           let R = Math.floor(r * (z.kind === "bat" ? 10 : 4) + z.uid) % 2,
             O = z.kind === "charger" && z.z !== 0 ? 1 : 0,
             look = (api.enemyLook && api.enemyLook(t, a, z)) || (z.kind === "lich" && t.zone === 25 ? "root" : z.kind),
-            q = api.bh(look, R, O);
-          (z.inv > 0.1 && (q = api.dp(look + R + O, q)),
+            q = api.bh(look, R, O),
+            fc = api.enemyFace ? api.enemyFace(z) : "d";
+          /* v1.5.6: potwory patrzą w stronę, w którą idą (cztery kierunki z jednej klatki) */
+          api.dirSprite && fc !== "d" && (q = api.dirSprite(q, look + R + O, fc));
+          (z.inv > 0.1 && (q = api.dp(look + R + O + fc, q)),
             z.elite &&
               ((e.globalAlpha = 0.35 + Math.sin(r * 5) * 0.15),
               api.ge(e, "#ffd84a", Math.round(z.x), Math.round(z.y + 2), 11),
@@ -544,6 +548,7 @@ api.Dh = function Dh(e, t, n, i) {
     }
     e.globalCompositeOperation = "source-over";
   }
+  api.screenOver && api.screenOver(e, t, a, r);
   let ft = Math.min(api.oe, api.de) * 0.55,
     tt = Math.max(ft + 20, Math.hypot(api.oe, api.de) * 0.62),
     ue = e.createRadialGradient(api.oe / 2, api.de / 2, ft, api.oe / 2, api.de / 2, tt);

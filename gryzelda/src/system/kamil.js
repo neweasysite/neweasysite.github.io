@@ -187,34 +187,150 @@ const F = (f) => (e) => !!e.f[f];
 const not = (f) => (e) => !e.f[f];
 const all = (...c) => (e) => c.every((x) => x(e));
 export const STAGE = [
-  [not("bogdan"), "Na starcie nie wiesz nic, ale mistrz Bogdan wie dużo. Pogadaj z nim, bo on lubi gadać do ludzi z mieczem."],
-  [all(F("bogdan"), not("cellarQ")), "Bogdan już ci coś powiedział. Karczma stoi na północny wschód od placu. Duże drzwi, a za nimi ktoś, kto chce pogadać."],
-  [all(F("cellarQ"), not("cellarDone")), "Mietek mówił o piwnicy. Zejdź tam i zrób porządek, bo piwnica sama się nie wyczyści."],
-  [all(F("cellarDone"), not("riverBlock")), "Piwnica czysta. Wróć do Mietka po nagrodę, a potem idź na Łąkę. Co tam jest, zobaczysz sama."],
-  [all(F("riverBlock"), not("bogdanBridge")), "Rzeka stoi i się lubi. Wróć do Bogdana. Nikt nie przepłynął za pierwszym razem. Poza mną. Dryfowałem."],
-  [all(F("bogdanBridge"), not("sqd:kamMost")), "Zdzisiek miał postawić kładkę. Stoi w Wiosce, przy drodze. Pogadaj z nim, zamiast zgadywać."],
-  [all(F("sqd:kamMost"), not("king")), "Za kładką jest Las Szeptów. Na polanie czeka glut z koroną. Bierz miecz i nie bierz urazy."],
-  [all(F("king"), not("seal")), "Król padł, a po nim została pieczęć. Podnieś ją, bo samą się nie sprzeda."],
-  [all(F("seal"), not("northOpen")), "Pieczęć trzeba przyłożyć do północnej bramy Wioski. Brama sama się nie otworzy, nawet jak ją ładnie poprosisz."],
-  [all(F("northOpen"), not("won")), "Ruiny Kolejki Zgłoszeń. Dźwignie, bloki i płyty. W takich miejscach każdą rzecz trzeba spróbować pchnąć, pociągnąć i dotknąć."],
-  [F("key"), "Klucz ma swoje drzwi. Drzwi są tam, gdzie ich zapomniano. Idź i sprawdź, czy jest zamknięte."],
-  [all(F("won"), not("act2")), "Kryształ miga, ale to nie koniec. Pogadaj z Bogdanem, bo on ma plan. Albo przynajmniej głos."],
-  [all(F("act2"), not("westDone")), "Dwa pakiety do zdobycia: Pola Ticketów i Bagna SLA. Zacznij od tego, co bliżej, i nie zapominaj o jedzeniu."],
-  [all(F("westKey"), not("westDone")), "Manifest Paczek masz w ręku. Teraz tylko do Wioski. Nie wymyślaj nic więcej."],
-  [all(F("southKey"), not("southDone")), "Odznaka Eskalacji jest twoja. Oddaj ją w Wiosce. Basia zrobi minę, że to oczywiste."],
-  [all(F("westDone"), F("southDone"), not("undead")), "Pakiety oddane. Wejdź w zielony portal w Call Center Cieni. Zielone to zwykle dobry znak."],
-  [all(F("undead"), not("lich")), "Kraina Nieumarłego Supportu jest duża. Lidia siedzi w Sali Eskalacji i się nie spieszy."],
-  [all(F("lich"), not("kozacki")), "Lidia zrobiła swoje. Dalej są Serce Kolejki i Sala Kozackiego Roota. Przygotuj się na ruch."],
-  [all(F("kozacki"), not("rootTok")), "Kozacki Root padł. Został jeszcze Token. Podnieś go z podłogi, bo nikt inny nie ma ochoty."],
-  [all(F("rootTok"), not("root")), "Token masz. Wróć do Kryształu w Serwerowni. Kryształ lubi, gdy ktoś wraca."],
-  [F("root"), "Po Rootcie jest jeszcze Archiwum i te wszystkie rzeczy, które zostawiałaś na później. Poboczne rzeczy smakują lepiej po fabule."],
-  [F("rekawica"), "Rękawica Kustosza popycha kamienie dwa razy szybciej. Wypróbuj ją na czymś, czego nikt nie lubi."],
-  [(e) => e.f["vz:61"], "Zbieraj pieczątki. Władek płaci za nie, bo kto ma pieczątkę, ten ma poczucie sensu."],
-  [(e) => e.f["vz:35"], "Iga Apteczna sprzedaje eliksiry. Zdrowie na raz albo mana na raz. Duma kosztuje drożej niż eliksir."],
-  [(e) => e.f["vz:7"], "Kuźnia Wandy ulepsza zbroję i ostrza. Wanda nie lubi gadania. Lubi grosze, cierpliwość i brak pytań."],
-  [(e) => e.f["vz:6"], "W karczmie Mietek ma plotki, a Henio ma stolik. Nie sprzeczaj się z żadnym z nich, bo obaj są tu dłużej."],
-  [(e) => e.f["vz:2"], "Las Szeptów lubi się zmieniać. Zapamiętaj ścieżki i nie wierz drzewom na słowo."],
-  [(e) => e.f["vz:11"], "Bagna SLA mają swoje terminy. Jak idziesz w błoto, idź powoli. Pośpiech karany jest grzywną."],
+  [not("bogdan"), [
+    "Na starcie nie wiesz nic, ale mistrz Bogdan wie dużo. Pogadaj z nim, bo on lubi gadać do ludzi z mieczem.",
+    "Bogdan, ten z brodą, stoi w Wiosce i czeka, aż ktoś go zapyta o drogę. Zapytaj, bo inaczej zapyta sam siebie.",
+    "Pierwsza rzecz w każdej grze: pogadaj z najstarszym brodaczem w okolicy. Tutaj to Bogdan.",
+  ]],
+  [all(F("bogdan"), not("cellarQ")), [
+    "Bogdan już ci coś powiedział. Karczma stoi na północny wschód od placu. Duże drzwi, a za nimi ktoś, kto chce pogadać.",
+    "Karczmarz Mietek ma robotę dla kogoś z mieczem. Karczma jest na północny wschód od placu.",
+    "W karczmie pachnie piwem i problemem. Problem ma na imię Mietek i czeka na ciebie.",
+  ]],
+  [all(F("cellarQ"), not("cellarDone")), [
+    "Mietek mówił o piwnicy. Zejdź tam i zrób porządek, bo piwnica sama się nie wyczyści.",
+    "Piwnica pod karczmą ma gniazda. Rozwal je, to Mietek przestanie się bać własnych beczek.",
+    "Schody w dół, w karczmie. Na dole gniazda. Na górze Mietek z nagrodą. Kolejność dowolna, ale lepiej od dołu.",
+  ]],
+  [all(F("cellarDone"), not("riverBlock")), [
+    "Piwnica czysta. Wróć do Mietka po nagrodę, a potem idź na Łąkę. Co tam jest, zobaczysz sama.",
+    "Za Wioską jest Łąka Czekania. Idź na wschód, aż coś cię zatrzyma. Coś zawsze zatrzymuje.",
+    "Nagroda od Mietka odebrana? To teraz Łąka, na wschód. Łąka lubi gości, gorzej z tym, co za nią.",
+  ]],
+  [all(F("riverBlock"), not("bogdanBridge")), [
+    "Rzeka stoi i się lubi. Wróć do Bogdana. Nikt nie przepłynął za pierwszym razem. Poza mną. Dryfowałem.",
+    "Na rzekę nie ma rady, jest tylko Bogdan. Wróć do niego, on zna kogoś, kto zna deski.",
+    "Rzeka cię nie przepuściła? Mnie też nie, ale ja się nie obraziłem. Ty idź do Bogdana.",
+  ]],
+  [all(F("bogdanBridge"), not("sqd:kamMost")), [
+    "Zdzisiek miał postawić kładkę. Stoi w Wiosce, przy drodze. Pogadaj z nim, zamiast zgadywać.",
+    "Kładka sama się nie zbije. Zdzisiek ma młotek i wymówki. Weź od niego to pierwsze.",
+    "Bogdan wysłał cię do Zdziśka. Zdzisiek stoi przy drodze w Wiosce i udaje, że pracuje.",
+  ]],
+  [all(F("sqd:kamMost"), not("king")), [
+    "Za kładką jest Las Szeptów. Na polanie czeka glut z koroną. Bierz miecz i nie bierz urazy.",
+    "W Lesie Szeptów rządzi glut w koronie. Korona jest za duża, glut za pewny siebie.",
+    "Kładka stoi, las czeka. Król Glutów też, tylko mniej cierpliwie.",
+  ]],
+  [all(F("king"), not("seal")), [
+    "Król padł, a po nim została pieczęć. Podnieś ją, bo sama się nie sprzeda.",
+    "Po Królu Glutów coś zostało na polanie. Okrągłe, ważne i niepodniesione.",
+  ]],
+  [all(F("seal"), not("northOpen")), [
+    "Pieczęć trzeba przyłożyć do północnej bramy Wioski. Brama sama się nie otworzy, nawet jak ją ładnie poprosisz.",
+    "Północna brama w Wiosce ma okrągłe wgłębienie. Masz coś okrągłego. Dodaj dwa do dwóch.",
+    "Z pieczęcią w kieszeni idź na północ Wioski. Brama lubi pieczątki bardziej niż ludzi.",
+  ]],
+  [all(F("northOpen"), not("won")), [
+    "Ruiny Kolejki Zgłoszeń. Dźwignie, bloki i płyty. W takich miejscach każdą rzecz trzeba spróbować pchnąć, pociągnąć i dotknąć.",
+    "W Ruinach blok na płycie otwiera kratę. Pchaj z głową, a nie głową.",
+    "Ruiny mają klucz, drzwi i coś za drzwiami. Zawsze w tej kolejności.",
+  ]],
+  [all(F("key"), not("door")), [
+    "Klucz ma swoje drzwi. Drzwi są tam, gdzie ich zapomniano. Idź i sprawdź, czy jest zamknięte.",
+    "Masz klucz z Ruin. Gdzieś tam są drzwi, które na niego czekają od dawna. Zamki tęsknią.",
+  ]],
+  [all(F("won"), not("act2")), [
+    "Kryształ miga, ale to nie koniec. Pogadaj z Bogdanem, bo on ma plan. Albo przynajmniej głos.",
+    "Kryształ zrobił swoje, Bogdan jeszcze nie. Wracaj do Wioski, coś się szykuje.",
+  ]],
+  [all(F("act2"), not("westDone"), not("westKey")), [
+    "Dwa pakiety do zdobycia: Pola Ticketów i Bagna SLA. Zacznij od tego, co bliżej, i nie zapominaj o jedzeniu.",
+    "Piotr w Wiosce chce Manifestu z Pól Ticketów. Ktoś na południu Wioski też czegoś chce. Ludzie zawsze czegoś chcą.",
+    "Zachodnie Pola Ticketów mają golema, który pilnuje Manifestu. Golemy nie czytają, więc nie wiedzą, czego pilnują.",
+  ]],
+  [all(F("westKey"), not("westDone")), [
+    "Manifest Paczek masz w ręku. Teraz tylko do Wioski. Nie wymyślaj nic więcej.",
+    "Piotr czeka na Manifest. Zanieś mu go, zanim zacznie go szukać sam.",
+  ]],
+  [all(F("act2"), not("southDone"), not("southKey")), [
+    "Ktoś na południu Wioski chce Odznaki Eskalacji. Odznaka jest w Call Center Cieni, a tam ktoś bez przerwy puszcza muzykę na czekanie.",
+    "Na południu, za Bagnami SLA, Call Center Cieni. Coś tam trzyma Odznakę i nie odbiera.",
+  ]],
+  [all(F("southKey"), not("southDone")), [
+    "Odznaka Eskalacji jest twoja. Oddaj ją w Wiosce. Basia zrobi minę, że to oczywiste.",
+    "Basia czeka na Odznakę. Dla niej to drobiazg, dla ciebie pół gry.",
+  ]],
+  [all(F("westDone"), F("southDone"), not("undead")), [
+    "Pakiety oddane. Wejdź w zielony portal w Call Center Cieni. Zielone to zwykle dobry znak.",
+    "Portal w Call Center świeci na zielono, od kiedy oddałaś pakiety. Zielone światło znaczy: idź.",
+  ]],
+  [all(F("undead"), not("lich")), [
+    "Kraina Nieumarłego Supportu jest duża. Lidia siedzi w Sali Eskalacji i się nie spieszy.",
+    "Sala Eskalacji jest na końcu Krainy Nieumarłych. Tam czeka ktoś, kto eskaluje od stu lat.",
+    "Zombie w tej krainie chcą cię tylko przekierować. Lidia chce więcej. Idź do Sali Eskalacji.",
+  ]],
+  [all(F("lich"), not("kozacki")), [
+    "Za Salą Eskalacji są Cmentarzysko i Serce Kolejki. Tam idzie się dalej, głębiej i ciemniej.",
+    "Teraz Cmentarzysko Ticketów i dalej, do Kozackiego Roota. Root siedzi tam, gdzie wszystkie kolejki się kończą.",
+    "Kozacki Root ma swoją salę za Sercem Kolejki. Zbierz eliksiry, on nie bierze jeńców, tylko tickety.",
+  ]],
+  [all(F("kozacki"), not("rootTok")), [
+    "Kozacki Root padł. Został jeszcze Token. Podnieś go z podłogi, bo nikt inny nie ma ochoty.",
+    "Na podłodze po Roocie leży Token. Błyszczy, więc ciężko przeoczyć, a jednak się da.",
+  ]],
+  [all(F("rootTok"), not("root")), [
+    "Token masz. Wróć do Kryształu w Serwerowni. Kryształ lubi, gdy ktoś wraca.",
+    "Kryształ w Serwerowni czeka na Token. Klucz do zamka, token do kryształu, ja do domu.",
+  ]],
+  [F("root"), [
+    "Po Rootcie jest jeszcze Archiwum i te wszystkie rzeczy, które zostawiałaś na później. Poboczne rzeczy smakują lepiej po fabule.",
+    "Fabuła zrobiona, ale świat dalej ma zakamarki. Poszukaj skrzyń, których nie otworzyłaś.",
+  ]],
+  [F("rekawica"), ["Rękawica Kustosza popycha kamienie dwa razy szybciej. Wypróbuj ją na czymś, czego nikt nie lubi."]],
+  [(e) => e.f["vz:61"], ["Zbieraj pieczątki. Władek płaci za nie, bo kto ma pieczątkę, ten ma poczucie sensu."]],
+  [(e) => e.f["vz:35"], ["Iga Apteczna sprzedaje eliksiry. Zdrowie na raz albo mana na raz. Duma kosztuje drożej niż eliksir."]],
+  [(e) => e.f["vz:7"], ["Kuźnia Wandy ulepsza zbroję i ostrza. Wanda nie lubi gadania. Lubi grosze, cierpliwość i brak pytań."]],
+  [(e) => e.f["vz:6"], ["W karczmie Mietek ma plotki, a Henio ma stolik. Nie sprzeczaj się z żadnym z nich, bo obaj są tu dłużej."]],
+  [(e) => e.f["vz:2"], ["Las Szeptów lubi się zmieniać. Zapamiętaj ścieżki i nie wierz drzewom na słowo."]],
+  [(e) => e.f["vz:11"], ["Bagna SLA mają swoje terminy. Jak idziesz w błoto, idź powoli. Pośpiech karany jest grzywną."]],
+  /* Latarnia i Ciche Wzgórza (po Lidii) */
+  [all(F("lich"), not("vz:77")), [
+    "Latarnik Lech na bagnach zapala światło, w którym widać rzeczy, których nie ma. Na przykład most. Albo drogę do domu.",
+    "Słyszałaś kiedyś syrenę? W Wiosce nie ma syreny. A ktoś ją słyszy, od kiedy padła Lidia.",
+  ]],
+  [(e) => e.f["vz:77"] && !e.f["sq:mgla"], [
+    "Na Rogatkach stoi policjantka Celina z latarką. Ma zgłoszenie, którego nikt nie zamknął.",
+    "Celina przy radiowozie na Rogatkach. Zapytaj ją, co tu się stało. Mnie nie pytaj, ja tylko biegam i wołam.",
+  ]],
+  [(e) => qs(e) === 0, ["Komisariat jest w Śródmieściu. Sierżant Wacław ma radio. Weź je, w tej mgle lepiej słyszeć niż widzieć.", "Wacław na komisariacie zna akta zgłoszenia zero. Zgłoszenie jest napisane dziecięcym pismem."]],
+  [(e) => qs(e) === 1, ["Kasa na stacji chce ceny wszystkiego. Wszystko w tym mieście kosztuje tyle samo. Napisane na szyldzie w Śródmieściu.", "Zaplecze stacji zamknięte na trzy cyfry. Sklep w Śródmieściu ma ten numer na szyldzie, bez przecinka."]],
+  [(e) => qs(e) === 2, ["W Domu Godów krata chce wniosku. Odpowiedzi są na kartce, która spadła z lodówki.", "Wniosek o wejście do domu. Kto wyszedł, po co i kiedy miał wrócić. Wszystko jest na jednej kartce w tym domu."]],
+  [(e) => qs(e) === 3, ["W szkole dzwonki są połączone sznurkiem. Wzór jest na kracie: pierwszy i trzeci dzwonią, środkowy śpi.", "Pokój nauczycielski otwierają dzwonki na przerwę. Pociągnij jeden, a ruszy się sąsiad. Pomyśl o kolejności."]],
+  [(e) => qs(e) === 4, ["Drzwi na salę zabiegową mają zegar. Zosia przyszła o czwartej i kazali jej wrócić za trzy godziny. Policz.", "Na Oddziale Oczekujących zegar chce właściwej godziny. Rysunek w Izbie Przyjęć ją pokazuje. Mała wskazówka na…"]],
+  [(e) => qs(e) >= 5 && qs(e) <= 6, ["W klatce na sali zabiegowej… Idź. Po prostu idź, ja nie mam siły tam patrzeć.", "Weź kopertę z podłogi i otwórz klatkę. Tam jest ktoś, kto wie za dużo."]],
+  [(e) => qs(e) === 7, ["Zosia czeka na wynik w Izbie Przyjęć. Daj jej kopertę, niech ktoś w tym mieście wreszcie wyjdzie do domu."]],
+  [(e) => qs(e) === 8, ["Przed szpitalem siedzi facet na krawężniku. Wiesz który. Zaprowadź mu syna."]],
+];
+const qs = (e) => (e.f["sqd:mgla"] ? 99 : e.f["sq:mgla"] ? e.f["sqs:mgla"] || 0 : -1);
+
+/* Kamil szuka syna (po scence w Cichych Wzgórzach, przed odnalezieniem) */
+export const SEARCH = [
+  "Widziałaś Filipa? Mały, w czapce, gada za dużo. Po mnie to ma.",
+  "Filip mówił, że to wszystko gra. Śmiałem się. Teraz się nie śmieję, tylko szukam.",
+  "Nie mam dziś głupot. Mam tylko syna, którego nie ma. Może jutro będę miał głupoty.",
+  "Jak ktoś za dużo wie, to go mgła zabiera. To ja to wymyśliłem, żeby go nastraszyć. Wymyśliłem za dobrze.",
+  "Szukałem w krzakach, w beczkach i w kieszeniach. Filipa nie ma nawet w moich kieszeniach.",
+  "Gdybyś go widziała, powiedz mu, że tata nie jest zły. Tata jest tylko bardzo głupi i bardzo tęskni.",
+  "Wczoraj wołałem „Filip!” tak długo, że mgła zaczęła wołać ze mną. Ona ma niższy głos.",
+  "On narysował zegar na piłce. Nie wiem, co to znaczy. Wiem, że ja go tego nie uczyłem.",
+];
+export const FOUND = [
+  "Filip śpi u mnie na kolanach. Pierwszy raz siedzę spokojnie dłużej niż minutę.",
+  "Od kiedy Filip wrócił, czwartki już się nie boją. Ja też nie.",
+  "Filip znowu mówi, że to gra. Ale szeptem. Gra chyba lubi, jak się szepcze.",
+  "Dziękuję ci za Filipa. Więcej nic nie powiem, bo się rozkleję, a mam w kieszeni tylko jedną chusteczkę.",
+  "Filip uczy mnie chodzić prosto. Na razie umiem prosto do lodówki.",
 ];
 
 /* podpowiedzi zależne od miejsca (mówią tylko o tym, co widać na tej planszy) */
@@ -243,6 +359,11 @@ const WHO = [
   "Mówią na mnie „Kamil z krzaków”. Wolę „Kamil z pomysłami”, ale krzaki nie pytają o zdanie.",
   "Wędruję po mapach, bo lubię patrzeć, jak inni się męczą. I czasem pomagam. Kamil to dobry człowiek, tylko mocno zakręcony.",
 ];
+const WHO2 = [
+  "Kamil. Tata Filipa. Reszta to szczegóły, a szczegóły zgubiłem w krzakach.",
+  "Jestem tatą małego, który za dużo wiedział. Ja wiem za mało. Razem wychodzi średnio.",
+  "Kamil Goda, ten od Domu Godów na Lipowej. Dom zamknięty na kratę, a syn gdzieś we mgle. Znajdę go.",
+];
 const LEAVE = [
   "Kamil dostał SMS-a od krzaka i musi lecieć. Znika między krzakami.",
   "Kamil mówi: „Zaraz wracam”, i znika. Nie wróci. Wróci ktoś inny, podobny.",
@@ -265,25 +386,43 @@ const TEMPL = [
   "Tylko się nie śmiej: {t}",
 ];
 
-export const KAMIL_POOLS = { ABSURD, TIPS, STAGE, PLACE, WHO, LEAVE, TEMPL };
+export const KAMIL_POOLS = { ABSURD, TIPS, STAGE, PLACE, WHO, WHO2, LEAVE, TEMPL, SEARCH, FOUND };
 const sentence = (s) => (s ? s.replace(/^./, (c) => c.toLowerCase()) : s);
 
-/* ---------- losowanie bez powtórek w obrębie sesji ---------- */
+/* ---------- losowanie bez powtórek (v1.5.6) ----------
+   Pamiętamy wypowiedziane TEKSTY (nie indeksy), więc pula może się zmieniać z etapem fabuły,
+   a zdanie wraca dopiero, gdy pula się wyczerpie. */
 const used = new Map();
-function pick(key, arr) {
-  let u = used.get(key) || new Set();
-  if (u.size >= arr.length) u = new Set();
-  let i,
-    n = 0;
-  do i = Math.floor(Math.random() * arr.length);
-  while (u.has(i) && ++n < 40);
-  u.add(i);
+export function pick(key, arr) {
+  if (!arr.length) return "";
+  let u = used.get(key) || new Set(),
+    left = arr.filter((s) => !u.has(s));
+  if (!left.length) ((u = new Set()), (left = arr.slice()));
+  let s = left[Math.floor(Math.random() * left.length)];
+  u.add(s);
   used.set(key, u);
-  return arr[i];
+  return s;
+}
+/* podpowiedź: najpierw niewypowiedziane zdania z bieżącego etapu, potem porady ogólne;
+   dopiero gdy obie pule się wyczerpią, wszystko zaczyna się od nowa */
+function hintPick(pool) {
+  let us = used.get("stage") || new Set(),
+    ut = used.get("tips") || new Set(),
+    ls = pool.filter((x) => !us.has(x)),
+    lt = TIPS.filter((x) => !ut.has(x));
+  if (!ls.length && !lt.length) (used.delete("stage"), used.delete("tips"), (ls = pool.slice()));
+  if (ls.length && (Math.random() < 0.85 || !lt.length)) return pick("stage", ls);
+  return lt.length ? pick("tips", lt) : pick("tips", TIPS);
+}
+export function resetKamilMemory() {
+  used.clear();
+  lastArrow = "";
 }
 
-function stageHints(e) {
-  let out = STAGE.filter(([c]) => c(e)).map(([, t]) => t);
+/* bieżące podpowiedzi: wszystkie warianty etapów, które gracz właśnie przechodzi, plus opis tego miejsca */
+export function stageHints(e) {
+  let out = [];
+  for (let [c, t] of STAGE) if (c(e)) out.push(...(Array.isArray(t) ? t : [t]));
   let place = PLACE[e.zone];
   place && out.push(...place);
   return out;
@@ -296,19 +435,22 @@ const arrowText = (e) => {
     return "";
   }
 };
+/* tekst strzałki w szablonie tylko raz na każdy nowy cel (wcześniej był co drugi raz i dlatego „wciąż to samo o Lidii”) */
+let lastArrow = "";
+const searching = (e) => !!e.f.filipReveal && !e.f["sqd:mgla"];
 export function kamilLine(e, mode) {
   let name = e.look && e.look.name ? e.look.name : "ty";
   let r;
   if (mode === "hint") {
     let pool = stageHints(e),
-      t = arrowText(e),
-      roll = Math.random();
-    if (t && roll < 0.4) r = pick("templ", TEMPL).replace("{t}", t);
-    else if (pool.length && roll < 0.85) r = pick("stage", pool);
-    else r = pick("tips", TIPS);
+      t = arrowText(e);
+    if (t && t !== lastArrow && Math.random() < 0.6) ((lastArrow = t), (r = pick("templ", TEMPL).replace("{t}", t)));
+    else r = hintPick(pool);
   } else {
     let roll = Math.random();
-    r = roll < 0.74 ? pick("absurd", ABSURD) : roll < 0.87 ? pick("tips", TIPS) : pick("stage", stageHints(e).concat(TIPS));
+    if (searching(e) && roll < 0.6) r = pick("search", SEARCH);
+    else if (e.f["sqd:mgla"] && roll < 0.25) r = pick("found", FOUND);
+    else r = roll < 0.74 ? pick("absurd", ABSURD) : roll < 0.87 ? pick("tips", TIPS) : pick("stage", stageHints(e).concat(TIPS));
   }
   return nb(r.replace(/\{n\}/g, name));
 }
@@ -362,7 +504,9 @@ export function maybeSpawnKamil(e) {
   if (!z || EXCLUDE.has(z.id) || z.w * z.h < 150) return false;
   if (z.id === 0 && !e.f.bogdan) return false;
   sinceLast++;
-  let p = z.id >= 77 && z.id <= 89 ? 0.05 : Math.min(0.55, 0.12 + 0.1 * sinceLast);
+  /* w Cichych Wzgórzach Kamil nie wyskakuje losowo: siedzi przed szpitalem i czeka na syna (system/silent.js) */
+  if (z.id >= 77 && z.id <= 89) return false;
+  let p = Math.min(0.55, 0.12 + 0.1 * sinceLast);
   if (Math.random() > p) return false;
   let s = openSpot(e, z);
   if (!s) return false;
@@ -407,7 +551,7 @@ api.fh = function fh(e, t, n) {
     r.push(kamilLine(e, "hint"));
     s.push({ label: "Jeszcze jedną", act: (c) => ((c.kamilTalks = (c.kamilTalks || 0) + 1), "hint") }, more, bye);
   } else if (n === "who") {
-    r.push(nb(pick("who", WHO)));
+    r.push(nb(e.f.filipReveal ? pick("who2", WHO2) : pick("who", WHO)));
     s.push({ label: "Ciekawe. Gadaj dalej", act: (c) => ((c.kamilTalks = (c.kamilTalks || 0) + 1), "") }, ask, bye);
   } else {
     r.push(kamilLine(e, "any"));
@@ -428,7 +572,8 @@ api.extendNpcs = function extendNpcs() {
   if (api.bp.kamil) return;
   api.bp.kamil = ["Kamil. Wędrowny pomysłodawca."];
   api.Zn.kamil = "Kamil";
-  api.Is.kamil = { body: "#8a2be2", head: "#f1c7a0", hair: "#ffd84a", style: 2, extra: "straw", legs: "#2a8a4a" };
+  /* v1.5.6: Kamil jak Kamil: prawie czarne, krótkie włosy tylko na górze, boki na zero; ciemna bluza, dżinsy */
+  api.Is.kamil = { body: "#2e333d", head: "#efc5a0", hair: "#171310", style: 3, undercut: 1, extra: "", legs: "#2b3a58" };
   api.ep && (api.ep.kamil = 3);
   api.NPC_LINE && (api.NPC_LINE.kamil = "Ej! Ja jestem Kamil! Ja wiem wszystko!");
 };

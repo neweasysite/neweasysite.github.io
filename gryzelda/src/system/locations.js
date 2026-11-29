@@ -391,7 +391,7 @@ api.Fp = function Fp(e, t) {
   prevFp(e, t);
   if (was) return;
   if (t.id === "zguby") ((e.f.rekDanuty = !0), (e.f.rekDanutyOn = !0), (e.hp += 3));
-  if (t.id === "mgla") ((e.f.radyjko = !0), (e.f.mglaDone = !0), (e.layerDirty = !0));
+  if (t.id === "mgla") ((e.f.radyjko = !0), (e.f.mglaDone = !0), (e.layerDirty = !0)); // radio jest już od Wacława; nagroda +5 HP w system/silent.js
 };
 
 /* ---------- łup i podnoszenie ---------- */
@@ -474,13 +474,7 @@ api.yh = function yh(e, t, n) {
       api.G(e, "boom");
     }
   }
-  if (e.f.radyjko) {
-    e.radT = (e.radT || 0) - n;
-    if (e.radT <= 0 && e.enemies.some((q) => q.alive && Math.hypot(q.x - e.px, q.y - e.py) < 120)) {
-      e.radT = 3;
-      api.Ne(e, e.px, e.py - 20, "szzzz…", "#c0c4c8");
-    }
-  }
+  /* v1.5.6: radio (od Wacława) obsługuje system/silent.js: wskaźnik na ekranie i szum zależny od odległości */
 };
 
 /* ---------- rękawiczki, Dziennik, bestiariusz ---------- */
@@ -563,5 +557,7 @@ const ENTER = {
   85: "Dom Godów. Pachnie sokiem pomidorowym i kurzem z 1987.",
   86: "Szkoła Podstawowa nr 0. Dzwonki wiszą nisko. Krata pokoju nauczycielskiego ma wyryty wzór.",
   87: "Szpital: Izba Przyjęć. Numerek w automacie: 0. Na ławce siedzi dziewczynka.",
-  89: "Sala Zabiegowa. Rdza na ścianach jest świeża. Ktoś tu przyjmuje.",
+  89: "Sala Zabiegowa. Rdza na ścianach jest świeża. W rogu klatka, a w klatce ktoś mały w czapce.",
+  84: "Komisariat. Na tablicy ogłoszeń wisi rysunek kredkami. Za biurkiem ktoś, kto pilnuje długopisu.",
+  88: "Oddział Oczekujących. Krzesła ustawione w kolejce do drzwi z zegarem zamiast klamki.",
 };
