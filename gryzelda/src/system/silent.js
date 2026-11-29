@@ -576,7 +576,7 @@ api.Ks = function Ks(e, t, n, i) {
 const BEATS = [2.4, 3.4, 3.4, 2.2, 4.2];
 api.CS_BEATS = BEATS;
 api.CS_TOTAL = BEATS.reduce((a, b) => a + b, 0);
-const CS_ZOOM = 1.5;
+const CS_ZOOM = 1.15; /* v1.5.6e: mniejszy zoom, żeby Filip był cały w kadrze */
 api.CS_ZOOM = CS_ZOOM;
 function startScene(e) {
   let px = e.px,

@@ -117,7 +117,7 @@ api.cwTick = function cwTick(a) {
   if (a.cwMode === "other") {
     /* tamta strona: dron, szum i coś metalowego w oddali */
     i % 24 === 0 && (a.tone(55, 3.6, "sawtooth", 0.028), a.tone(58.3, 3.6, "sawtooth", 0.022), a.tone(110.5, 3.4, "triangle", 0.018));
-    hiss(a, now, 0.012 + Math.random() * 0.01, 0.13, 900 + Math.random() * 1400);
+    /* v1.5.6e: bez ciągłego syczenia w tle (brzmiało jak radio, zanim gracz je miał) */
     Math.random() < 0.025 && a.tone(170 + Math.random() * 60, 0.5, "square", 0.025, 0, -110);
     i % 48 === 36 && pluck(a, mf(56), now, 0.12, 2.2, 0.993);
     return;
@@ -218,17 +218,17 @@ function radioLevel(a, k) {
   r.k = k;
   r.at = now;
   /* ciągły szum: od cichego na granicy zasięgu do głośnego tuż przy potworze */
-  r.g.gain.setTargetAtTime(k > 0 ? 0.35 + 1.25 * k : 0, now, 0.12);
+  r.g.gain.setTargetAtTime(k > 0 ? 0.08 + 0.32 * k : 0, now, 0.12); /* v1.5.6e: dużo ciszej */
   /* delikatne pływanie strojenia (powolne, bez rytmu) */
   r.bp.frequency.setTargetAtTime(1900 + Math.random() * 900, now, 0.6);
   /* muzyka ścisza się pod szum (do ~30% przy samym potworze) i wraca, gdy cisza */
-  a.cwOut && a.cwOut.gain.setTargetAtTime(0.9 * (1 - 0.7 * k), now, 0.25);
+  a.cwOut && a.cwOut.gain.setTargetAtTime(0.9 * (1 - 0.4 * k), now, 0.25);
   if (k <= 0) return;
   /* trzaski: nieregularne, gęstsze, im bliżej */
   let n = Math.random() < 0.35 + 0.6 * k ? 1 + Math.floor(Math.random() * (1 + 3 * k)) : 0;
-  for (let q = 0; q < n; q++) hiss(a, now + Math.random() * 0.1, (0.5 + Math.random() * 0.7) * (0.6 + k), 0.008 + Math.random() * 0.014, 2500 + Math.random() * 2500);
+  for (let q = 0; q < n; q++) hiss(a, now + Math.random() * 0.1, (0.15 + Math.random() * 0.2) * (0.6 + k), 0.008 + Math.random() * 0.014, 2500 + Math.random() * 2500);
   /* czasem krótki zryw sygnału (głośniejszy, niższy) */
-  Math.random() < 0.05 + 0.12 * k && hiss(a, now + Math.random() * 0.1, 0.6 + 0.8 * k, 0.09 + Math.random() * 0.1, 1100 + Math.random() * 600);
+  Math.random() < 0.05 + 0.12 * k && hiss(a, now + Math.random() * 0.1, 0.18 + 0.25 * k, 0.09 + Math.random() * 0.1, 1100 + Math.random() * 600);
 }
 api.cwRadioLevel = radioLevel;
 /* strażnik: gdy gra przestaje podawać poziom (pauza, menu, karta w tle), szum gaśnie sam po 0,4 s */

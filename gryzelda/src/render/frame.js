@@ -1058,7 +1058,8 @@ api.Lh = function Lh(e, t, n, i, a) {
 
 /* v1.5.6c: na pełnym ekranie joystick i przyciski idą wyżej o lift px (FS_LIFT = 14% wysokości), żeby kciuki nie wisiały
    na samej krawędzi; bez pełnego ekranu lift = 0 (dolny pasek telefonu i tak robi margines). */
-api.FS_LIFT = 0.14;
+/* v1.5.6e: wyżej (22% wysokości), bo na pełnym ekranie kciuki wciąż były za nisko */
+api.FS_LIFT = 0.22;
 api.Kh = function Kh(e, t, lift = 0) {
   t = t - lift;
   let n = Math.min(e, t + lift),
@@ -1092,11 +1093,12 @@ api.potsPos = function potsPos(touch, he, H) {
   let B = ["swap", "talk", "skill", "dash", "atk"].map((k) => he[k]),
     topBtn = Math.min(...B.map((r) => r.y)),
     W = he.atk.x + he.atk.s + 14,
-    top = topBtn - 12 - 2 * 40 - 6;
-  if (top >= he.top.y + he.top.h + 70) return { right: 14, top };
-  /* poziomo (mało miejsca nad klastrem): na lewo od klastra, na dole */
+    /* v1.5.6e: zapas na dwa przyciski po ~56 px + odstęp, żeby eliksiry nigdy nie wchodziły na przyciski akcji */
+    top = topBtn - 24 - 2 * 56 - 6;
+  if (top >= he.top.y + he.top.h + 20) return { right: 14, top };
+  /* poziomo (mało miejsca nad klastrem): na lewo od całego klastra, od góry klastra */
   let minX = Math.min(...B.map((r) => r.x));
-  return { right: W - minX + 12, top: he.atk.y + he.atk.s - 86 };
+  return { right: W - minX + 20, top: Math.max(he.top.y + he.top.h + 8, topBtn) };
 };
 
 api.Oh = function Oh(e, t, n) {
