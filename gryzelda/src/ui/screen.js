@@ -4436,6 +4436,30 @@ api.Qf = function Qf() {
                                             ? "\u2713 Sygnet Jednego Ciosu"
                                             : "Za\u0142\xF3\u017C Sygnet Jednego Ciosu",
                                         }),
+                                      p.f.rekDanuty &&
+                                        (0, api.h.jsx)("button", {
+                                          style: {
+                                            ...Rn(!!p.f.rekDanutyOn),
+                                            minHeight: 44,
+                                            marginTop: 8,
+                                          },
+                                          onClick: () => {
+                                            ((p.f.rekDanutyOn = !p.f.rekDanutyOn),
+                                              (p.hp = Math.min(p.hp, api.Ze(p))),
+                                              api.fe(p),
+                                              api.ne(
+                                                p,
+                                                p.f.rekDanutyOn
+                                                  ? "Rękawiczki Danuty założone. Ciepło, pewny chwyt, +3 maks. HP."
+                                                  : "Rękawiczki schowane. Danuta by się obraziła, ale nie widzi.",
+                                                2.4,
+                                              ),
+                                              xt());
+                                          },
+                                          children: p.f.rekDanutyOn
+                                            ? "\u2713 Rękawiczki Danuty"
+                                            : "Załóż Rękawiczki Danuty",
+                                        }),
                                     ],
                                   }),
                                   Je(String(p.weapons.length)),

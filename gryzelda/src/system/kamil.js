@@ -219,6 +219,10 @@ export const STAGE = [
 
 /* podpowiedzi zależne od miejsca (mówią tylko o tym, co widać na tej planszy) */
 export const PLACE = {
+  77: ["Ciche Wzgórza. Mgła tu jest tak gęsta, że zgubiłem w niej swoje drugie imię. Pierwsze na szczęście trzymam w kieszeni.", "Stacja benzynowa nie sprzedaje paliwa od lat. Ale kto pyta o paliwo, ten nie widział lodówki Godów."],
+  78: ["Śródmieście. Syrena wyje, a ja razem z nią, bo jestem uprzejmy.", "Komisariat ma posterunkowego, który zna każdy zamek w mieście. Kluczy nie zna, bo klucze to nie jego wydział."],
+  79: ["Ulica Lipowa. Dom Godów stoi tu od zawsze. Mieszkał tam taki jeden przystojny wariat. Nie wiem, kto to był.", "Szkoła nr 0 ma dzwonki, które dzwonią tylko w dobrej kolejności. Jak ja, kiedy mnie ktoś woła na obiad."],
+  80: ["Wzgórze Szpitalne. Rejestracja czynna całą dobę, tylko nikt nie mówi, której doby.", "W szpitalu jest oddział oczekujących. Czekają tam wszyscy, nawet ściany."],
   0: ["Wioska Cierpliwość. Wszyscy tu czekają, nawet ci, którzy nie wiedzą na co.", "W Wiosce są domy i każdy ma drzwi. W środku zawsze ktoś ma coś do powiedzenia. Albo do sprzedania."],
   1: ["Łąka Czekania. Czeka na ciebie rzeka, ale jeszcze nie tak mocno jak wiosna.", "Na Łące rosną kwiaty, których nikt nie sadził. Pewnie to klientki z zeszłego roku."],
   2: ["Las Szeptów szepcze, bo ma kłopoty z gardłem. Zwróć uwagę na ścieżki.", "Las ma swoje zakamarki. Czasem tam leży coś lepszego niż w sklepie. Czasem tylko liść."],
@@ -310,7 +314,7 @@ export function kamilLine(e, mode) {
 }
 
 /* ---------- pojawianie się na planszach ---------- */
-const EXCLUDE = new Set([4, 5, 12, 14, 15, 25, 37, 44, 45, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71]);
+const EXCLUDE = new Set([89, 4, 5, 12, 14, 15, 25, 37, 44, 45, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71]);
 let sinceLast = 0;
 function purge() {
   for (let z of api.qe) z && z.npcs && (z.npcs = z.npcs.filter((n) => n.id !== "kamil"));
@@ -358,7 +362,7 @@ export function maybeSpawnKamil(e) {
   if (!z || EXCLUDE.has(z.id) || z.w * z.h < 150) return false;
   if (z.id === 0 && !e.f.bogdan) return false;
   sinceLast++;
-  let p = Math.min(0.55, 0.12 + 0.1 * sinceLast);
+  let p = z.id >= 77 && z.id <= 89 ? 0.05 : Math.min(0.55, 0.12 + 0.1 * sinceLast);
   if (Math.random() > p) return false;
   let s = openSpot(e, z);
   if (!s) return false;

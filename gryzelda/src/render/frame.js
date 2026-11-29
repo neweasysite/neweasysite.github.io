@@ -44,7 +44,7 @@ api.Dh = function Dh(e, t, n, i) {
     Q = (C - v + 1) * api.T,
     W = (S - g + 1) * api.T;
   e.drawImage(s.ground, P, N, Q, W, P, N, Q, W);
-  let _ = [[t.px, t.py - 4, a.theme === "grass" || a.theme === "garden" ? 0 : 78, 1]];
+  let _ = [[t.px, t.py - 4, a.theme === "grass" || a.theme === "garden" ? 0 : a.fog && api.fogRadius ? api.fogRadius(t, a) : 78, 1]];
   if ((api.Ch(e, t, a, v, g, C, S, r, _), a.theme === "grass" || a.theme === "garden")) {
     e.fillStyle = "rgba(20,30,40,0.10)";
     for (let z = 0; z < 5; z++) {
@@ -160,7 +160,7 @@ api.Dh = function Dh(e, t, n, i) {
         fn: () => {
           let R = Math.floor(r * (z.kind === "bat" ? 10 : 4) + z.uid) % 2,
             O = z.kind === "charger" && z.z !== 0 ? 1 : 0,
-            look = z.kind === "lich" && t.zone === 25 ? "root" : z.kind,
+            look = (api.enemyLook && api.enemyLook(t, a, z)) || (z.kind === "lich" && t.zone === 25 ? "root" : z.kind),
             q = api.bh(look, R, O);
           (z.inv > 0.1 && (q = api.dp(look + R + O, q)),
             z.elite &&
@@ -309,8 +309,10 @@ api.Dh = function Dh(e, t, n, i) {
     let R = z.lm;
     R && ze.push({ y: z.base + 0.01, fn: () => api.Mh(e, R, r, _) });
   }
+  api.zoneDraw && api.zoneDraw(e, t, a, r);
   ze.sort((z, R) => z.y - R.y);
   for (let z of ze) z.fn();
+  api.zoneOver && api.zoneOver(e, t, a, r);
   if (t.marks && t.marks.length && api.drawMark) for (let z of t.marks) api.drawMark(e, z, t.time || 0);
   if (t.spinT > 0) {
     let z = (1 - t.spinT / 0.3) * Math.PI * 2;
@@ -514,7 +516,7 @@ api.Dh = function Dh(e, t, n, i) {
     Te = api.Vn(i);
   ((Te.globalCompositeOperation = "source-over"),
     Te.clearRect(0, 0, api.oe, api.de),
-    (Te.fillStyle = ve[a.theme]),
+    (Te.fillStyle = a.fog && api.fogTint ? api.fogTint(t, a) : ve[a.theme]),
     Te.fillRect(0, 0, api.oe, api.de),
     (Te.globalCompositeOperation = "destination-out"));
   for (let z of _) {
@@ -656,7 +658,7 @@ api.Ph = function Ph(e, t) {
                               ? "#4a5a3a"
                               : y === "M"
                                 ? "#ffd84a"
-                                : api.Ws[t.theme].g0;
+                                : (api.Ws[t.pal || t.theme] || api.Ws[t.theme]).g0;
       api.o(s, w, c, f, 1, 1);
     }
   return { ground: n, top: i, mini: a, objs: u };

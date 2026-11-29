@@ -6,7 +6,7 @@ import { api } from "../runtime/api.js";
 api.i2 = function i2(e, t, n, i, a, r) {
   let s = i * api.T,
     u = a * api.T,
-    f = api.Ws[n.theme],
+    f = api.Ws[n.pal || n.theme] || api.Ws[n.theme],
     c = r != null ? r : api.Pe(t, n.id, i, a),
     y = n.theme,
     w = api.me(i, a, n.id),
@@ -362,7 +362,7 @@ api.gh = function gh(e, t, n, i, a) {
   let r = i * api.T,
     s = a * api.T,
     u = api.Pe(t, n.id, i, a),
-    f = api.Ws[n.theme];
+    f = api.Ws[n.pal || n.theme] || api.Ws[n.theme];
   if (u === "t") {
     let c = f.can,
       y = api.me(i, a, 9);

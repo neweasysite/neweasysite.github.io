@@ -170,7 +170,9 @@ api.flipToggle = function flipToggle(e, id) {
       (e.layerDirty = !0),
       api.ne(
         e,
-        z.gateFlag === "waga"
+        z.solveMsg
+          ? z.solveMsg
+          : z.gateFlag === "waga"
           ? "Waga się zgadza. Krata siana puszcza."
           : "Zapadnia puszcza. Można iść dalej.",
         3.2,

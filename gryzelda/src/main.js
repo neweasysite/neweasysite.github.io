@@ -33,6 +33,9 @@ import "./system/rest.js";
 import "./data/content.js";
 import "./world/transitions.js";
 import "./system/kamil.js";
+import "./world/town.js";
+import "./system/locations.js";
+import "./render/town.js";
 
 export function startGame(host) {
   api.h = { jsx, jsxs, Fragment };

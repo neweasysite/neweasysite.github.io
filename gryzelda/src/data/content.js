@@ -8,7 +8,7 @@ function wn(target, key, value) {
 }
 
 api.initData = function initData() {
-  ((api.mk = "v1.5.4"),
+  ((api.mk = "v1.5.5"),
     (api.T = 16),
     (api.oe = 320),
     (api.de = 180),
@@ -2251,6 +2251,9 @@ api.initData = function initData() {
             break;
           case "chime":
             this.tone(1047, 0.25, "triangle", 0.14);
+            break;
+          case "siren":
+            [0, 0.9, 1.8].forEach((d) => this.tone(330, 0.9, "sawtooth", 0.1, d, 330));
             break;
           case "chest":
             [392, 523, 659, 784].forEach((n, i) => this.tone(n, 0.2, "triangle", 0.15, i * 0.07));
