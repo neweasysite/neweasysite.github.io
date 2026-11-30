@@ -20,10 +20,24 @@ export const STYLE = {
     floor: "carpet", wall: "wallpaper", furn: { K: "counter", T: "table", C: "armchair", B: "bed", j: "nightstand", J: "wardrobe" },
     at: { "9,2": "sink", "10,2": "stove", "11,2": "counter", "5,5": "sofa", "6,5": "tv" }, kitchen: [8, 1, 5, 2],
   },
-  86: { floor: "lino_g", wall: "school", furn: { T: "tdesk", K: "locker", C: "desk" }, at: {} },
+  /* v1.6.0: szkoła (parter, I piętro, sale 1–5, dziedziniec) i szpital (3 piętra, kostnica, piwnica) */
+  86: { floor: "lino_g", wall: "school", furn: { K: "locker", C: "bench", T: "tdesk" }, at: {} },
+  90: { floor: "lino_g", wall: "school", furn: { K: "tdesk", C: "desk", T: "specimen" }, at: { "2,2": "skeleton" } },
+  91: { floor: "lino_b", wall: "school", furn: { K: "piano", C: "chair", T: "locker" }, at: {} },
+  92: { floor: "lino_b", wall: "school", furn: { T: "easel" }, at: {} },
+  93: { floor: "lino_g", wall: "school", furn: { K: "locker", T: "tdesk", C: "bench" }, at: { "32,2": "file", "33,2": "file", "34,2": "file" } },
+  94: { floor: "lino_g", wall: "school", furn: { K: "tdesk", C: "desk", T: "locker" }, at: {} },
+  95: { floor: "lino_g", wall: "school", furn: { K: "locker", C: "desk", T: "tdesk" }, at: {} },
+  96: { floor: "paving", wall: "brick", furn: { C: "bench", T: "tree" }, at: {} },
   87: { floor: "tile_w", wall: "tiled", furn: { K: "reception", C: "pchair", T: "cabinet" }, at: {} },
-  88: { floor: "tile_w", wall: "tiled", furn: { C: "hbed", T: "cabinet", K: "cabinet" }, at: {} },
+  88: { floor: "tile_w", wall: "tiled", furn: { C: "pchair", T: "cabinet", K: "cabinet" }, at: {} },
+  97: { floor: "tile_w", wall: "tiled", furn: { K: "lightbox", T: "xray" }, at: {} },
+  98: { floor: "tile_w", wall: "tiled", furn: { T: "medshelf" }, at: {} },
+  99: { floor: "tile_w", wall: "tiled", furn: { T: "optable", K: "trolley" }, at: {} },
+  100: { floor: "lino_b", wall: "panel", furn: { K: "bdesk", T: "file", C: "chair" }, at: {} },
+  101: { floor: "tile_w", wall: "tiled", furn: { C: "hbed", T: "cabinet" }, at: {} },
   89: { floor: "tile_w", wall: "tiled", furn: { T: "optable", K: "trolley", C: "pchair" }, at: {} },
+  102: { floor: "concrete", wall: "brick", furn: { K: "boiler", T: "pipes" }, at: {} },
 };
 api.townInteriorStyle = (z) => (z && z.town && !z.outdoor && STYLE[z.id]) || null;
 
@@ -56,6 +70,16 @@ function floor(c, e, z, st, tx, ty) {
     o(c, R(base), x, y, T, T);
     for (let i = 0; i < 7; i++) o(c, R(sp), x + Math.floor(h3(tx, ty, i) * 15), y + Math.floor(h3(ty, tx, i + 2) * 15), 1, 1);
     o(c, R("rgba(20,24,28,0.35)"), x, y, T, 1), o(c, R("rgba(20,24,28,0.35)"), x, y, 1, T);
+  } else if (kind === "paving" || kind === "concrete") {
+    /* v1.6.0: płyty chodnikowe na dziedzińcu (z trawą w szparach) i wylewka w piwnicy (pęknięcia, kałuże) */
+    let pv = kind === "paving";
+    o(c, R(pv ? "#7a7a74" : "#5e5c58"), x, y, T, T);
+    if (pv) (o(c, R("#5a5a56"), x, y, T, 1), o(c, R("#5a5a56"), x, y, 1, T), o(c, R("#8a8a84"), x + 1, y + 1, 7, 1), h3(tx, ty, 41) > 0.6 && o(c, R("#4e6a3a"), x + 1 + Math.floor(h3(tx, ty, 42) * 12), y, 2, 1));
+    else {
+      for (let i = 0; i < 5; i++) o(c, R("#6a6864"), x + Math.floor(h3(tx, ty, i) * 15), y + Math.floor(h3(ty, tx, i + 3) * 15), 1, 1);
+      h3(tx, ty, 43) > 0.7 && o(c, R("#46443f"), x + 2, y + 5 + Math.floor(h3(tx, ty, 44) * 6), 9, 1);
+      h3(tx, ty, 45) > 0.85 && o(c, "rgba(40,50,60,0.55)", x + 3, y + 8, 8, 4);
+    }
   } else {
     /* glazura 8 px z fugą */
     let base = kind === "tile_g" ? "#a8c0b0" : "#b4b8b8", grout = kind === "tile_g" ? "#7a9282" : "#868a8c";
@@ -85,6 +109,14 @@ function wall(c, e, z, st, tx, ty) {
     for (let j = 0; j < fh; j += 4) o(c, R("#9a9e9c"), x, fy + j, T, 1);
     for (let i = 0; i < T; i += 4) o(c, R("#a4a8a6"), x + i + ((ty + i) % 8 ? 0 : 2), fy, 1, fh);
     o(c, R("#5e7e8a"), x, fy + 8, T, 2);
+  } else if (st.wall === "brick") {
+    /* v1.6.0: cegła (dziedziniec szkoły, piwnica szpitala) */
+    o(c, R("#6a3a2e"), x, fy, T, fh);
+    for (let j = 0; j < fh; j += 4) {
+      o(c, R("#4a2a22"), x, fy + j, T, 1);
+      for (let i = (j / 4) % 2 ? 0 : 4; i < T; i += 8) o(c, R("#4a2a22"), x + i, fy + j, 1, 4);
+    }
+    o(c, R("#7e4a3a"), x + 2, fy + 1, 4, 1);
   } else {
     /* panel z płyty pilśniowej */
     o(c, R("#8a7656"), x, fy, T, fh);
@@ -196,6 +228,63 @@ const F = {
   },
   cabinet(c, R, x, y) { o(c, R("#2a2a2c"), x + 1, y - 7, 14, 23), o(c, R("#e8e8e0"), x + 2, y - 6, 12, 21), o(c, R("#b8bcb8"), x + 8, y - 6, 1, 21), o(c, R("#c03030"), x + 4, y - 3, 2, 5), o(c, R("#c03030"), x + 3, y - 2, 4, 3), o(c, R("#8a8e8a"), x + 6, y + 4, 1, 2), o(c, R("#8a8e8a"), x + 10, y + 4, 1, 2); },
   trolley(c, R, x, y) { o(c, R("#3a3a3e"), x + 1, y + 1, 14, 14), o(c, R("#b8bcc0"), x + 2, y + 2, 12, 4), o(c, R("#b8bcc0"), x + 2, y + 9, 12, 3), o(c, R("#d0d4d8"), x + 4, y + 3, 4, 1), o(c, R("#8a2020"), x + 9, y + 3, 3, 2), o(c, R("#1a1a1c"), x + 2, y + 14, 2, 2), o(c, R("#1a1a1c"), x + 12, y + 14, 2, 2); },
+  /* ---------- v1.6.0 ---------- */
+  tree(c, R, x, y) {
+    /* łysy klon na dziedzińcu: żeliwna kratka w płytach, pień, gałęzie bez liści, kilka zeschłych liści */
+    o(c, "rgba(0,0,0,0.3)", x + 2, y + 12, 13, 4), o(c, R("#3a3a3e"), x + 1, y + 10, 14, 5), o(c, R("#55555a"), x + 2, y + 11, 12, 3);
+    for (let i = 3; i < 14; i += 3) o(c, R("#2a2a2e"), x + i, y + 11, 1, 3);
+    o(c, R("#3a2a1e"), x + 7, y - 2, 3, 14), o(c, R("#4a3828"), x + 7, y - 2, 1, 14);
+    o(c, R("#3a2a1e"), x + 3, y - 3, 4, 1), o(c, R("#3a2a1e"), x + 5, y - 2, 2, 2), o(c, R("#3a2a1e"), x + 2, y - 7, 1, 5);
+    o(c, R("#3a2a1e"), x + 10, y - 1, 4, 1), o(c, R("#3a2a1e"), x + 13, y - 6, 1, 6), o(c, R("#3a2a1e"), x + 8, y - 8, 1, 6), o(c, R("#3a2a1e"), x + 9, y - 8, 3, 1);
+    o(c, R("#6a4a2a"), x + 3, y - 8, 2, 1), o(c, R("#7a5a2a"), x + 13, y - 7, 2, 1), o(c, R("#5a3a1e"), x + 11, y - 7, 1, 1), o(c, R("#7a5a2a"), x + 4, y + 9, 2, 1);
+  },
+
+  bench(c, R, x, y) {
+    o(c, R("#2a1e14"), x, y + 4, 16, 9), o(c, R("#8a6a42"), x + 1, y + 5, 14, 3), o(c, R("#6a4a2a"), x + 1, y + 8, 14, 1);
+    o(c, R("#4a4e52"), x + 2, y + 9, 1, 6), o(c, R("#4a4e52"), x + 13, y + 9, 1, 6);
+  },
+  skeleton(c, R, x, y) {
+    o(c, R("#3a3a3e"), x + 7, y + 13, 2, 3), o(c, R("#2a2a2c"), x + 4, y + 14, 8, 2);
+    o(c, R("#e8e4d0"), x + 6, y - 9, 4, 4), o(c, R("#1b1424"), x + 6, y - 8, 1, 1), o(c, R("#1b1424"), x + 9, y - 8, 1, 1);
+    o(c, R("#e8e4d0"), x + 7, y - 5, 2, 13);
+    for (let i = 0; i < 4; i++) o(c, R("#d8d4c0"), x + 5, y - 4 + i * 2, 6, 1);
+    o(c, R("#e8e4d0"), x + 4, y - 4, 1, 8), o(c, R("#e8e4d0"), x + 11, y - 4, 1, 8), o(c, R("#e8e4d0"), x + 6, y + 8, 1, 6), o(c, R("#e8e4d0"), x + 9, y + 8, 1, 6);
+  },
+  specimen(c, R, x, y) {
+    o(c, R("#2a2a2c"), x + 1, y - 7, 14, 23), o(c, R("#5a4a3a"), x + 2, y + 9, 12, 6), o(c, R("#8aa8a0"), x + 2, y - 6, 12, 15);
+    for (let i = 0; i < 3; i++) (o(c, R("#c8d8c0"), x + 3 + i * 4, y - 3, 3, 9), o(c, R(["#9a8a5a", "#7a6a8a", "#8a5a4a"][i]), x + 4 + i * 4, y + 1, 1, 3));
+    o(c, R("rgba(255,255,255,0.3)"), x + 3, y - 5, 1, 12);
+  },
+  piano(c, R, x, y) {
+    o(c, R("#1a1212"), x, y - 6, 16, 22), o(c, R("#3a2a22"), x + 1, y - 5, 14, 12), o(c, R("#2a1e18"), x + 1, y + 7, 14, 8);
+    o(c, R("#e8e4d8"), x + 1, y + 4, 14, 3);
+    for (let i = 1; i < 15; i += 2) o(c, R("#1a1212"), x + i, y + 4, 1, 2);
+    o(c, R("#c8a060"), x + 6, y - 3, 4, 1);
+  },
+  easel(c, R, x, y) {
+    o(c, R("#5a3a1e"), x + 3, y - 6, 1, 22), o(c, R("#5a3a1e"), x + 12, y - 6, 1, 22), o(c, R("#5a3a1e"), x + 7, y - 8, 2, 24);
+    o(c, R("#2a1e14"), x + 2, y - 6, 12, 11), o(c, R("#f0ece0"), x + 3, y - 5, 10, 9);
+    o(c, R(["#c03a30", "#3a70b0", "#e0c040"][(x + y) % 3]), x + 5, y - 3, 4, 3), o(c, R("#5a9a4a"), x + 4, y + 1, 8, 2);
+    o(c, R("#8a6a42"), x + 2, y + 5, 12, 1);
+  },
+  lightbox(c, R, x, y) {
+    o(c, R("#2a2a2c"), x, y - 6, 16, 14), o(c, R("#d8e8f0"), x + 1, y - 5, 14, 12), o(c, R("#2a3a44"), x + 2, y - 4, 5, 10), o(c, R("#2a3a44"), x + 9, y - 4, 5, 10);
+    o(c, R("#c8d8e0"), x + 3, y - 3, 3, 1), o(c, R("#c8d8e0"), x + 3, y - 1, 3, 1), o(c, R("#c8d8e0"), x + 10, y - 3, 3, 1), o(c, R("#8a6a3a"), x + 11, y, 2, 3);
+    F.counter(c, R, x, y + 2);
+  },
+  xray(c, R, x, y) {
+    o(c, R("#2a2a2c"), x + 1, y - 9, 14, 25), o(c, R("#c8ccd0"), x + 2, y - 8, 12, 8), o(c, R("#8a8e92"), x + 6, y, 4, 12);
+    o(c, R("#e8e4d0"), x + 3, y - 6, 10, 3), o(c, R("#e0c040"), x + 4, y - 2, 2, 1), o(c, R("#5a5e62"), x + 2, y + 12, 12, 4);
+  },
+  boiler(c, R, x, y) {
+    o(c, R("#1a1616"), x, y - 9, 16, 25), o(c, R("#5a4a40"), x + 1, y - 8, 14, 23), o(c, R("#6a5a4e"), x + 2, y - 8, 3, 23);
+    o(c, R("#2a2020"), x + 4, y + 4, 8, 6), o(c, R("#d85a20"), x + 5, y + 6, 6, 3), o(c, R("#f0a040"), x + 6, y + 7, 3, 1);
+    o(c, R("#8a8a80"), x + 8, y - 6, 5, 5), o(c, R("#1b1424"), x + 10, y - 5, 1, 3);
+  },
+  pipes(c, R, x, y) {
+    o(c, R("#1a1616"), x + 2, y - 9, 12, 25), o(c, R("#6a6a62"), x + 3, y - 8, 4, 24), o(c, R("#5a4a3a"), x + 9, y - 8, 4, 24);
+    o(c, R("#8a8a80"), x + 3, y - 2, 4, 2), o(c, R("#7a6a5a"), x + 9, y + 5, 4, 2), o(c, "rgba(120,52,18,0.6)", x + 4, y + 6, 2, 5);
+  },
 };
 api.townFurnKinds = Object.keys(F);
 
@@ -206,7 +295,7 @@ function furnType(z, ch, tx, ty) {
 api.townFurnType = (z, ch, tx, ty) => (api.townInteriorStyle(z) ? furnType(z, ch, tx, ty) : null);
 
 /* skrzynki w mieście wyglądają jak to, czym są: lodówka, szafka na leki, szuflada kasy, szafa na akta */
-const CHEST = { cw_lodowka: "fridge", cw_apteka: "cabinet", cw_oddzial: "cabinet", cw_policja: "file", cw_stacja: "bdesk" };
+const CHEST = { cw_lodowka: "fridge", cw_apteka: "cabinet", cw_oddzial: "cabinet", cw_policja: "file", cw_stacja: "bdesk", cw_muz: "locker", cw_naucz: "file", cw_sala5: "locker", cw_dziedz: "bdesk", cw_rtg: "cabinet", cw_magazyn: "cabinet", cw_dyzurka: "file", cw_skladzik: "cabinet" };
 api.townChestSprite = function (z, ch, opened) {
   let kind = api.townInteriorStyle(z) && CHEST[ch.id];
   if (!kind) return null;
@@ -232,7 +321,7 @@ function stairs(c, e, z, st, tx, ty) {
   floor(c, e, z, st, tx, ty);
   let x = tx * T, y = ty * T, R = mk(rusty(e, z)),
     ex = (z.exits || []).find((q) => tx >= q.x0 && tx <= q.x1 && ty >= q.y0 && ty <= q.y1),
-    up = !ex || ex.to > z.id,
+    up = ex && ex.dir ? ex.dir === "up" : !ex || ex.to > z.id,
     tread = up ? ["#8a867c", "#9e9a90", "#b2aea4", "#c6c2b8"] : ["#c6c2b8", "#a29e94", "#7e7a72", "#56524c"];
   o(c, R("#1e1a1a"), x + 2, y, 12, T);
   for (let i = 0; i < 4; i++) {
@@ -247,7 +336,32 @@ function stairs(c, e, z, st, tx, ty) {
   for (let k = 0; k < 4; k++) (o(c, R("#5a4028"), x + 1, y + 1 + k * 4, 1, 3), o(c, R("#5a4028"), x + 14, y + 1 + k * 4, 1, 3));
   o(c, R("#a07c4e"), x, y, 1, T), o(c, R("#a07c4e"), x + 15, y, 1, T);
   o(c, R("#c8a070"), x, y + (up ? 0 : 12), 1, 4), o(c, R("#c8a070"), x + 15, y + (up ? 0 : 12), 1, 4);
+  /* v1.6.0: zamknięte schody (oceny w szkole, kod do piwnicy): krata z kłódką */
+  if (ex && ex.lock && api.lockOk && !api.lockOk(e, ex.lock)) {
+    o(c, "rgba(10,8,8,0.35)", x + 1, y, 14, T);
+    for (let i = 2; i < 15; i += 3) o(c, R("#9a9aa8"), x + i, y, 1, T);
+    o(c, R("#9a9aa8"), x + 1, y + 2, 14, 1), o(c, R("#9a9aa8"), x + 1, y + 13, 14, 1);
+    o(c, R("#c9a227"), x + 6, y + 6, 4, 4), o(c, R("#1b1424"), x + 7, y + 8, 2, 1);
+  }
 }
+/* v1.6.0: płyta zagadki w sali plastycznej = rysunek dziecka na podłodze (świeci, gdy ławka na nim stoi i zagadka rozwiązana) */
+function plateTile(c, e, z, st, tx, ty) {
+  floor(c, e, z, st, tx, ty);
+  let x = tx * T, y = ty * T, R = mk(rusty(e, z)), lit = api.plateLit && api.plateLit(e, z, tx, ty);
+  o(c, R("#1b1424"), x + 2, y + 3, 12, 10), o(c, R(lit ? "#fff4c0" : "#e8e4d0"), x + 3, y + 4, 10, 8);
+  let k = (tx * 3 + ty) % 3;
+  k === 0 ? (o(c, R("#c03a30"), x + 5, y + 6, 3, 3), o(c, R("#3a70b0"), x + 9, y + 7, 2, 4)) : k === 1 ? (o(c, R("#e0c040"), x + 5, y + 5, 6, 2), o(c, R("#5a9a4a"), x + 4, y + 9, 8, 2)) : (o(c, R("#3a70b0"), x + 7, y + 5, 2, 2), o(c, R("#c03a30"), x + 6, y + 7, 4, 4));
+}
+/* v1.6.0: kamień zagadki we wnętrzu szkoły rysuje się jako ławka szkolna (te same kolizje i pchanie) */
+api.blockSprite = function blockSprite(z) {
+  let st = api.townInteriorStyle(z);
+  if (!st || st.wall !== "school") return null;
+  return api.Ue("block_lawka", 16, 18, (c) => {
+    o(c, "rgba(0,0,0,0.3)", 1, 15, 14, 3);
+    o(c, "#2a1e14", 0, 2, 16, 10), o(c, "#c8a870", 1, 3, 14, 6), o(c, "#3a6a4a", 1, 9, 14, 2);
+    o(c, "#4a4e52", 2, 11, 2, 6), o(c, "#4a4e52", 12, 11, 2, 6), o(c, "#e8e4d8", 4, 4, 5, 3), o(c, "#3a3a6a", 10, 4, 1, 4);
+  });
+};
 const FLOORISH = new Set([".", "K", "T", "C", "B", "j", "J", "A", "F", "O"]);
 const prevI2 = api.i2;
 api.i2 = function i2(c, e, z, x, y, r) {
@@ -256,6 +370,7 @@ api.i2 = function i2(c, e, z, x, y, r) {
     let ch = r != null ? r : api.Pe(e, z.id, x, y);
     if (ch === "#") return wall(c, e, z, st, x, y);
     if (ch === "U") return stairs(c, e, z, st, x, y);
+    if (ch === "o") return plateTile(c, e, z, st, x, y);
     if (FLOORISH.has(ch)) return floor(c, e, z, st, x, y);
   }
   return prevI2(c, e, z, x, y, r);

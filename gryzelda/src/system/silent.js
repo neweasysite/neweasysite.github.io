@@ -11,7 +11,7 @@ import { api } from "../runtime/api.js";
 const say = (e, t, d = 3.6) => api.ne(e, t, d);
 const T = () => api.T;
 const CARS = new Set(["car", "police", "ambulance"]);
-const TOWN = (z) => z >= 77 && z <= 89;
+const TOWN = (z) => (api.isTownZone ? api.isTownZone(z) : z >= 77 && z <= 89);
 
 /* ---------- twarde rekwizyty ---------- */
 const prevQo = api.Qo;
@@ -233,17 +233,16 @@ const OBJ = {
   zegar_88: "Zegar przyjęć",
   drzwi_82: "Drzwi na zaplecze",
   drzwi_84: "Drzwi do celi",
-  drzwi_87: "Drzwi do kostnicy",
 };
 const DOORS = {
   drzwi_82: "Drzwi na zaplecze sklepu. Zamknięte, zablokowane od drugiej strony. Coś za nimi oddycha w rytmie kasy fiskalnej.",
   drzwi_84: "Drzwi do celi. Zamknięte od środka. Ktoś w środku cicho odlicza do zera i zaczyna od nowa.",
-  drzwi_87: "Drzwi do kostnicy. Zamknięte. Tabliczka: „Wydawanie: jutro”. Tabliczka ma trzydzieści lat.",
 };
 /* v1.5.6h: zamknięte drzwi zostają tylko tam, gdzie za nimi jest coś, czego jeszcze nie ma w grze (zaplecze sklepu,
    cela, kostnica — za górną ścianą, poza mapą). Drzwi „sali gimnastycznej” w szkole wisiały na ścianie pokoju
    nauczycielskiego, do którego i tak wchodzi się przez kratę z dzwonkami — usunięte. */
-const DOOR_AT = { drzwi_82: [82, 12, 1], drzwi_84: [84, 7, 1], drzwi_87: [87, 10, 1] };
+/* v1.6.0: kostnica jest już prawdziwą salą (drzwi z kluczem z dyżurki), więc drzwi-obiekt kostnicy zniknęły */
+const DOOR_AT = { drzwi_82: [82, 12, 1], drzwi_84: [84, 7, 1] };
 /* v1.5.6b: zamknięte drzwi są twarde. Drzwi-obiekty (zaplecze, cela na komisariacie, sala gimnastyczna, kostnica)
    są zawsze zamknięte, a drzwi budynków i przejścia z warunkiem (lock) blokują, dopóki warunek nie jest spełniony.
    Wcześniej dało się w nie wejść i „przenikać” przez drzwi. Gracz, który już stoi na kafelku, nie zostaje zamurowany. */
@@ -403,9 +402,9 @@ const WACLAW = [
   "Pogadaj ze mną o zgłoszeniu zero. Mam radio w depozycie, mnie już nie ma kto ostrzegać.",
   "Kod do zaplecza na stacji to cena wszystkiego. W tym mieście wszystko ma jedną cenę, napisaną na szyldzie sklepu w Śródmieściu.",
   "Krata w Domu Godów chce wniosku. Odpowiedzi są w domu, na kartce z lodówki. Urzędy zawsze pytają o to, co już wiesz.",
-  "W szkole dzwonki otwierają kratę pokoju nauczycielskiego. Wzór jest na tablicy i na kracie. Dzwonki są połączone, jeden ciągnie drugi.",
-  "Ordynator przyjmuje piętro nad Izbą Przyjęć, za drzwiami z zegarem. Zegar chce właściwej godziny. Mała Zosia czeka od czwartej, ona wie, ile się czeka.",
-  "Koperta z wynikiem leży tam, gdzie padł Ordynator. A w klatce… idź sama zobacz. Ja już za dużo widziałem.",
+  "Szkoła wpuszcza na piętro tylko z trzema ocenami celującymi: biologia, muzyka, plastyka. Na piętrze dzwonki otwierają pokój nauczycielski, a tam rządzi Dyrektorka Dziennika.",
+  "Ordynator zszedł do piwnicy, pod kostnicę. Klucz do kostnicy leży w dyżurce na I piętrze, a dyżurka otwiera się o właściwej godzinie. Mała Zosia czeka od czwartej, ona wie, ile się czeka.",
+  "Koperta z wynikiem leży w Sali Zabiegowej na II piętrze. Plomba puściła razem z Ordynatorem. A w klatce… idź sama zobacz. Ja już za dużo widziałem.",
   "Chłopak z klatki? Zabierz go do ojca, przed szpital. Ojciec siedzi tam od trzydziestu lat i od wczoraj.",
   "Zosia czeka w Izbie Przyjęć. Daj jej wynik, zanim mgła zje kopertę.",
   "Kamil siedzi przed szpitalem. Zaprowadź mu syna. Raport napiszę sam, pierwszy raz z dobrym zakończeniem.",
@@ -490,8 +489,8 @@ function zegar(e, n) {
   return {
     lines: [
       n === "x:zbad"
-        ? "Zegar tyka głośniej. Za drzwiami ktoś odsuwa krzesło i przysuwa je z powrotem. Zła godzina."
-        : "Zegar ścienny z dyżurki, bez cyfr na tarczy. Duża wskazówka przyspawana na dwunastce, mała chodzi luzem. Pod spodem tabliczka: „Przyjmujemy o właściwej godzinie”.",
+        ? "Zegar tyka głośniej. Za drzwiami dyżurki ktoś odsuwa krzesło i przysuwa je z powrotem. Zła godzina."
+        : "Zegar przyjęć oddziału, bez cyfr na tarczy. Duża wskazówka przyspawana na dwunastce, mała chodzi luzem. Pod spodem tabliczka: „Przyjmujemy o właściwej godzinie”.",
       "Mała wskazówka pokazuje: " + h + ".",
     ],
     opts: [
@@ -501,7 +500,7 @@ function zegar(e, n) {
         act: (c) => {
           if ((c.f.zegarH || 12) !== 7) return (api.G(c, "thud"), "x:zbad");
           ((c.f.zegar = !0), (c.dirty = !0), (c.layerDirty = !0), api.G(c, "chime"), api.Bt(c, 2));
-          say(c, "Zegar wybija siedem razy. Za siódmym razem zamek w drzwiach na salę zabiegową sam się przekręca. Przyjmują.", 4.4);
+          say(c, "Zegar wybija siedem razy. Za siódmym razem zamek w drzwiach dyżurki sam się przekręca. Dyżurka przyjmuje.", 4.4);
           return "";
         },
       },
@@ -530,7 +529,7 @@ api.Gf = function Gf(e, t, n) {
 const prevPh = api.ph;
 api.ph = function ph(e, t) {
   prevPh(e, t);
-  if (e.zone === 89 && t.kind === "phantom" && !e.f.ordynator) ((e.f.ordynator = !0), (e.layerDirty = !0), (e.dirty = !0), api.G(e, "chest"));
+  if (e.zone === 102 && t.kind === "phantom" && !e.f.ordynator) ((e.f.ordynator = !0), (e.layerDirty = !0), (e.dirty = !0), api.G(e, "chest"));
 };
 
 /* Filip i Kamil: kto gdzie stoi (zależnie od zapisu) */
@@ -696,7 +695,7 @@ function patchAudio() {
 api.cwPatchAudio = patchAudio;
 /* v1.5.6b: do drzwi i przedmiotów się nie mówi. Przycisk akcji: „Mów” tylko przy ludziach (i duchach),
    „Użyj” przy drzwiach, dźwigniach, kasie, zegarze; „Sprawdź” przy słupkach, wnioskach, tablicach; kot: „Pogłaszcz”. */
-const VERB_PREFIX = [["drzwi_", "Użyj"], ["kasa_", "Użyj"], ["zegar_", "Użyj"], ["form_", "Sprawdź"], ["slupek_", "Sprawdź"], ["tablica_", "Sprawdź"], ["notes_", "Sprawdź"], ["budka_", "Użyj"], ["skrzynka_", "Sprawdź"]];
+const VERB_PREFIX = [["klasowka_", "Rozwiąż"], ["cymbalki_", "Zagraj"], ["karty_", "Ułóż"], ["szuflada_", "Otwórz"], ["zamek_", "Użyj"], ["zegar_2", "Sprawdź"], ["zegar_96", "Sprawdź"], ["drzwi_", "Użyj"], ["kasa_", "Użyj"], ["zegar_", "Użyj"], ["form_", "Sprawdź"], ["slupek_", "Sprawdź"], ["tablica_", "Sprawdź"], ["notes_", "Sprawdź"], ["budka_", "Użyj"], ["skrzynka_", "Sprawdź"]];
 api.objVerb = (id) => { id = String(id || ""); for (const [p, v] of VERB_PREFIX) if (id.indexOf(p) === 0) return v; return null; };
 api.nearVerb = (n) => (!n ? "" : n.kind === "lever" || n.kind === "toggle" ? "Użyj" : n.id === "kot" ? "Pogłaszcz" : api.objVerb(n.id) || "Mów");
 api.nearLabel = (n) => (!n ? "" : n.kind === "lever" || n.kind === "toggle" ? "Użyj dźwigni" : n.id === "kot" ? "Pogłaszcz kota" : (api.objVerb(n.id) || "Mów") + ": " + api.Zn[n.id]);

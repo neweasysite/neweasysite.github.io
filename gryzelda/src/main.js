@@ -34,6 +34,7 @@ import "./data/content.js";
 import "./world/transitions.js";
 import "./system/kamil.js";
 import "./world/town.js";
+import "./world/town160.js";
 import "./system/locations.js";
 import "./render/town.js";
 import "./render/interiors.js";
@@ -43,6 +44,8 @@ import "./render/dirs.js";
 import "./render/silent.js";
 import "./system/dialogfix.js";
 import "./system/footsteps.js";
+import "./system/silent160.js";
+import "./render/silent160.js";
 
 export function startGame(host) {
   api.h = { jsx, jsxs, Fragment };

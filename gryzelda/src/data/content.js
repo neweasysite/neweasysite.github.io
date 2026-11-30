@@ -8,7 +8,7 @@ function wn(target, key, value) {
 }
 
 api.initData = function initData() {
-  ((api.mk = "v1.5.6h"),
+  ((api.mk = "v1.6.0"),
     (api.T = 16),
     (api.oe = 320),
     (api.de = 180),

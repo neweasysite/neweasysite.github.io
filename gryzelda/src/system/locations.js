@@ -403,8 +403,8 @@ api.ph = function ph(e, t) {
   prevPh(e, t);
   if (e.f["vz:74"] && !BOSSY.has(t.kind) && Math.random() < 0.14)
     e.items.push({ kind: "makul", x: t.x + 4, y: t.y + 2, v: 0, id: "", taken: !1 });
-  if (zone === 89 && t.kind === "phantom")
-    say(e, "Ordynator Mgły rozwiewa się na strzępy kitla. Na podłodze leży koperta z wynikiem. Podnieś ją i zanieś Zosi.", 5);
+  if (zone === 102 && t.kind === "phantom")
+    say(e, "Ordynator Mgły rozwiewa się na strzępy kitla. Zostaje po nim Pieczęć Wzgórza (1/3), a wysoko, na II piętrze, puszcza plomba Sali Zabiegowej. Tam czeka koperta z wynikiem Zosi.", 5.4);
 };
 const prevPick = api.pickExtra;
 api.pickExtra = function pickExtra(e, l) {
@@ -469,7 +469,7 @@ api.yh = function yh(e, t, n) {
     if (e.sirT >= SIREN_CYCLE) ((e.sirT = 0), e.other && otherSide(e, !1));
   } else if (e.other && e.f.mglaDone) otherSide(e, !1);
   for (let en of e.enemies) {
-    if (!en.alive || en.kind !== "phantom" || e.zone !== 89) continue;
+    if (!en.alive || en.kind !== "phantom" || e.zone !== 102) continue;
     if (!en.boosted) ((en.boosted = !0), (en.hp = en.maxHp = Math.round(en.maxHp * 1.6)), say(e, "Ordynator Mgły: „Pani w jakiej sprawie? Wyniki wydaję osobiście. Osobiście się nie pokazuję”.", 4));
     if (!en.summoned && en.hp <= en.maxHp * 0.5) {
       en.summoned = !0;

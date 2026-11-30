@@ -132,13 +132,13 @@ function scene(c, t, r) {
   if (s.fa > 0) {
     c.save();
     c.globalAlpha = s.fa;
-    c.drawImage(api.Yp("filip_t", s.ffx, 0, s.fm ? frame : 0), Math.round(s.fx - 11), Math.round(s.fy - 24));
+    c.drawImage(api.Yp("filip_t", s.ffx, s.ffy || 0, s.fm ? frame : 0), Math.round(s.fx - 11), Math.round(s.fy - 24));
     c.restore();
   }
   if (s.ka > 0) {
     c.save();
     c.globalAlpha = s.ka;
-    c.drawImage(api.Yp("kamil", 1, 0, s.km ? frame : 0), Math.round(s.kx - 11), Math.round(s.ky - 24));
+    c.drawImage(api.Yp("kamil", s.kfx == null ? 1 : s.kfx, s.kfy || 0, s.km ? frame : 0), Math.round(s.kx - 11), Math.round(s.ky - 24));
     c.restore();
   }
 }
@@ -199,7 +199,7 @@ const prevZO = api.zoneOver;
 api.zoneOver = function zoneOver(c, t, a, r) {
   prevZO && prevZO(c, t, a, r);
   ((a.town && a.outdoor) || a.lamps) && lampGlow(c, t, a, r);
-  if (t.cs && t.cs.b >= 2) {
+  if (t.cs && (t.cs.def ? t.cs.mist : t.cs.b >= 2)) {
     c.fillStyle = "rgba(200,204,210,0.22)";
     for (let k = 0; k < 4; k++) (c.beginPath(), c.ellipse(t.cs.fx + 10 + k * 14, t.cs.fy - 8 + Math.sin(r + k) * 4, 26, 14, 0, 0, Math.PI * 2), c.fill());
   }
@@ -210,7 +210,7 @@ api.screenOver = function screenOver(c, t, a, r) {
   let W = api.oe,
     H = api.de;
   if (t.cs) {
-    let k = Math.min(1, t.cs.t / 0.6, Math.max(0, ((api.CS_TOTAL || 15.6) - t.cs.t) / 0.6));
+    let k = Math.min(1, t.cs.t / 0.6, Math.max(0, ((t.cs.total || api.CS_TOTAL || 15.6) - t.cs.t) / 0.6));
     (o(c, "#000", 0, 0, W, Math.round(18 * k)), o(c, "#000", 0, H - Math.round(18 * k), W, Math.round(18 * k)));
     return;
   }

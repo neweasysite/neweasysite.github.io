@@ -81,7 +81,7 @@ api.Dh = function Dh(e, t, n, i) {
   for (let z of t.blocks) {
     if (((z.x += (z.tx * api.T - z.x) * 0.3), (z.y += (z.ty * api.T - z.y) * 0.3), !ie(z.x, z.y)))
       continue;
-    let R = api.Ue("block", 16, 18, (O) => {
+    let R = (api.blockSprite && api.blockSprite(a)) || api.Ue("block", 16, 18, (O) => {
       (api.o(O, "#3e3a30", 0, 14, 16, 4),
         api.o(O, "#8a8570", 0, 2, 16, 13),
         api.o(O, "#a8a28a", 0, 0, 16, 4),
@@ -816,7 +816,7 @@ api.Rh = function Rh(e, t, n) {
     tt = api.xi ? ft : api.de - 17;
   if (t.msgT > 0 && t.msg) {
     e.font = "7px monospace";
-    let ue = t.msg.split(" "),
+    let ue = (api.nbsp ? api.nbsp(t.msg) : t.msg).split(" "),
       z = [],
       R = "";
     for (let ye of ue)

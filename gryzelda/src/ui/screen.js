@@ -1126,7 +1126,7 @@ api.Qf = function Qf() {
         I = p.look.name,
         A = [],
         J = [],
-        K = ($) => A.push($),
+        K = ($) => A.push(api.nbsp ? api.nbsp($) : $),
         ae = ($, re) => J.push({ label: $, fn: re }),
         B = ($, re) => {
           ($ && !api.th(p, m, $)) || ae(re, () => Se($));
@@ -2378,7 +2378,7 @@ api.Qf = function Qf() {
                               q.where ? (0, api.h.jsx)("div", { style: { fontSize: 12, color: E.dim, marginLeft: 22 }, children: q.where }) : null,
                             ],
                           }),
-                          (0, api.h.jsx)("div", { style: { fontSize: 14, lineHeight: "20px", color: E.text, margin: "6px 0 2px 22px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, children: q.text }),
+                          (0, api.h.jsx)("div", { style: { fontSize: 14, lineHeight: "20px", color: E.text, margin: "6px 0 2px 22px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, children: api.nbsp ? api.nbsp(q.text) : q.text }),
                         ],
                       },
                       q.id,
