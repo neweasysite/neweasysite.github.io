@@ -424,11 +424,57 @@ function notebook(c, x, y, u, e) {
   o(c, "rgba(255,80,60," + a.toFixed(2) + ")", x + 2, y - 4, 1, 8);
 }
 
+/* ---------- v1.5.6f: latarnia morska (landmark 3×3 kafle, wieża w biało-czerwone pasy, galeria, laterna, kopuła) ---------- */
+function lighthouse(c, lm, e) {
+  let x0 = lm.tx * T,
+    y0 = lm.ty * T,
+    cx = x0 + 24,
+    foot = y0 + 46,
+    top = y0 - 10,
+    on = e && e.f && e.f.latarniaOn,
+    ink = "#1b1424";
+  /* cień i kamienny cokół */
+  o(c, "rgba(0,0,0,0.3)", x0 + 2, foot - 2, 44, 6);
+  o(c, ink, x0 + 7, foot - 9, 34, 10);
+  o(c, "#6a6a70", x0 + 8, foot - 8, 32, 8);
+  o(c, "#8a8a90", x0 + 8, foot - 8, 32, 2);
+  /* wieża zwężająca się ku górze, pasy co 8 px */
+  for (let y = top + 8; y < foot - 8; y++) {
+    let k = (y - top) / (foot - top),
+      hw = Math.round(7 + k * 6);
+    o(c, ink, cx - hw - 1, y, hw * 2 + 2, 1);
+    o(c, Math.floor((y - top) / 8) % 2 ? "#c03a2a" : "#ece6da", cx - hw, y, hw * 2, 1);
+    o(c, "rgba(0,0,0,0.18)", cx + hw - 3, y, 3, 1);
+  }
+  /* drzwi i okienko */
+  o(c, ink, cx - 3, foot - 17, 6, 9);
+  o(c, "#4a2e18", cx - 2, foot - 16, 4, 8);
+  o(c, ink, cx - 2, top + 22, 4, 5);
+  o(c, on ? "#ffe9a0" : "#3a4a5a", cx - 1, top + 23, 2, 3);
+  /* galeria z barierką */
+  o(c, ink, cx - 11, top + 6, 22, 3);
+  o(c, "#3a3a40", cx - 10, top + 6, 20, 2);
+  for (let i = -10; i <= 9; i += 3) o(c, "#3a3a40", cx + i, top + 2, 1, 4);
+  o(c, "#3a3a40", cx - 10, top + 2, 20, 1);
+  /* laterna (szklana) */
+  o(c, ink, cx - 6, top - 7, 12, 10);
+  o(c, on ? "#fff4b0" : "#8aa0b0", cx - 5, top - 6, 10, 8);
+  o(c, on ? "#ffd84a" : "#5a6a78", cx - 2, top - 5, 4, 6);
+  o(c, ink, cx - 1, top - 6, 1, 8);
+  /* kopuła i iglica */
+  o(c, ink, cx - 7, top - 11, 14, 4);
+  o(c, "#a33b2b", cx - 6, top - 10, 12, 3);
+  o(c, ink, cx - 4, top - 13, 8, 2);
+  o(c, "#a33b2b", cx - 3, top - 13, 6, 1);
+  o(c, ink, cx, top - 18, 1, 5);
+}
+
 /* ---------- wrappery rysowania warstwy ---------- */
 function wrapLayer() {
   if (api.jh.townWrapped) return;
   const baseJh = api.jh;
   api.jh = function jh(e, t) {
+    api._lastE = e;
     let n = baseJh(e, t);
     if (!t.town) return n;
     let propAt = new Set();
@@ -444,6 +490,7 @@ function wrapLayer() {
   const baseSh = api.Sh;
   api.Sh = function Sh(c, lm) {
     if (lm && lm.townProp) return drawProp(c, lm.townProp, api._lastE);
+    if (lm && lm.kind === "lighthouse") return lighthouse(c, lm, api._lastE);
     return baseSh(c, lm);
   };
   const baseGh = api.gh;
@@ -620,6 +667,8 @@ function wrapNpcAndIcons() {
 
 /* ---------- warstwa nad/pod postaciami: autobus, grządka, snop latarni, mgła ---------- */
 api.zoneDraw = function zoneDraw(c, t, a, r) {
+  /* v1.5.6f: latarnie poza miasteczkiem (np. przy przejściu z Latarni do Cichych Wzgórz) */
+  if (a.lamps) for (let p of a.lamps) drawProp(c, p, t);
   if (a.id === 72 && t.f["sqd:bilet"] && api.busHere && api.busHere(t)) {
     let x = 14 * T,
       y = 8 * T + 2;
@@ -650,7 +699,7 @@ api.zoneDraw = function zoneDraw(c, t, a, r) {
   }
   if (a.light && t.f.latarniaOn) {
     let x = a.light.x * T + 8,
-      y = a.light.y * T + 4,
+      y = a.light.y * T + 4 + (a.light.oy || 0),
       ang = r * 0.6;
     c.save();
     c.globalAlpha = 0.18;

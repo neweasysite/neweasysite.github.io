@@ -45,6 +45,8 @@ api.Dh = function Dh(e, t, n, i) {
     W = (S - g + 1) * api.T;
   e.drawImage(s.ground, P, N, Q, W, P, N, Q, W);
   let _ = [[t.px, t.py - 4, a.theme === "grass" || a.theme === "garden" ? 0 : a.fog && api.fogRadius ? api.fogRadius(t, a) : 78, 1]];
+  /* v1.5.6f: dodatkowe „dziury” w mgle: latarnie uliczne i postacie scenki (bez tego ginęły w mgle o krycie 0,8) */
+  api.fogHoles && _.push(...api.fogHoles(t, a));
   api.extraLights && api.extraLights(t, a, _);
   if ((api.Ch(e, t, a, v, g, C, S, r, _), a.theme === "grass" || a.theme === "garden")) {
     e.fillStyle = "rgba(20,30,40,0.10)";
@@ -1154,4 +1156,12 @@ api.joyGuard = function joyGuard(slots, releaseJoy, releaseAtk, curId) {
   }, 400);
   g.timer && g.timer.unref && g.timer.unref();
   return g;
+};
+
+/* v1.5.6f: wspólne zerowanie joysticka i ataku (używane przy każdym otwarciu/zamknięciu UI) */
+api.joyReset = function joyReset(slots, releaseJoy, releaseAtk) {
+  if (!slots) return;
+  (slots.joy = null), (slots.atk = null);
+  releaseJoy && releaseJoy();
+  releaseAtk && releaseAtk();
 };

@@ -416,6 +416,19 @@ function tweakNew() {
     lock: { f: ["latarniaOn", "lich"], msg: "Woda i mgła. Bez światła latarni nie widać, gdzie stanąć." },
   });
   L.light = { x: 15, y: 2 };
+  /* v1.5.6f: latarnia uliczna PRZED wejściem do Cichych Wzgórz: tuż nad drogą, przy samym przejściu na wschód (za mostem) */
+  rect(L, 19, 5, 19, 5, ".");
+  L.lamps = [{ k: "lamp", x: 19, y: 5, w: 1, h: 1 }];
+  /* v1.5.6f: latarnia morska. Kafle „M” (14–16, 2–4) nie miały żadnego landmarku w api.vp, więc rysowała się
+     tylko trawa z cieniem (zielony kwadrat), a wiązka świeciła z pustego miejsca. Teraz landmark „lighthouse”,
+     wiązka wychodzi z laterny na szczycie wieży. */
+  api.vp.some((v) => v.z === 75 && v.kind === "lighthouse") || api.vp.push({ z: 75, kind: "lighthouse", tx: 14, ty: 2, w: 3, h: 3, solid: !0 });
+  L.light = { x: 15, y: 1 };
+  /* v1.5.6f: dół mapy to brzeg jeziora (woda), nie drzewa; tak samo dół Przystani (60) */
+  rect(L, 0, 13, 21, 13, "w");
+  rect(L, 5, 12, 11, 12, "w");
+  let P60 = api.qe[60];
+  P60 && rect(P60, 0, 19, P60.w - 1, 19, "w");
   // 76: grządka przy altanie
   let A = api.qe[76];
   A.plot = { x: 11, y: 6 };

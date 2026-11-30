@@ -573,15 +573,22 @@ api.Ks = function Ks(e, t, n, i) {
    (tap/atak = dalej, ale nie wcześniej niż po 1 s; unik/umiejętność = pomiń całość).
    Trasa biegu kończy się przed pierwszym autem na Rogatkach (auto w (18,13)), więc nikt nie wbiega „pod” samochód:
    postacie scenki są rysowane pod warstwą rekwizytów, a wcześniej Kamil biegł aż do x≈25 przez auto. */
-const BEATS = [2.4, 3.4, 3.4, 2.2, 4.2];
+const BEATS = [3.0, 3.6, 3.6, 1.6, 3.6, 4.2];
 api.CS_BEATS = BEATS;
 api.CS_TOTAL = BEATS.reduce((a, b) => a + b, 0);
-const CS_ZOOM = 1.15; /* v1.5.6e: mniejszy zoom, żeby Filip był cały w kadrze */
+/* v1.5.6f: choreografia kamery niezależna od gracza (cel kamery liczony w scence, płynne przejazdy):
+   0 kamera na Filipie (stoi w miasteczku) → 1 przejazd do wjazdu, wchodzi Kamil → 2 z powrotem na Filipa, kamera idzie
+   za nim kawałek, Filip nagle wchodzi w mgłę i znika → 3 kamera stoi → 4 powoli wraca do Gryzeldy, Kamil przebiega
+   i biegnie za nim („Filip? Czy to Filip?”) → 5 kwestia Gryzeldy. Postacie scenki mają własne „dziury” w mgle (render/silent.js). */
+const CS_ZOOM = 1.25;
 api.CS_ZOOM = CS_ZOOM;
 function startScene(e) {
   let px = e.px,
-    py = e.py;
-  e.cs = { t: 0, b: 0, bt: 0, px, py, fx: px + 130, fy: py - 4, kx: px - 44, ky: py + 6, said: 0, fa: 0, ka: 0, ffx: -1, fm: 0, km: 0 };
+    py = e.py,
+    fx = px + 60; /* v1.5.6f: bliżej i bardziej w lewo — cały kadr mieści się na pionowym ekranie (128 px przy zoomie) */
+  e.cs = { t: 0, b: 0, bt: 0, px, py, fx, fy: py - 6, kx: px + 2, ky: py + 18, said: 0, fa: 0, ka: 0, ffx: -1, fm: 0, km: 0, cx: fx, cy: py - 10, vx: 0 };
+  /* kamera startuje od razu na Filipie */
+  ((e.camX = fx), (e.camY = py - 14), (e.zoom = CS_ZOOM));
   api.G(e, "mus:filip");
 }
 function endScene(e) {
@@ -589,14 +596,14 @@ function endScene(e) {
   e.cs = null;
   ((e.f.introCW = !0), (e.f.filipReveal = !0), (e.dirty = !0));
   api.Ct(e, 1, 0.01, -1, -1);
-  /* kwestia Gryzeldy: jeśli scenkę pominięto przed nią, pokaż ją teraz; jeśli już była, zostaw ją jeszcze chwilę */
-  say(e, api.introLine ? api.introLine(e) : "Gryzelda: „Filip?”", c && c.b >= 4 ? 2.4 : 5.5);
+  say(e, api.introLine ? api.introLine(e) : "Gryzelda: „Filip?”", c && c.b >= 5 ? 2.4 : 5.5);
 }
 function beatStart(e, c) {
   let b = c.b;
-  if (b === 1) say(e, "Kamil: „Filip?! Filip, to ty?!”", BEATS[1] + 0.4), api.G(e, "dash");
-  if (b === 2) say(e, "Kamil: „FILIP! Czekaj! To ja, tata!”", BEATS[2] + 0.4);
-  if (b === 4) say(e, api.introLine ? api.introLine(e) : "Gryzelda: „Filip?”", BEATS[4] + 0.6);
+  if (b === 1) say(e, "Kamil: „Kto tam stoi?… Ta czapka…”", BEATS[1] + 0.4);
+  if (b === 2) (c.ffx = 1);
+  if (b === 4) (say(e, "Kamil: „Filip? Czy to Filip?! FILIP, czekaj!”", BEATS[4] + 0.4), api.G(e, "dash"));
+  if (b === 5) say(e, api.introLine ? api.introLine(e) : "Gryzelda: „Filip?”", BEATS[5] + 0.6);
 }
 const BLANK = { jx: 0, jy: 0, l: !1, r: !1, u: !1, d: !1 };
 api.sceneTick = sceneTick;
@@ -621,33 +628,43 @@ function sceneTick(e, t, n, prev) {
   }
   let b = c.b,
     bt = c.bt,
-    FMAX = c.px + 215,
-    KMAX = c.px + 185,
-    KSTOP = c.px + 40;
+    KIN = c.px + 24,
+    VANISH = c.px + 95;
   c.fm = 0;
   c.km = 0;
+  let tx = c.cx,
+    ty = c.cy,
+    rate = 2.2;
   if (b === 0) {
-    c.fa = Math.min(1, bt / 0.8);
-    c.ffx = -1;
-    bt > 1.0 && c.said < 1 && ((c.said = 1), api.Ne(e, c.fx, c.fy - 26, "?", "#ffffff"));
+    c.fa = Math.min(1, bt / 0.6);
+    bt > 1.2 && c.said < 1 && ((c.said = 1), api.Ne(e, c.fx, c.fy - 26, "?", "#ffffff"));
+    ((tx = c.fx), (ty = c.fy - 8));
   } else if (b === 1) {
-    c.fa = 1;
-    c.ka = 1;
-    if (c.kx < KSTOP) ((c.kx = Math.min(KSTOP, c.kx + 110 * n)), (c.km = 1));
-  } else if (b >= 2) {
-    c.ka = c.ka || 1;
-    c.ffx = 1;
-    let run = b === 2 ? bt : BEATS[2] + bt;
-    c.fx < FMAX && ((c.fx = Math.min(FMAX, c.fx + 60 * n)), (c.fm = 1));
-    c.kx < KSTOP && (c.kx = KSTOP);
-    run > 0.6 && c.kx < KMAX && ((c.kx = Math.min(KMAX, c.kx + 75 * n)), (c.km = 1));
-    if (b === 3) ((c.fa = Math.max(0, 1 - bt / 1.4)), (c.ka = Math.max(0, 1 - bt / 1.8)));
-    if (b >= 4) ((c.fa = 0), (c.ka = 0));
+    c.ka = Math.min(1, bt / 0.3);
+    c.kx < KIN && bt > 0.5 && ((c.kx = Math.min(KIN, c.kx + 70 * n)), (c.km = 1));
+    ((tx = c.px + 15), (ty = c.py - 4));
+  } else if (b === 2) {
+    /* Filip idzie w prawo, kamera za nim; po 2,2 s nagle wchodzi w mgłę (szybkie zniknięcie) */
+    c.fx < VANISH && ((c.fx = Math.min(VANISH, c.fx + 32 * n)), (c.fm = 1));
+    c.fa = bt < 2.2 ? 1 : Math.max(0, 1 - (bt - 2.2) / 0.7);
+    ((tx = c.fx), (ty = c.fy - 8), (rate = 3));
+  } else if (b === 3) {
+    c.fa = 0;
+    /* kamera stoi tam, gdzie zniknął */
+    ((tx = VANISH), (ty = c.fy - 8), (rate = 3));
+  } else if (b === 4) {
+    c.fa = 0;
+    /* kamera powoli wraca do Gryzeldy, Kamil przebiega obok i biegnie za synem (trasa kończy się przed autem w (18,13)) */
+    ((tx = c.px + 30), (ty = c.py), (rate = 0.9));
+    bt > 0.4 && c.kx < VANISH && ((c.kx = Math.min(VANISH, c.kx + 40 * n)), (c.km = 1));
+    c.ka = c.kx < VANISH - 40 ? 1 : Math.max(0, (VANISH - c.kx) / 40);
+  } else {
+    ((c.fa = 0), (c.ka = 0), (tx = c.px), (ty = c.py), (rate = 2));
   }
-  /* kamera: w trakcie akcji między Gryzeldą a Filipem, na koniec na Gryzeldzie */
-  let camX = b < 4 ? (c.px + Math.min(c.fx, c.px + 170)) / 2 + 10 : c.px,
-    camY = b < 4 ? c.py - 4 : c.py;
-  api.Ct(e, CS_ZOOM, 0.25, camX, camY);
+  let k = 1 - Math.exp(-rate * n);
+  c.cx += (tx - c.cx) * k;
+  c.cy += (ty - c.cy) * k;
+  api.Ct(e, CS_ZOOM, 0.25, c.cx, c.cy);
 }
 
 /* ---------- co klatkę: latarka, radio, scenka, muzyka ---------- */

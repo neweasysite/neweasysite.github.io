@@ -146,7 +146,7 @@ function scene(c, t, r) {
    W Innym Świecie światło jest czerwonawe i mruga mocniej. */
 function lampGlow(c, t, a, r) {
   let G = c.createRadialGradient ? 1 : 0;
-  for (let p of a.props || []) {
+  for (let p of (a.props || []).concat(a.lamps || [])) {
     if (p.k !== "lamp") continue;
     let bx = p.x * T + 17,
       by = p.y * T - 28,
@@ -184,11 +184,21 @@ function lampGlow(c, t, a, r) {
   }
 }
 api.lampGlow = lampGlow;
+api.fogHoles = function fogHoles(t, a) {
+  let h = [];
+  for (let p of (a.props || []).concat(a.lamps || [])) p.k === "lamp" && h.push([p.x * T + 14, p.y * T - 6, 58, 0.9]);
+  let s = t.cs;
+  if (s) {
+    s.fa > 0.02 && h.push([s.fx, s.fy - 10, 64, 0.95 * s.fa]);
+    s.ka > 0.02 && h.push([s.kx, s.ky - 10, 54, 0.9 * s.ka]);
+  }
+  return h;
+};
 /* rozproszona mgła nad scenką: Filip znika w niej, a nie po prostu blednie */
 const prevZO = api.zoneOver;
 api.zoneOver = function zoneOver(c, t, a, r) {
   prevZO && prevZO(c, t, a, r);
-  a.town && a.outdoor && lampGlow(c, t, a, r);
+  ((a.town && a.outdoor) || a.lamps) && lampGlow(c, t, a, r);
   if (t.cs && t.cs.b >= 2) {
     c.fillStyle = "rgba(200,204,210,0.22)";
     for (let k = 0; k < 4; k++) (c.beginPath(), c.ellipse(t.cs.fx + 10 + k * 14, t.cs.fy - 8 + Math.sin(r + k) * 4, 26, 14, 0, 0, Math.PI * 2), c.fill());
@@ -289,8 +299,10 @@ const prevRh = api.Rh;
 api.Rh = function Rh(c, t, s) {
   prevRh(c, t, s);
   if (!t || !t.cs || t.cs.t <= 0.5) return;
-  (c.save(), (c.font = "7px monospace"), (c.textAlign = "center"), (c.fillStyle = "rgba(0,0,0,0.6)"), c.fillRect(api.oe / 2 - 74, 3, 148, 11));
-  ((c.fillStyle = "rgba(230,230,230,0.85)"), c.fillText("Dalej: atak / spacja · Pomiń: unik", api.oe / 2, 11), c.restore());
+  /* v1.5.6f: na pionowym ekranie HUD zajmuje górny pas — podpowiedź schodzi tuż pod niego */
+  let y0 = api.oe < 240 ? (api.zp || 34) + 2 : 3;
+  (c.save(), (c.font = "7px monospace"), (c.textAlign = "center"), (c.fillStyle = "rgba(0,0,0,0.6)"), c.fillRect(api.oe / 2 - 74, y0, 148, 11));
+  ((c.fillStyle = "rgba(230,230,230,0.85)"), c.fillText("Dalej: atak / spacja · Pomiń: unik", api.oe / 2, y0 + 8), c.restore());
 };
 
 /* v1.5.6b: wycięte ikony przedmiotów. Większość ikon (klucz, kawa, notatki, przedmioty zadań…) rysowała najpierw

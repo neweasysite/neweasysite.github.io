@@ -639,7 +639,13 @@ api.Qf = function Qf() {
       if (!Q) return;
       let m = setTimeout(() => W(!1), 16e3);
       return () => clearTimeout(m);
-    }, [Q, P.goal]));
+    }, [Q, P.goal]),
+    /* v1.5.6f: bezpiecznik joysticka — przy każdej zmianie trybu (menu, rozmowa, sklep, notatka, bestiariusz, zapis,
+       scenka…) i przy otwarciu/zamknięciu mini-dziennika sloty dotyku i wychylenie są zerowane, więc po zamknięciu
+       czegokolwiek joystick od razu przyjmuje nowy dotyk. */
+    useEffect(() => {
+      api.joyReset && api.joyReset(Ji.current, w2, () => (w.current.atkHeld = !1));
+    }, [M, Q]));
   let p = u.current,
     E = {
       ink: "#1b1424",

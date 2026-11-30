@@ -26,12 +26,13 @@ function analyse(src) {
       left = Math.min(left, x);
       right = Math.max(right, x);
       if (d[i] + d[i + 1] + d[i + 2] < 60) continue;
-      let k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+      /* v1.5.6f: kolor dominujący razem z alfą — zamalowanie oczu używa dokładnie piksela z przodu */
+      let k = [d[i], d[i + 1], d[i + 2], d[i + 3]].join(",");
       cnt.set(k, (cnt.get(k) || 0) + 1);
     }
   let best = 0,
-    dom = [128, 128, 128];
-  for (let [k, n] of cnt) if (n > best) ((best = n), (dom = [(k >> 16) & 255, (k >> 8) & 255, k & 255]));
+    dom = [128, 128, 128, 255];
+  for (let [k, n] of cnt) if (n > best) ((best = n), (dom = k.split(",").map(Number)));
   return { w, h, d, top, bot, left, right, dom, cx: (left + right) / 2 };
 }
 function isFeature(A, x, y) {
@@ -74,15 +75,12 @@ function build(src, face) {
         if (d[i + 3] < 10) continue;
         let r = d[i],
           g = d[i + 1],
-          b = d[i + 2];
-        if (y <= headEnd && isFeature(A, sx, y)) ((r = dom[0]), (g = dom[1]), (b = dom[2]));
-        put(x, y, r * 0.82, g * 0.82, b * 0.86, d[i + 3]);
+          b = d[i + 2],
+          al = d[i + 3];
+        if (y <= headEnd && isFeature(A, sx, y)) ((r = dom[0]), (g = dom[1]), (b = dom[2]), (al = dom[3]));
+        /* v1.5.6f: bez przyciemniania i bez „szwu” — tył używa wyłącznie kolorów z przodu (ta sama paleta) */
+        put(x, y, r, g, b, al);
       }
-    /* kręgosłup / szew na plecach */
-    for (let y = top + 2; y < bot - 2; y += 2) {
-      let i = (y * w + Math.round(cx)) * 4;
-      d[i + 3] > 100 && put(Math.round(cx), y, dom[0] * 0.6, dom[1] * 0.6, dom[2] * 0.6, 255);
-    }
   } else {
     /* bok w prawo; w lewo = lustro */
     let k = 0.85;
@@ -95,29 +93,22 @@ function build(src, face) {
         if (d[i + 3] < 10) continue;
         let r = d[i],
           g = d[i + 1],
-          b = d[i + 2];
+          b = d[i + 2],
+          al = d[i + 3];
         if (y <= headEnd && isFeature(A, sx, y)) {
-          if (sx < cx) ((r = dom[0]), (g = dom[1]), (b = dom[2]));
+          if (sx < cx) ((r = dom[0]), (g = dom[1]), (b = dom[2]), (al = dom[3]));
           else {
-            /* oko „z przodu”: kolor zostaje, przesuwamy je w stronę ruchu */
-            put(nx + lean + 1, y, r, g, b, 255);
-            ((r = dom[0]), (g = dom[1]), (b = dom[2]));
+            /* oko „z przodu”: kolor i alfa zostają, przesuwamy je w stronę ruchu */
+            put(nx + lean + 1, y, r, g, b, al);
+            ((r = dom[0]), (g = dom[1]), (b = dom[2]), (al = dom[3]));
           }
         }
         let j = (y * w + nx + lean) * 4;
         if (nx + lean < w && o[j + 3] && dist([o[j], o[j + 1], o[j + 2]], dom) >= 110 && y <= headEnd) continue;
-        put(nx + lean, y, r, g, b, d[i + 3]);
+        put(nx + lean, y, r, g, b, al);
       }
     }
-    /* tylna krawędź ciemniejsza (cień boku) */
-    for (let y = top; y <= bot; y++)
-      for (let x = 0; x < w; x++) {
-        let i = (y * w + x) * 4;
-        if (o[i + 3] > 100) {
-          ((o[i] *= 0.7), (o[i + 1] *= 0.7), (o[i + 2] *= 0.75));
-          break;
-        }
-      }
+    /* v1.5.6f: bez cienia na krawędzi (nowe, ciemniejsze kolory zmieniały paletę potwora w bok) */
   }
   c.putImageData(img, 0, 0);
   if (face !== "l") return out;
@@ -130,8 +121,15 @@ function build(src, face) {
   mc.restore();
   return m;
 }
+/* v1.5.6f: kierunki tylko dla potworów z wyraźnym przodem i tyłem (człekokształtne). Gluty, nietoperze, latające
+   zgłoszenia, spam, węże, gniazda, korzenie, fantomy itp. mają jeden obrazek (przód) we wszystkich kierunkach —
+   ich „plecy” z automatu miały oczy i zmieniały kolor. */
+export const DIRECTIONAL = new Set(["zombie", "mglak", "mglak_r", "shield", "stamper", "reklamator", "ordynator", "ordynator_r", "lich", "golem", "audit", "morok", "rejestr", "rejestr_r"]);
+api.DIRECTIONAL = DIRECTIONAL;
+api.dirKind = (key) => String(key || "").replace(/\d+$/, "");
 api.dirSprite = function dirSprite(src, key, face) {
   if (!src || face === "d") return src;
+  if (!DIRECTIONAL.has(api.dirKind(key))) return src;
   let k = "dir:" + key + ":" + face,
     hit = api.Wa.get(k);
   if (hit) return hit;

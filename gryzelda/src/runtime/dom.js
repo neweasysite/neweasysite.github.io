@@ -49,14 +49,22 @@ const UNITLESS = new Set([
   "widows",
 ]);
 
-function flatten(child, out) {
-  if (child == null || child === false || child === true) return;
+/* v1.5.6f: puste miejsce po warunkowym dziecku (np. „Q && panel”). Wcześniej false/null znikały z listy, więc
+   otwarcie/zamknięcie mini-dziennika przesuwało indeksy rodzeństwa i węzeł joysticka był podmieniany na inny
+   (inny węzeł DOM, zgubione przechwycenie dotyku, slot joysticka „wisiał” → joystick zablokowany).
+   Teraz każde warunkowe dziecko trzyma swoje miejsce i rodzeństwo zachowuje swoje węzły. */
+const HOLE = { hole: 1 };
+function flatten(child, out, top = !0) {
+  if (child == null || child === false || child === true) {
+    top || out.push(HOLE);
+    return;
+  }
   if (Array.isArray(child)) {
-    for (const item of child) flatten(item, out);
+    for (const item of child) flatten(item, out, !1);
     return;
   }
   if (typeof child === "object" && child.type === Fragment) {
-    flatten(child.props && child.props.children, out);
+    flatten(child.props && child.props.children, out, !1);
     return;
   }
   out.push(child);
@@ -170,7 +178,7 @@ function createElement(vnode, parent) {
 }
 
 function removeRecord(record) {
-  if (!record) return;
+  if (!record || record.kind === "hole") return;
   if (record.kind === "el") {
     if (record.ref) assignRef(record.ref, null);
     for (const prop of Object.keys(record.events || {})) {
@@ -183,12 +191,21 @@ function removeRecord(record) {
 
 function reconcileChildren(parent, children) {
   const flat = [];
-  flatten(children, flat);
+  flatten(children, flat, !1);
   const old = parent.__kids || [];
   const next = [];
   for (let i = 0; i < flat.length; i++) {
     const vnode = flat[i];
     const prev = old[i];
+    if (vnode === HOLE) {
+      if (prev && prev.kind !== "hole") removeRecord(prev);
+      next.push({ kind: "hole" });
+      continue;
+    }
+    if (prev && prev.kind === "hole") {
+      next.push(isText(vnode) ? { kind: "text", node: document.createTextNode(String(vnode)) } : createElement(vnode, parent));
+      continue;
+    }
     if (isText(vnode)) {
       const text = String(vnode);
       if (prev && prev.kind === "text") {
@@ -208,10 +225,12 @@ function reconcileChildren(parent, children) {
       next.push(createElement(vnode, parent));
     }
   }
-  for (let i = flat.length; i < old.length; i++) removeRecord(old[i]);
-  for (let i = 0; i < next.length; i++) {
+  for (let i = flat.length; i < old.length; i++) old[i].kind !== "hole" && removeRecord(old[i]);
+  for (let i = 0, j = 0; i < next.length; i++) {
+    if (next[i].kind === "hole") continue;
     const node = next[i].node;
-    if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] || null);
+    if (parent.childNodes[j] !== node) parent.insertBefore(node, parent.childNodes[j] || null);
+    j++;
   }
   parent.__kids = next;
 }
