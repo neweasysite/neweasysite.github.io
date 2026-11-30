@@ -171,3 +171,31 @@ api.Mf = function Mf(e, t) {
         ? "Wied\u017Ama Halina obieca\u0142a Kostur Burzy za pi\u0119\u0107 \u015Bwiec\u0105cych grzyb\xF3w z Lasu."
         : "";
 };
+
+/* v1.5.6g: pchanie kamieni jak w Sokobanie. Gdy gracz idzie (przeważająco) w jednym z czterech kierunków, a na
+   sąsiednim polu w tę stronę stoi kamień, gracz NIE ślizga się po kamieniu ani nie jest „wpychany” w szczelinę obok:
+   ruch w poprzek zamienia się w wyrównanie do osi kamienia (środek pola), a ruch wzdłuż kończy się na kamieniu.
+   Samo przesunięcie (dokładnie o jedno pole, po krótkim przytrzymaniu) robi dotychczasowa logika w sim/tick.js. */
+api.pushLock = function pushLock(e, u, a, r, l) {
+  if (!e.blocks || !e.blocks.length) return null;
+  let ax = Math.abs(a),
+    ay = Math.abs(r);
+  if (Math.max(ax, ay) < 0.35) return null;
+  let dx = ax > ay ? Math.sign(a) : 0,
+    dy = ax > ay ? 0 : Math.sign(r),
+    T = api.T,
+    tx = Math.floor(u.x / T),
+    ty = Math.floor(u.y / T),
+    blk = e.blocks.find((b) => b.tx === tx + dx && b.ty === ty + dy);
+  if (!blk) return null;
+  /* poprzeczne odchylenie od środka pola gracza; z sąsiedniego rzędu/kolumny nie pchamy */
+  let off = dx ? u.y - (ty * T + 8) : u.x - (tx * T + 8);
+  if (Math.abs(off) > T / 2 - 1) return null;
+  let snap = -Math.sign(off) * Math.min(Math.abs(off), l),
+    d = !1;
+  snap && (dx ? api.Ye(e, u, 0, snap, 5) : api.Ye(e, u, snap, 0, 5));
+  d = api.Ye(e, u, dx * l, dy * l, 5);
+  /* stoi przy kamieniu, ale kolizja go jeszcze nie zatrzymała (np. kilka pikseli luzu) — nadal „pcha” */
+  let near = dx ? Math.abs(blk.tx * T + 8 - u.x) <= T - 2.5 : Math.abs(blk.ty * T + 8 - u.y) <= T - 2.5;
+  return { d: d || near, dx, dy };
+};

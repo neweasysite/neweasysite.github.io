@@ -410,12 +410,17 @@ api.pokeWorld = function pokeWorld(e, x, y, rad, dmg, token, fx, fy) {
       ((n.hp -= Math.max(1, Math.round(dmg || 1))), (n.inv = 0.25));
       api.Ne && api.Ne(e, n.x, n.y - 12, String(Math.round(dmg || 1)), "#ffffff");
       n.hp <= 0 && api.npcYield(e, id, n);
-    } else {
+    } else if (!api.npcStatic(id)) {
       ((n.shy = 0.9), (n.gx = n.x + dx * 14), (n.gy = n.y + dy * 10), (n.wait = 0));
       zone &&
         api.Ap &&
         !api.Ap(e, zone, n.gx, n.gy, id) &&
         ((n.gx = n.x + dx * 8), (n.gy = n.y + dy * 6));
+      api.Ne && api.Ne(e, n.x, n.y - 18, n.lost ? NPC_LOSS[id] || "Ej." : (api.npcBark && api.npcBark(e, id)) || NPC_LINE[id] || "Ej.", "#f4ead8");
+    } else {
+      /* v1.5.6g: nieruchome obiekty i postacie (słupki przystanków, tablice, budki, stojący na stałe) nie odskakują
+         od ciosu — tylko się odzywają/obrażają */
+      ((n.shy = 0), (n.gx = n.x), (n.gy = n.y));
       api.Ne && api.Ne(e, n.x, n.y - 18, n.lost ? NPC_LOSS[id] || "Ej." : (api.npcBark && api.npcBark(e, id)) || NPC_LINE[id] || "Ej.", "#f4ead8");
     }
     api.G && api.G(e, "thud");
@@ -478,4 +483,10 @@ api.mh = function mh(e, t) {
 
 api.jf = function jf(e, t) {
   return t - e > 90;
+};
+
+/* v1.5.6g: kto nie może się ruszyć od uderzenia: słupki/obiekty i postacie bez trasy spacerowej (api.ep) */
+api.npcStatic = function npcStatic(id) {
+  if (/^slupek_|^sign|^tablica|^budka|^lamp|^slup/.test(id)) return !0;
+  return !(api.ep && api.ep[id]);
 };

@@ -429,6 +429,10 @@ function tweakNew() {
   rect(L, 5, 12, 11, 12, "w");
   let P60 = api.qe[60];
   P60 && rect(P60, 0, 19, P60.w - 1, 19, "w");
+  /* v1.5.6g: jezioro ciągnie się przez granicę Przystań (60) → Latarnia (75): przy dolnej krawędzi
+     ostatnie kolumny/pierwsze kolumny to woda, nie drzewa (wejścia w rzędach 6–7 / 9–10 bez zmian) */
+  rect(L, 0, 11, 1, 12, "w");
+  P60 && rect(P60, P60.w - 2, P60.h - 3, P60.w - 1, P60.h - 2, "w");
   // 76: grządka przy altanie
   let A = api.qe[76];
   A.plot = { x: 11, y: 6 };

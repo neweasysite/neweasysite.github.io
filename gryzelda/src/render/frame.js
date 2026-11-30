@@ -168,7 +168,7 @@ api.Dh = function Dh(e, t, n, i) {
             q = api.bh(look, R, O),
             fc = api.enemyFace ? api.enemyFace(z) : "d";
           /* v1.5.6: potwory patrzą w stronę, w którą idą (cztery kierunki z jednej klatki) */
-          api.dirSprite && fc !== "d" && (q = api.dirSprite(q, look + R + O, fc));
+          api.dirSprite && (q = api.dirSprite(q, look + R + O, fc, z._hf));
           (z.inv > 0.1 && (q = api.dp(look + R + O + fc, q)),
             z.elite &&
               ((e.globalAlpha = 0.35 + Math.sin(r * 5) * 0.15),

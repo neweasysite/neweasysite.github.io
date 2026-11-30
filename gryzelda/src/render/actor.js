@@ -806,7 +806,10 @@ api.zh = function zh(e, t, n, i, a, r, s) {
     },
     Q = t.style === 3;
   (Q
-    ? (api.o(e, t.hair, n - 5, j + 1, 1, 3), api.o(e, t.hair, n + 4, j + 1, 1, 3))
+    ? f
+      ? /* v1.5.6g: z boku jedno ucho na boku głowy (za okiem), a nie dwa „odstające” po obu stronach jak z przodu */
+        api.o(e, api.ot(t.head, -0.15), c > 0 ? n - 2 : n, j + 2, 2, 2)
+      : (api.o(e, t.hair, n - 5, j + 1, 1, 3), api.o(e, t.hair, n + 4, j + 1, 1, 3))
     : (N(n - 5, j - 2, 10, 3), t.ombre || api.o(e, api.ot(t.hair, 0.3), n - 3, j - 2, 4, 1)),
     t.style === 2 && (api.o(e, t.hair, n - 2, j - 5, 5, 3), api.o(e, d, n - 2, j - 3, 5, 1)),
     u

@@ -83,10 +83,11 @@ api.yh = function yh(e, t, n) {
       }));
   else if (s > 0.01) {
     let l = api.Rp(e) * (e.swing > 0 ? 0.55 : 1) * n,
-      d = api.Ye(e, u, a * l, r * l, 5);
+      pl = api.pushLock ? api.pushLock(e, u, a, r, l) : null,
+      d = pl ? pl.d : api.Ye(e, u, a * l, r * l, 5);
     d && e.zone === 0 && api.tryNorthGate && api.tryNorthGate(e, u, a, r);
     d && e.zone !== 0 && api.tryGateHint && api.tryGateHint(e, u, a, r);
-    if (((e.walk += n * Math.min(1, s)), d && Math.abs(r) > 0.35 && Math.abs(r) >= Math.abs(a))) {
+    if (((e.walk += n * Math.min(1, s)), !pl && d && Math.abs(r) > 0.35 && Math.abs(r) >= Math.abs(a))) {
       let v = Math.floor(u.x / api.T),
         g = Math.floor((u.y + (r < 0 ? -6 : 6)) / api.T),
         C = r < 0 ? "d" : "_";
@@ -97,7 +98,7 @@ api.yh = function yh(e, t, n) {
           break;
         }
     }
-    if (d) {
+    if (d && !pl) {
       let vert = Math.abs(r) >= Math.abs(a) && Math.abs(r) > 0.35,
         horiz = Math.abs(a) > Math.abs(r) && Math.abs(a) > 0.35,
         v = Math.floor(u.x / api.T),
