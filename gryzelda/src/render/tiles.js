@@ -236,11 +236,35 @@ api.i2 = function i2(e, t, n, i, a, r) {
     return;
   }
   if (c === "=") {
-    (api.o(e, "#2f62b0", s, u, api.T, api.T), api.o(e, "#8b5a2b", s, u + 1, api.T, 14));
-    for (let l = 0; l < 4; l++)
-      (api.o(e, "#a8743c", s + l * 4, u + 1, 3, 14),
-        api.o(e, "#5a3a1a", s + l * 4 + 3, u + 1, 1, 14));
-    (api.o(e, "#5a3a1a", s, u + 1, api.T, 1), api.o(e, "#5a3a1a", s, u + 14, api.T, 1));
+    /* v1.5.6h: kładka. Deski zawsze w poprzek kierunku chodzenia: kładka pionowa (sąsiad '=' u góry/dołu albo
+       woda po obu bokach) ma deski poziome, pozioma — pionowe. Belki brzegowe biegną tylko po zewnętrznych
+       krawędziach całej kładki, ciągle od początku do końca (bez poprzeczek co kafelek). */
+    let br = (d, v) => api.Pe(t, n.id, i + d, a + v) === "=",
+      wet = (d, v) => {
+        let g = api.Pe(t, n.id, i + d, a + v);
+        return g === "w";
+      },
+      vert = br(0, -1) || br(0, 1) || (!br(-1, 0) && !br(1, 0) && wet(-1, 0) && wet(1, 0)),
+      T = api.T,
+      P = "#a8743c",
+      PL = "#b8844a",
+      G = "#5a3a1a";
+    api.o(e, "#2f62b0", s, u, T, T);
+    if (vert) {
+      let x0 = br(-1, 0) ? 0 : 1,
+        x1 = br(1, 0) ? T : T - 1;
+      api.o(e, G, s + x0, u, x1 - x0, T);
+      for (let l = 0; l < 4; l++) (api.o(e, P, s + x0, u + l * 4, x1 - x0, 3), api.o(e, PL, s + x0, u + l * 4, x1 - x0, 1));
+      br(-1, 0) || api.o(e, G, s + 1, u, 2, T);
+      br(1, 0) || api.o(e, G, s + T - 3, u, 2, T);
+    } else {
+      let y0 = br(0, -1) ? 0 : 1,
+        y1 = br(0, 1) ? T : T - 1;
+      api.o(e, G, s, u + y0, T, y1 - y0);
+      for (let l = 0; l < 4; l++) (api.o(e, P, s + l * 4, u + y0, 3, y1 - y0), api.o(e, PL, s + l * 4, u + y0, 1, y1 - y0));
+      br(0, -1) || api.o(e, G, s, u + 1, T, 2);
+      br(0, 1) || api.o(e, G, s, u + T - 3, T, 2);
+    }
     return;
   }
   if (c === "#") {

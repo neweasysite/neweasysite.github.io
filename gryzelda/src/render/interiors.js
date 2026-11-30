@@ -225,6 +225,29 @@ api.Ph = function Ph(e, t) {
   api._ixE = e;
   try { return prevPh(e, t); } finally { api._ixZ = null; }
 };
+/* v1.5.6h: schody we wnętrzach miasta zamiast „dziury z drabinką”: biegi stopni z cieniowaniem (nosek, stopnica,
+   podstopnica), boczne policzki i drewniana poręcz z tralkami. W górę: stopnie jaśnieją ku górze; w dół: ciemnieją
+   i znikają w mroku klatki schodowej. Kierunek z wyjścia na tym kafelku (wyższy numer strefy = piętro wyżej). */
+function stairs(c, e, z, st, tx, ty) {
+  floor(c, e, z, st, tx, ty);
+  let x = tx * T, y = ty * T, R = mk(rusty(e, z)),
+    ex = (z.exits || []).find((q) => tx >= q.x0 && tx <= q.x1 && ty >= q.y0 && ty <= q.y1),
+    up = !ex || ex.to > z.id,
+    tread = up ? ["#8a867c", "#9e9a90", "#b2aea4", "#c6c2b8"] : ["#c6c2b8", "#a29e94", "#7e7a72", "#56524c"];
+  o(c, R("#1e1a1a"), x + 2, y, 12, T);
+  for (let i = 0; i < 4; i++) {
+    let sy = y + 12 - i * 4;
+    o(c, R(tread[i]), x + 3, sy, 10, 3);
+    o(c, R(up ? "#e0dcd0" : i < 2 ? "#e0dcd0" : "#8a867c"), x + 3, sy, 10, 1);
+    o(c, R(i === 0 ? "#3a3634" : "#5a5650"), x + 3, sy + 3, 10, 1);
+  }
+  up || o(c, R("#0c0a0a"), x + 3, y, 10, 2);
+  /* policzki i poręcz */
+  o(c, R("#4a4440"), x + 1, y, 2, T), o(c, R("#4a4440"), x + 13, y, 2, T);
+  for (let k = 0; k < 4; k++) (o(c, R("#5a4028"), x + 1, y + 1 + k * 4, 1, 3), o(c, R("#5a4028"), x + 14, y + 1 + k * 4, 1, 3));
+  o(c, R("#a07c4e"), x, y, 1, T), o(c, R("#a07c4e"), x + 15, y, 1, T);
+  o(c, R("#c8a070"), x, y + (up ? 0 : 12), 1, 4), o(c, R("#c8a070"), x + 15, y + (up ? 0 : 12), 1, 4);
+}
 const FLOORISH = new Set([".", "K", "T", "C", "B", "j", "J", "A", "F", "O"]);
 const prevI2 = api.i2;
 api.i2 = function i2(c, e, z, x, y, r) {
@@ -232,6 +255,7 @@ api.i2 = function i2(c, e, z, x, y, r) {
   if (st) {
     let ch = r != null ? r : api.Pe(e, z.id, x, y);
     if (ch === "#") return wall(c, e, z, st, x, y);
+    if (ch === "U") return stairs(c, e, z, st, x, y);
     if (FLOORISH.has(ch)) return floor(c, e, z, st, x, y);
   }
   return prevI2(c, e, z, x, y, r);

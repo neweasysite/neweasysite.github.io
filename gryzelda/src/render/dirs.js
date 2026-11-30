@@ -346,17 +346,17 @@ api.zh = function zh(e, t, n, i, a, r, s) {
     stub = api.ot(t.head, -0.22),
     o = api.o;
   if (u) {
-    /* tył: gęsta góra, kark i boki wygolone (lekki cień zarostu) */
-    (o(e, hair, n - 3, j - 2, 6, 1), o(e, hair, n - 4, j - 1, 8, 2), o(e, hi, n - 1, j - 2, 2, 1));
-    (o(e, stub, n - 4, j + 1, 8, 2), o(e, api.ot(t.head, -0.1), n - 4, j + 3, 8, 2));
+    /* v1.5.6h: tył — tak samo nisko jak z boku: cienka czapeczka włosów, kark i boki na zero */
+    (o(e, hair, n - 3, j - 1, 6, 1), o(e, hair, n - 4, j, 8, 2), o(e, hi, n - 1, j - 1, 2, 1));
+    (o(e, stub, n - 4, j + 2, 8, 2), o(e, api.ot(t.head, -0.1), n - 4, j + 4, 8, 1));
   } else if (f) {
     /* v1.5.6g: bok — krótka glaca: cienka ciemna czapeczka włosów, bez czupryny nad czołem, tył i bok na zero,
        jedno ucho (rysuje je baza) za okiem */
     (o(e, hair, n - 3, j - 1, 6, 1), o(e, hair, c > 0 ? n - 4 : n - 2, j, 6, 1), o(e, hi, c > 0 ? n - 1 : n - 2, j - 1, 3, 1));
     o(e, stub, c > 0 ? n - 4 : n + 3, j + 1, 1, 3);
   } else {
-    /* przód: krótka góra z grzywką do góry, skronie wygolone */
-    (o(e, hair, n - 3, j - 2, 6, 1), o(e, hair, n - 4, j - 1, 8, 1), o(e, hair, n - 3, j, 6, 1), o(e, hair, n - 2, j - 3, 4, 1), o(e, hi, n - 1, j - 2, 2, 1));
-    (o(e, stub, n - 4, j, 1, 3), o(e, stub, n + 3, j, 1, 3));
+    /* v1.5.6h: przód — niska glaca jak z boku (bez „kapelusza”): jeden rząd nad czołem, skronie na zero */
+    (o(e, hair, n - 3, j - 1, 6, 1), o(e, hair, n - 4, j, 8, 1), o(e, hi, n - 1, j - 1, 2, 1));
+    (o(e, stub, n - 4, j + 1, 1, 2), o(e, stub, n + 3, j + 1, 1, 2));
   }
 };
