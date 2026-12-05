@@ -505,7 +505,7 @@ export function maybeSpawnKamil(e) {
   if (z.id === 0 && !e.f.bogdan) return false;
   sinceLast++;
   /* w Cichych Wzgórzach Kamil nie wyskakuje losowo: siedzi przed szpitalem i czeka na syna (system/silent.js) */
-  if ((z.id >= 77 && z.id <= 89) || (z.id >= 90 && z.id <= 102)) return false;
+  if (api.isTownZone ? api.isTownZone(z.id) : z.id >= 77 && z.id <= 102) return false;
   let p = Math.min(0.55, 0.12 + 0.1 * sinceLast);
   if (Math.random() > p) return false;
   let s = openSpot(e, z);

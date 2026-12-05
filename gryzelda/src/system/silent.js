@@ -232,17 +232,16 @@ const OBJ = {
   form_85: "Wniosek na kracie",
   zegar_88: "Zegar przyjęć",
   drzwi_82: "Drzwi na zaplecze",
-  drzwi_84: "Drzwi do celi",
 };
 const DOORS = {
   drzwi_82: "Drzwi na zaplecze sklepu. Zamknięte, zablokowane od drugiej strony. Coś za nimi oddycha w rytmie kasy fiskalnej.",
-  drzwi_84: "Drzwi do celi. Zamknięte od środka. Ktoś w środku cicho odlicza do zera i zaczyna od nowa.",
 };
 /* v1.5.6h: zamknięte drzwi zostają tylko tam, gdzie za nimi jest coś, czego jeszcze nie ma w grze (zaplecze sklepu,
    cela, kostnica — za górną ścianą, poza mapą). Drzwi „sali gimnastycznej” w szkole wisiały na ścianie pokoju
    nauczycielskiego, do którego i tak wchodzi się przez kratę z dzwonkami — usunięte. */
 /* v1.6.0: kostnica jest już prawdziwą salą (drzwi z kluczem z dyżurki), więc drzwi-obiekt kostnicy zniknęły */
-const DOOR_AT = { drzwi_82: [82, 12, 1], drzwi_84: [84, 7, 1] };
+/* v1.6.1: cela na komisariacie to już prawdziwe drzwi (strefa 105, klucz po Ordynatorze) */
+const DOOR_AT = { drzwi_82: [82, 12, 1] };
 /* v1.5.6b: zamknięte drzwi są twarde. Drzwi-obiekty (zaplecze, cela na komisariacie, sala gimnastyczna, kostnica)
    są zawsze zamknięte, a drzwi budynków i przejścia z warunkiem (lock) blokują, dopóki warunek nie jest spełniony.
    Wcześniej dało się w nie wejść i „przenikać” przez drzwi. Gracz, który już stoi na kafelku, nie zostaje zamurowany. */

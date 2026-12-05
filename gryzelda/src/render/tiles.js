@@ -484,7 +484,7 @@ api.Ch = function Ch(e, t, n, i, a, r, s, u, f) {
         let D = (u * 6 + y * 3 + c * 5) % 16;
         (api.o(e, "rgba(200,230,255,0.55)", b + (D | 0), x + 7 + ((y + c) % 3) * 2, 3, 1),
           api.me(y, c, Math.floor(u * 2)) < 0.04 && api.o(e, "#ffffff", b + 8, x + 8, 1, 1));
-      } else if (w === "H") {
+      } else if (w === "H" && !n.town) {
         (api.o(e, "#5a5f70", b + 2, x + 9, 12, 7),
           api.o(e, "#8a8fa0", b + 3, x + 9, 10, 2),
           api.o(e, "#6a6f80", b + 4, x + 4, 8, 6));
@@ -565,7 +565,7 @@ api.Ch = function Ch(e, t, n, i, a, r, s, u, f) {
         }
         (api.o(e, "#c0392b", b + 3, x + 14, 10, 2),
           f.push([b + 8, x + 12, w === "F" ? 74 : 60, 1]));
-      } else if (w === "T")
+      } else if (w === "T" && !n.town)
         (Math.sin(u * 13 + y) > -0.6 && api.o(e, "#fff4b0", b + 11, x - 1, 1, 1),
           f.push([b + 11, x, 34, 0.7]));
       else if (w === "#" && n.theme === "ruins") {

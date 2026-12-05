@@ -209,7 +209,7 @@ api.Qf = function Qf() {
           if (
             (U && (U.imageSmoothingEnabled = !1),
             V &&
-              (Ce === "play" || Ce === "pause" || Ce === "dialog" || Ce === "dead" || Ce === "win"))
+              (Ce === "play" || Ce === "pause" || Ce === "zapiski" || Ce === "dialog" || Ce === "dead" || Ce === "win"))
           ) {
             if (Ce === "play") {
               if ((api.yh(V, w.current, ae), V.dirty && ((V.dirty = !1), api.fe(V)), V.sq.length)) {
@@ -307,6 +307,8 @@ api.Qf = function Qf() {
                 U.fillText(
                   Ce === "pause"
                     ? "PAUZA"
+                    : Ce === "zapiski"
+                    ? "ZAPISKI"
                     : Ce === "dialog"
                       ? api.Zn[id.current]
                       : Ce === "dead"
@@ -423,6 +425,10 @@ api.Qf = function Qf() {
     Jn = () => {
       (R(!1), q(""), mn(), Gt("play"), setTimeout(Ga, 0));
     },
+    /* v1.6.1: okno Zapisków (tryb „zapiski”, gra stoi; zamknięcie = Jn: zerowanie dotyku i powrót do gry) */
+    openZap = () => {
+      (b.current === "play" || b.current === "pause") && (mn(), q(""), W(!1), Gt("zapiski"));
+    },
     od = () => {
       b.current === "play" &&
         (mn(),
@@ -513,6 +519,7 @@ api.Qf = function Qf() {
         m.preventDefault();
         return;
       }
+      if (b.current === "zapiski" && m.key === "Escape") return (m.preventDefault(), Jn());
       if (b.current === "play") {
         if (m.key === "Escape" || m.key === "p" || m.key === "P") {
           (m.preventDefault(), od());
@@ -2357,6 +2364,17 @@ api.Qf = function Qf() {
           ),
           /* v1.5.6b: Notatki z Cichych Wzgórz (kartki i rysunki Filipa) */
           (() => {
+            /* v1.6.1: całość (kartki z całej gry, tablice, ważne komunikaty) jest w oknie Zapisków; tu skrót do niego */
+            let ZN = api.zapiski ? api.zapiski(p).length : 0;
+            return Ee(
+              "Zapiski",
+              (0, api.h.jsxs)(api.h.Fragment, {
+                children: [
+                  (0, api.h.jsx)("button", { type: "button", "aria-label": "Otwórz Zapiski", style: { ...Ti, margin: 0, minHeight: 44, padding: "6px 12px", fontSize: 14 }, onClick: openZap, children: "\u25A4 Otwórz Zapiski (" + ZN + ")" }),
+                  Qe("Kartki, tablice i ważne komunikaty w pełnym brzmieniu. Okno Zapisków otwiera też przycisk z kartką u góry ekranu i przycisk w mini-dzienniku."),
+                ],
+              }),
+            );
             let N = api.foundNotes ? api.foundNotes(p) : [];
             if (!N.length && !p.f["vz:77"]) return null;
             N.some((q) => q.isNew) && setTimeout(() => api.markNotesRead(p) && api.fe(p), 0);
@@ -2883,6 +2901,20 @@ api.Qf = function Qf() {
                               }),
                           ],
                         }),
+                        /* v1.6.1: przycisk z kartką obok mini-dziennika: okno Zapisków */
+                        (0, api.h.jsxs)("button", {
+                          "aria-label": "Zapiski",
+                          
+                          style: el,
+                          onClick: openZap,
+                          children: [
+                            (0, api.h.jsx)("span", {
+                              style: { display: "block", width: 14, height: 18, margin: "0 auto", background: "#f0ead0", boxShadow: `0 0 0 2px ${E.ink}`, backgroundImage: "repeating-linear-gradient(#f0ead0 0 3px, #8a8478 3px 4px)", backgroundClip: "content-box", padding: "3px 2px", boxSizing: "border-box" },
+                            }),
+                            p && api.zapiskiNew && api.zapiskiNew(p) > 0 &&
+                              (0, api.h.jsx)("span", { style: { position: "absolute", right: 3, top: 3, width: 8, height: 8, background: E.gold, boxShadow: `0 0 0 2px ${E.ink}` } }),
+                          ],
+                        }),
                         (0, api.h.jsxs)("button", {
                           "aria-label": "Menu" + (P.pts ? ": " + P.pts + " do rozdania" : ""),
                           style: {
@@ -3084,6 +3116,13 @@ api.Qf = function Qf() {
                                   textTransform: "uppercase",
                                 },
                                 children: "Strza\u0142ka \xB7 " + (p ? api.navTitle(p) : "cel"),
+                              }),
+                              (0, api.h.jsx)("button", {
+                                type: "button",
+                                "aria-label": "Otw\u00F3rz Zapiski",
+                                style: { ...Ti, margin: 0, minHeight: 36, padding: "4px 8px", fontSize: 12 },
+                                onClick: openZap,
+                                children: "\u25A4 Zapiski",
                               }),
                               (0, api.h.jsx)("button", {
                                 type: "button",
@@ -3750,6 +3789,7 @@ api.Qf = function Qf() {
                     ],
                   }),
                 }),
+              M === "zapiski" && p && api.zapiskiView && api.zapiskiView(p, E, Jn, xt),
               M === "pause" &&
                 p &&
                 (0, api.h.jsx)("div", {

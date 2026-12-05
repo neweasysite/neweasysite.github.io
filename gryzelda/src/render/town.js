@@ -37,6 +37,10 @@ const STY = {
   dom: { wall: "#b89a78", trim: "#6a4428", roof: "#6a3a2a", sign: "#e8d8b0" },
   szkola: { wall: "#a8786a", trim: "#e8e0c8", roof: "#4a3a36", sign: "#e8e0c8" },
   szpital: { wall: "#d0d0c8", trim: "#8a2a2a", roof: "#6a6a6e", sign: "#f0f0e8" },
+  /* v1.6.1: Aleja Petentów i Zaułek Archiwalny */
+  biuro: { wall: "#9a968a", trim: "#4a4a52", roof: "#46464c", sign: "#e0dcc8" },
+  pralnia: { wall: "#a8b0b4", trim: "#3a6a8a", roof: "#4a4e52", sign: "#e8f0f0" },
+  kosciol: { wall: "#8a8478", trim: "#5a4a3a", roof: "#3a3a40", sign: "#e8e0c8" },
 };
 function rustify(col, e) {
   return e && e.other ? api.ot(col, -0.45) : col;
@@ -85,6 +89,15 @@ function drawBuilding(c, e, z, tx, ty, b) {
     signBoard(c, cx, dy - 12, [b.sign], rustify(s.sign, e), "5px monospace", "#1b1424");
   }
   if (b.style === "szpital") (o(c, "#f0f0f0", cx - 4, y - 8, 8, 8), o(c, "#c02a2a", cx - 1, y - 7, 2, 6), o(c, "#c02a2a", cx - 3, y - 5, 6, 2));
+  if (b.style === "kosciol") {
+    /* wieża z dzwonnicą nad środkiem, krzyż, ostrołukowe okna */
+    let tw = 22, tx0 = cx - (tw >> 1), top = y - 52;
+    o(c, api.ot(wall, -0.25), tx0 - 1, top, tw + 2, 44), o(c, wall, tx0, top + 1, tw, 42);
+    o(c, roof, tx0 - 3, top - 4, tw + 6, 6), o(c, api.ot(roof, -0.3), tx0 + 4, top - 14, tw - 8, 11);
+    o(c, rustify("#6a6a70", e), cx - 1, top - 24, 2, 11), o(c, rustify("#6a6a70", e), cx - 4, top - 20, 8, 2);
+    o(c, "#14121a", cx - 5, top + 6, 10, 12), o(c, rustify("#5a4a30", e), cx - 3, top + 10, 6, 6), o(c, "#14121a", cx - 4, top + 5, 8, 1);
+    for (let k of [-1, 1]) (o(c, "#1a1c24", cx + k * 30 - 3, y + 4, 6, 14), o(c, rustify("#4a5a6a", e), cx + k * 30 - 2, y + 5, 4, 12), o(c, rustify("#8a3a3a", e), cx + k * 30 - 2, y + 5, 4, 3));
+  }
   if (b.style === "stacja") (o(c, "#a33b2b", x + w, y + 4, 4 * T, 4), o(c, "#e8e0c8", x + w, y + 8, 4 * T, 2), o(c, "#6a6a70", x + w + 4 * T - 4, y + 4, 3, 3 * T));
 }
 function deadTree(c, z, tx, ty, e) {
@@ -518,6 +531,11 @@ function wrapLayer() {
   /* pod autem (kafel Q) rysuj to, co leżało tam przed postawieniem auta: asfalt, chodnik, trawę */
   const baseI2 = api.i2;
   api.i2 = function i2(cx, e, z, x, y, r) {
+    if (z.town && z.outdoor) {
+      let ch = r != null ? r : api.Pe(e, z.id, x, y);
+      if (ch === "Q" && z.under) ch = z.under[x + "," + y] || ".";
+      if (shGround(cx, e, z, x, y, ch)) return;
+    }
     if (r == null && z.town && z.under) {
       let u = z.under[x + "," + y];
       if (u && api.Pe(e, z.id, x, y) === "Q") return baseI2(cx, e, z, x, y, u);
@@ -530,6 +548,63 @@ function wrapLayer() {
     addPals();
     return basePh(e, t);
   };
+}
+
+/* ---------- v1.6.1: ziemia ulic SH (zamiast gryzeldowej trawy i bruku) ----------
+   ':' asfalt: spękany, łaty, studzienki, krawężnik przy chodniku; '.' przy drodze i budynkach: chodnik z płyt;
+   '.' dalej: zeschły trawnik z błotem i żwirem (bez zieleni); ',' śmieci i suche chwasty.
+   W Innym Świecie: zardzewiała krata nad czernią (asfalt) i blacha z nitami (reszta). */
+function shGround(c, e, z, tx, ty, ch) {
+  if (!":.,tdhH".includes(ch)) return !1;
+  let x = tx * T, y = ty * T, other = !!(e && e.other) || z.pal === "rust", h = (k) => api.me(tx, ty, k),
+    nbr = (dx, dy) => { let q = api.Pe(e, z.id, tx + dx, ty + dy); return q === "Q" && z.under ? z.under[tx + dx + "," + (ty + dy)] || "." : q; };
+  if (ch === ":") {
+    if (other) {
+      o(c, "#0e0806", x, y, T, T);
+      for (let i = 0; i < T; i += 4) (o(c, "#4a2a20", x + i, y, 2, T), o(c, "#4a2a20", x, y + i, T, 2));
+      o(c, "#6a3a28", x, y, T, 1);
+      h(3) < 0.25 && o(c, "rgba(110,12,8,0.7)", x + 3 + Math.floor(h(4) * 8), y + 5, 4, 3);
+      return !0;
+    }
+    o(c, "#45474b", x, y, T, T);
+    for (let i = 0; i < 9; i++) o(c, i % 3 ? "#3c3e42" : "#55575b", x + Math.floor(h(i + 50) * 15), y + Math.floor(h(i + 60) * 15), 1, 1);
+    h(70) < 0.18 && o(c, "#3a3c40", x + 2, y + 3, 9, 7);
+    if (h(71) < 0.3) { let px = x + Math.floor(h(72) * 10), py = y + Math.floor(h(73) * 10); o(c, "#2a2c30", px, py, 5, 1), o(c, "#2a2c30", px + 4, py + 1, 1, 3), o(c, "#2a2c30", px + 4, py + 3, 4, 1); }
+    h(74) < 0.025 && (o(c, "#2a2a2e", x + 3, y + 3, 10, 10), o(c, "#5a5c60", x + 4, y + 4, 8, 8), o(c, "#3a3c40", x + 5, y + 7, 6, 1), o(c, "#3a3c40", x + 5, y + 9, 6, 1));
+    h(75) < 0.05 && o(c, "rgba(20,20,30,0.45)", x + 5, y + 6, 6, 4);
+    for (let [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      let q = nbr(dx, dy);
+      if (q === ":" || q == null) continue;
+      dy < 0 && o(c, "#8a8a86", x, y, T, 2), dy > 0 && o(c, "#8a8a86", x, y + 14, T, 2), dx < 0 && o(c, "#8a8a86", x, y, 2, T), dx > 0 && o(c, "#8a8a86", x + 14, y, 2, T);
+    }
+    return !0;
+  }
+  let side = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { let q = nbr(dx, dy); (q === ":" || q === "h" || q === "d") && (side = 1); }
+  if (ch === "h" || ch === "d" || ch === "H") side = 1;
+  if (other) {
+    o(c, side ? "#3a2420" : "#2a1814", x, y, T, T);
+    o(c, "#1a0e0a", x, y + 15, T, 1), o(c, "#1a0e0a", x + 15, y, 1, T), o(c, "#5a3426", x, y, T, 1);
+    for (let k of [[2, 2], [13, 2], [2, 13], [13, 13]]) o(c, "#6a3e2c", x + k[0], y + k[1], 1, 1);
+    h(81) < 0.3 && o(c, "rgba(110,12,8,0.6)", x + Math.floor(h(82) * 11), y + Math.floor(h(83) * 11), 3, 2);
+  } else if (side) {
+    o(c, "#7e7e7a", x, y, T, T);
+    o(c, "#64645f", x, y, T, 1), o(c, "#64645f", x, y, 1, T), o(c, "#64645f", x, y + 8, T, 1), o(c, "#8e8e8a", x + 1, y + 1, 6, 1);
+    h(84) < 0.3 && o(c, "#5a5a56", x + 3 + Math.floor(h(85) * 9), y + 9, 4, 1);
+    h(86) < 0.12 && o(c, "#5e5a4a", x + 9, y + 2, 2, 5);
+  } else {
+    o(c, "#5c5850", x, y, T, T);
+    for (let i = 0; i < 10; i++) o(c, i % 2 ? "#6a6656" : "#4c4840", x + Math.floor(h(i + 10) * 15), y + Math.floor(h(i + 30) * 15), 1, i % 4 ? 1 : 2);
+    h(87) < 0.2 && o(c, "#46423a", x + 2, y + 6, 8, 4);
+    h(88) < 0.15 && o(c, "#7a7466", x + Math.floor(h(89) * 12), y + Math.floor(h(90) * 12), 2, 1);
+  }
+  if (ch === ",") {
+    let r = h(91);
+    if (r < 0.35) (o(c, "#d8d4c4", x + 4, y + 7, 6, 4), o(c, "#9a968a", x + 5, y + 8, 4, 1), o(c, "#9a968a", x + 5, y + 10, 3, 1));
+    else if (r < 0.6) (o(c, "#8a2a24", x + 6, y + 8, 4, 2), o(c, "#c8c8c8", x + 6, y + 8, 1, 2));
+    else (o(c, other ? "#3a1a12" : "#6a5e40", x + 5, y + 5, 1, 7), o(c, other ? "#3a1a12" : "#7a6e4a", x + 7, y + 4, 1, 8), o(c, other ? "#3a1a12" : "#5a5038", x + 9, y + 6, 1, 6));
+  }
+  return !0;
 }
 
 /* ---------- potwory z mgły (te same zachowania, własny wygląd) ---------- */

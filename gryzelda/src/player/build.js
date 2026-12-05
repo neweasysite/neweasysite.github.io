@@ -396,8 +396,16 @@ api.Bk = function Bk(e) {
 
 /* v1.5.6c: komunikaty wiszą o 1,25 s dłużej (prośba Kamila: „sekundę, półtorej dłużej”) */
 api.MSG_EXTRA = 1.25;
+/* v1.6.1: długi komunikat dostaje czas na każdą stronę dymka (ok. 4,8 s na 3 linie), a ważny (dłuższy niż jedna strona)
+   zapisuje się w pełnym brzmieniu w Zapiskach (api.zapisz, ui/zapiski.js) */
+api.MSG_PAGE_CHARS = 100;
+api.MSG_PAGE_T = 4.8;
 api.ne = function ne(e, t, n = 2.8) {
-  ((e.msg = t), (e.msgT = n + api.MSG_EXTRA));
+  let d = n + api.MSG_EXTRA,
+    pages = Math.ceil(String(t || "").length / api.MSG_PAGE_CHARS);
+  pages > 1 && (d = Math.max(d, pages * api.MSG_PAGE_T));
+  ((e.msg = t), (e.msgT = d), (e.msgDur = d));
+  api.zapisz && pages > 1 && api.zapisz(e, t);
 };
 
 api.se = function se(e, t, n, i, a, r = 60, s = 0.5, u = 0) {

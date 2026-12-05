@@ -411,7 +411,7 @@ const prevJ = api.journalExtra;
 api.journalExtra = function journalExtra(e) {
   let out = prevJ ? prevJ(e) : [];
   let p = ["pieczec1", "pieczec2", "pieczec3"].filter((k) => e.f[k]).length;
-  p && out.unshift("Pieczęcie Wzgórza: " + p + "/3. Pierwsza po Ordynatorze. Dwie kolejne czekają w kościele i w wesołym miasteczku.");
+  p && out.unshift("Pieczęcie Wzgórza: " + p + "/3. " + (p >= 2 ? "Po Ordynatorze i po Proboszczu. Ostatnia czeka w wesołym miasteczku." : "Pierwsza po Ordynatorze. Dwie kolejne czekają w kościele i w wesołym miasteczku."));
   let o = ["ocena1", "ocena2", "ocena3"].filter((k) => e.f[k]).length;
   o && o < 3 && out.unshift("Oceny celujące w szkole: " + o + "/3. Z trzema wpuszczą cię na I piętro.");
   return out;

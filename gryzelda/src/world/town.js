@@ -473,6 +473,8 @@ api.buildTown = function buildTown() {
   for (let id in B) api.qe[id] = B[id]();
   placeStops();
 };
+/* v1.6.1: narzędzia budowy dla kolejnych faz (world/town161.js) */
+api.townKit = { rect, set, outdoorTown, room, road, bld, edge, prop, scatter, rimTrees };
 const prevFix = api.fixTransitions;
 api.fixTransitions = function fixTransitions() {
   prevFix && prevFix();

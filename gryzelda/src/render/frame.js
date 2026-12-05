@@ -821,15 +821,27 @@ api.Rh = function Rh(e, t, n) {
       R = "";
     for (let ye of ue)
       (R + " " + ye).trim().length > Te ? (z.push(R.trim()), (R = ye)) : (R += " " + ye);
-    (R.trim() && z.push(R.trim()),
-      z.length > 3 && ((z = z.slice(0, 3)), (z[2] = z[2].slice(0, Te - 3) + "...")));
-    let O = z.length * 8 + 5,
+    R.trim() && z.push(R.trim());
+    /* v1.6.1: dłuższy komunikat nie jest ucinany („...”): dzieli się na strony po 3 linie, które zmieniają się same
+       (czas całości z api.ne: e.msgDur); w rogu numer strony; pełny tekst trafia też do Zapisków (ui/zapiski.js) */
+    let PG = 3,
+      pages = Math.ceil(z.length / PG),
+      pg = 0;
+    if (pages > 1) {
+      let dur = Math.max(t.msgDur || 0, t.msgT),
+        el = Math.max(0, dur - t.msgT);
+      pg = Math.min(pages - 1, Math.floor(el / (dur / pages)));
+      z = z.slice(pg * PG, pg * PG + PG);
+    }
+    api._msgPage = pages > 1 ? [pg + 1, pages] : null;
+    let O = z.length * 8 + 5 + (pages > 1 ? 7 : 0),
       q = api.xi ? ft : api.de - O - 5;
     ((e.globalAlpha = Math.min(0.95, t.msgT * 3)),
       api.cn(e, ve, q, le, O),
       api.o(e, "#7ff7ff", ve, q, 2, O),
       (e.fillStyle = "#ffffff"),
       z.forEach((ye, F) => e.fillText(ye, ve + 5, q + 3 + F * 8)),
+      pages > 1 && ((e.fillStyle = "#7ff7ff"), e.fillText(pg + 1 + "/" + pages + (pg + 1 < pages ? " \u25B8" : ""), ve + le - 30, q + O - 9)),
       (e.globalAlpha = 1),
       (tt = api.xi ? q + O + 3 : q - 14));
   }

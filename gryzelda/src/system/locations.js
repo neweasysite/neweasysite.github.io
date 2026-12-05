@@ -404,7 +404,7 @@ api.ph = function ph(e, t) {
   if (e.f["vz:74"] && !BOSSY.has(t.kind) && Math.random() < 0.14)
     e.items.push({ kind: "makul", x: t.x + 4, y: t.y + 2, v: 0, id: "", taken: !1 });
   if (zone === 102 && t.kind === "phantom")
-    say(e, "Ordynator Mgły rozwiewa się na strzępy kitla. Zostaje po nim Pieczęć Wzgórza (1/3), a wysoko, na II piętrze, puszcza plomba Sali Zabiegowej. Tam czeka koperta z wynikiem Zosi.", 5.4);
+    say(e, "Ordynator Mgły rozwiewa się na strzępy kitla. Zostaje po nim Pieczęć Wzgórza (1/3), a wysoko, na II piętrze, puszcza plomba Sali Zabiegowej. Tam czeka koperta z wynikiem Zosi. Z kitla wypada też klucz z numerkiem 0: Cela nr 0 na komisariacie.", 6);
 };
 const prevPick = api.pickExtra;
 api.pickExtra = function pickExtra(e, l) {
