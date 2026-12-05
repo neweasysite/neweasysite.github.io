@@ -17,8 +17,9 @@ export const STYLE = {
   83: { floor: "tile_g", wall: "tiled", furn: { T: "medshelf", K: "counter", C: "chair" }, at: { "6,4": "register" } },
   84: { floor: "lino_b", wall: "panel", furn: { K: "bdesk", T: "file", C: "chair" }, at: {} },
   85: {
+    /* v1.6.1: całe mieszkanie na wykładzinie, też kuchnia za kratą (bez osobnej podłogi w kratkę / „desek”) */
     floor: "carpet", wall: "wallpaper", furn: { K: "counter", T: "table", C: "armchair", B: "bed", j: "nightstand", J: "wardrobe" },
-    at: { "9,2": "sink", "10,2": "stove", "11,2": "counter", "5,5": "sofa", "6,5": "tv" }, kitchen: [8, 1, 5, 2],
+    at: { "9,2": "sink", "10,2": "stove", "11,2": "counter", "5,5": "sofa", "6,5": "tv" },
   },
   /* v1.6.0: szkoła (parter, I piętro, sale 1–5, dziedziniec) i szpital (3 piętra, kostnica, piwnica) */
   86: { floor: "lino_g", wall: "school", furn: { K: "locker", C: "bench", T: "tdesk" }, at: {} },
