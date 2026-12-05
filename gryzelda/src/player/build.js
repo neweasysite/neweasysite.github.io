@@ -253,7 +253,7 @@ api.Ak = function Ak(e) {
     api.applyClipWorld && api.applyClipWorld(t),
     (t.hp = api.Ze(t)),
     (t.mp = api.ut(t)),
-    api.godBind(t),
+    api.godFromSave(t),
     api.Ks(t, t.cp.zone, t.cp.x, t.cp.y),
     api.ne(
       t,

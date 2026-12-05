@@ -158,7 +158,7 @@ api.cwSfx = function cwSfx(a, t) {
     /* v1.5.6b: szum radia był ~25 dB cichszy od innych efektów (gain 0,06 na szumie po filtrze pasmowym) i ginął,
        zwłaszcza w głośniku telefonu. Teraz: głośność 0,55–1,7 zależna od bliskości potwora, dłuższy szum + trzaski. */
     let k = t === "static" ? 0.6 : Math.max(0, Math.min(1, parseFloat(t.slice(7)) || 0)),
-      g = 0.55 + 1.15 * k,
+      g = (0.55 + 1.15 * k) * api.RADIO_STATIC,
       len = 0.2 + 0.18 * k;
     hiss(a, now, g, len, 1500);
     hiss(a, now + 0.05, g * 0.7, len * 0.8, 3000);
@@ -217,8 +217,8 @@ function radioLevel(a, k) {
     now = a.ctx.currentTime;
   r.k = k;
   r.at = now;
-  /* ciągły szum: od cichego na granicy zasięgu do głośnego tuż przy potworze */
-  r.g.gain.setTargetAtTime(k > 0 ? 0.08 + 0.32 * k : 0, now, 0.12); /* v1.5.6e: dużo ciszej */
+  /* v1.6.1c: szum co najmniej 40% ciszej niż w 1.5.6e (RADIO_STATIC = 0,6) */
+  r.g.gain.setTargetAtTime(k > 0 ? api.radioStaticGain(k) : 0, now, 0.12);
   /* delikatne pływanie strojenia (powolne, bez rytmu) */
   r.bp.frequency.setTargetAtTime(1900 + Math.random() * 900, now, 0.6);
   /* muzyka ścisza się pod szum (do ~30% przy samym potworze) i wraca, gdy cisza */
@@ -226,10 +226,12 @@ function radioLevel(a, k) {
   if (k <= 0) return;
   /* trzaski: nieregularne, gęstsze, im bliżej */
   let n = Math.random() < 0.35 + 0.6 * k ? 1 + Math.floor(Math.random() * (1 + 3 * k)) : 0;
-  for (let q = 0; q < n; q++) hiss(a, now + Math.random() * 0.1, (0.15 + Math.random() * 0.2) * (0.6 + k), 0.008 + Math.random() * 0.014, 2500 + Math.random() * 2500);
+  for (let q = 0; q < n; q++) hiss(a, now + Math.random() * 0.1, (0.15 + Math.random() * 0.2) * (0.6 + k) * api.RADIO_STATIC, 0.008 + Math.random() * 0.014, 2500 + Math.random() * 2500);
   /* czasem krótki zryw sygnału (głośniejszy, niższy) */
-  Math.random() < 0.05 + 0.12 * k && hiss(a, now + Math.random() * 0.1, 0.18 + 0.25 * k, 0.09 + Math.random() * 0.1, 1100 + Math.random() * 600);
+  Math.random() < 0.05 + 0.12 * k && hiss(a, now + Math.random() * 0.1, (0.18 + 0.25 * k) * api.RADIO_STATIC, 0.09 + Math.random() * 0.1, 1100 + Math.random() * 600);
 }
+api.RADIO_STATIC = 0.6;
+api.radioStaticGain = (k) => (k > 0 ? (0.08 + 0.32 * k) * api.RADIO_STATIC : 0);
 api.cwRadioLevel = radioLevel;
 /* strażnik: gdy gra przestaje podawać poziom (pauza, menu, karta w tle), szum gaśnie sam po 0,4 s */
 api.cwRadioWatch = function (a) {

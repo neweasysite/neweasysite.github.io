@@ -3,6 +3,7 @@
 import { api } from "../runtime/api.js";
 
 const MARK = "grz.q7";
+const ACTIVE = "grz.qa";
 const FLAGS = "grz.qf";
 
 function mix(s) {
@@ -22,7 +23,8 @@ function mix(s) {
 const SEAL_A = (0x48604aae ^ 0x138c9cdf) >>> 0;
 const SEAL_B = (0xdcc06dba ^ 0x132579df) >>> 0;
 
-api.godOpen = function godOpen() {
+/* v1.6.1c: hasło wpisane raz (MARK) zostaje na stałe; osobna flaga ACTIVE włącza i wyłącza tryb boga. */
+api.godUnlocked = function godUnlocked() {
   try {
     return window.localStorage.getItem(MARK) === "1";
   } catch {
@@ -30,9 +32,33 @@ api.godOpen = function godOpen() {
   }
 };
 
+api.godOn = function godOn() {
+  if (!api.godUnlocked()) return !1;
+  try {
+    let v = window.localStorage.getItem(ACTIVE);
+    if (v === "0") return !1;
+    if (v === "1") return !0;
+  } catch {}
+  return !0;
+};
+
+api.godOpen = function godOpen() {
+  return api.godUnlocked() && api.godOn();
+};
+
+api.godSetOn = function godSetOn(on) {
+  if (!api.godUnlocked()) return !1;
+  try {
+    window.localStorage.setItem(ACTIVE, on ? "1" : "0");
+  } catch {}
+  return api.godOn();
+};
+
 api.godUnlock = function godUnlock() {
   try {
     window.localStorage.setItem(MARK, "1");
+    if (window.localStorage.getItem(ACTIVE) !== "0" && window.localStorage.getItem(ACTIVE) !== "1")
+      window.localStorage.setItem(ACTIVE, "1");
   } catch {
     /* ta sesja i tak trzyma stan w pamięci */
   }
@@ -74,7 +100,22 @@ api.godFlip = function godFlip(key) {
 api.godBind = function godBind(e) {
   if (!e) return e;
   e.god = api.godOpen() ? api.godFlags() : null;
+  e.settings = e.settings || {};
+  e.settings.godUnlocked = api.godUnlocked();
+  e.settings.godOn = api.godUnlocked() ? api.godOn() : !1;
   return e;
+};
+
+/* przy wczytaniu zapisu: odtwórz odblokowanie i stan włącz/wyłącz, potem podepnij flagi */
+api.godFromSave = function godFromSave(e) {
+  let s = e && e.settings;
+  if (s && s.godUnlocked) {
+    try {
+      window.localStorage.setItem(MARK, "1");
+    } catch {}
+    typeof s.godOn == "boolean" && api.godSetOn(s.godOn);
+  }
+  return api.godBind(e);
 };
 
 /* v1.5.5a: skrót testowy do Cichych Wzgórz (tylko w trybie boga, menu Postać).

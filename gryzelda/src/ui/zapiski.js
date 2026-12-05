@@ -135,10 +135,10 @@ api.zapiskiView = function zapiskiView(e, E, close, rerender) {
           ? h.jsxs("div", {
               style: { flex: 1, display: "flex", flexDirection: narrow ? "column" : "row", minHeight: 0 },
               children: [
-                h.jsx("div", { "aria-label": "Lista zapisków", style: { ...scroll, flex: narrow ? "0 0 auto" : "0 0 38%", maxHeight: narrow ? "38%" : "none", borderRight: narrow ? 0 : `2px solid ${E.ink}`, borderBottom: narrow ? `2px solid ${E.ink}` : 0 }, children: L.map(item) }),
+                h.jsx("div", { "aria-label": "Lista zapisków", style: { ...scroll, flex: narrow ? "0 0 auto" : "0 0 38%", maxHeight: narrow ? "38%" : "none", borderRight: narrow ? 0 : `2px solid ${E.ink}`, borderBottom: narrow ? `2px solid ${E.ink}` : 0, background: "#3a3344" }, children: L.map(item) }),
                 h.jsxs("div", {
                   "aria-label": "Tekst zapiski",
-                  style: { ...scroll, flex: "1 1 auto", padding: "12px 14px" },
+                  style: { ...scroll, flex: "1 1 auto", padding: "12px 14px", background: "#20152e" },
                   children: [
                     h.jsx("div", { style: { fontSize: 15, fontWeight: 700, color: E.gold, marginBottom: 4 }, children: sel.title }),
                     sel.where ? h.jsx("div", { style: { fontSize: 12, color: E.dim, marginBottom: 8 }, children: sel.where }) : null,

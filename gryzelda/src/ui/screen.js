@@ -78,6 +78,7 @@ api.Qf = function Qf() {
     [nn, Ba] = useState(0),
     [godAsk, setGodAsk] = useState(!1),
     [godPw, setGodPw] = useState(""),
+    [godHave, setGodHave] = useState(() => api.godUnlocked()),
     [godHot, setGodHot] = useState(() => api.godOpen()),
     [godBad, setGodBad] = useState(""),
     godTap = useRef({ n: 0, at: 0 }),
@@ -633,7 +634,7 @@ api.Qf = function Qf() {
     Fa = Math.max(1, Math.floor(Math.min(Math.max(240, qn.w), Math.max(200, qn.h)) / 180)),
     Us = Math.ceil(Math.max(240, qn.w) / Fa),
     Zs = Math.ceil(Math.max(200, qn.h) / Fa),
-    he = api.Kh(Math.max(240, qn.w), Math.max(200, qn.h), Xf || $f ? Math.round(Math.max(200, qn.h) * api.FS_LIFT) : 0),
+    he = api.Kh(Math.max(240, qn.w), Math.max(200, qn.h), Xf || $f ? api.fsLiftPx() : 0),
     Ua = Math.ceil((he.top.y + he.top.h + 4) / Fa),
     Qs = Math.ceil((he.top.w / 2 + 4) / Fa),
     $s = Xo ? Math.ceil((he.joy.s * 0.6) / Fa) : 8;
@@ -2595,11 +2596,13 @@ api.Qf = function Qf() {
       });
   let pokeTitle = () => {
       if (godAsk) return;
-      if (godHot) {
+      if (godHave) {
         let g0 = godTap.current;
         if (++g0.n >= 3) {
           g0.n = 0;
-          let msg = "Tryb boga już jest włączony. W grze: Menu, Postać, sekcja Tryb boga.";
+          let msg = godHot
+            ? "Tryb boga już jest włączony. Wyłączysz go w Menu → Opcje, a w zakładce Postać są narzędzia."
+            : "Tryb boga jest wyłączony. Włączysz go z powrotem w Menu → Opcje.";
           M === "menu" ? q(msg) : p && (api.ne(p, msg, 3.2), xt());
         }
         return;
@@ -2611,7 +2614,9 @@ api.Qf = function Qf() {
     sealTitle = () => {
       if (api.godMatch(godPw)) {
         (api.godUnlock(),
+          api.godSetOn(!0),
           u.current && api.godBind(u.current),
+          setGodHave(!0),
           setGodHot(!0),
           setGodAsk(!1),
           setGodPw(""),
@@ -5084,6 +5089,49 @@ api.Qf = function Qf() {
                                     ],
                                   }),
                                 ),
+                                godHave &&
+                                  Ee(
+                                    "Tryb boga",
+                                    (0, api.h.jsxs)(api.h.Fragment, {
+                                      children: [
+                                        (0, api.h.jsxs)("div", {
+                                          style: { ...yn, gridTemplateColumns: "minmax(0,1fr) auto" },
+                                          children: [
+                                            (0, api.h.jsx)("div", {
+                                              style: { ...Kt, fontSize: 14, fontFamily: M2 },
+                                              children: "Debugger",
+                                            }),
+                                            (0, api.h.jsx)("button", {
+                                              "aria-label": "Tryb boga",
+                                              style: {
+                                                ...Rn(godHot),
+                                                minHeight: 44,
+                                                minWidth: 72,
+                                                margin: 0,
+                                                padding: "6px 10px",
+                                                fontFamily: M2,
+                                              },
+                                              onClick: () => {
+                                                let on = !godHot;
+                                                (api.godSetOn(on),
+                                                  setGodHot(on),
+                                                  p && api.godBind(p),
+                                                  u.current && api.godBind(u.current),
+                                                  p && api.fe(p),
+                                                  xt());
+                                              },
+                                              children: godHot ? "W\u0141." : "WY\u0141.",
+                                            }),
+                                          ],
+                                        }),
+                                        Qe(
+                                          godHot
+                                            ? "Włączony: narzędzia są w zakładce Postać. Wyłączenie działa jak gra bez debuggera."
+                                            : "Wyłączony: punkty i radio jak w zwykłej grze. Włączysz go z powrotem tym przyciskiem.",
+                                        ),
+                                      ],
+                                    }),
+                                  ),
                                 Ee(
                                   "Zapis",
                                   (0, api.h.jsxs)(api.h.Fragment, {

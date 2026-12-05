@@ -1070,10 +1070,20 @@ api.Lh = function Lh(e, t, n, i, a) {
   return (u > 1 && ((r /= u), (s /= u)), u < 0.12 && ((r = 0), (s = 0)), [r, s]);
 };
 
-/* v1.5.6c: na pełnym ekranie joystick i przyciski idą wyżej o lift px (FS_LIFT = 14% wysokości), żeby kciuki nie wisiały
-   na samej krawędzi; bez pełnego ekranu lift = 0 (dolny pasek telefonu i tak robi margines). */
-/* v1.5.6e: wyżej (22% wysokości), bo na pełnym ekranie kciuki wciąż były za nisko */
-api.FS_LIFT = 0.22;
+/* v1.5.6c/e: na pełnym ekranie był duży lift (do 22% wysokości), kciuki lądowały za wysoko.
+   v1.6.1c: odstęp od dolnej krawędzi ≈ 1 cm (max 1,5 cm, jednostka CSS 96 dpi).
+   Bez pełnego ekranu lift = 0; bezpieczny obszar i tak jest w paddingu nakładki. */
+api.CM_PX = 96 / 2.54;
+api.FS_GAP_CM = 1;
+api.FS_GAP_CM_MAX = 1.5;
+api.FS_LIFT = 0; /* zostawione, żeby stare odwołania nie brały 22% wysokości */
+api.fsGapPx = function fsGapPx() {
+  let cm = api.CM_PX;
+  return Math.round(Math.min(cm * api.FS_GAP_CM_MAX, Math.max(cm * api.FS_GAP_CM, 14)));
+};
+api.fsLiftPx = function fsLiftPx() {
+  return Math.max(0, api.fsGapPx() - 14);
+};
 api.Kh = function Kh(e, t, lift = 0) {
   t = t - lift;
   let n = Math.min(e, t + lift),
