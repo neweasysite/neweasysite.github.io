@@ -2944,12 +2944,7 @@ api.Qf = function Qf() {
                               }),
                           ],
                         }),
-                        (0, api.h.jsx)("button", {
-                          "aria-label": fd,
-                          style: el,
-                          onClick: Fs,
-                          children: Yn ? "\u2921" : "\u26F6",
-                        }),
+                        /* v1.6.1b: pełny ekran tylko w Menu → Opcje (i na ekranie tytułu), nie na górnym HUD */
                       ],
                     }),
                     /* v1.5.6c: szybkie eliksiry nie zasłaniają HUD-u, komunikatów ani okienek: na dotyku stoją pionowo nad
@@ -5054,9 +5049,11 @@ api.Qf = function Qf() {
                                             children: "Pe\u0142ny ekran",
                                           }),
                                           (0, api.h.jsx)("button", {
+                                            "aria-label": fd,
                                             style: {
                                               ...Rn(Yn),
                                               minHeight: 44,
+                                              minWidth: 72,
                                               margin: 0,
                                               padding: "6px 10px",
                                             },

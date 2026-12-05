@@ -105,7 +105,8 @@ api.zapiskiView = function zapiskiView(e, E, close, rerender) {
         onClick: () => ((api.zapSel = q.id), rerender && rerender()),
         style: {
           display: "block", width: "100%", textAlign: "left", margin: 0, padding: "8px 10px", minHeight: 44, border: 0, cursor: "pointer",
-          background: sel && q.id === sel.id ? E.panel2 : "transparent", color: E.text, borderBottom: `1px solid ${E.ink}`, fontSize: 14, lineHeight: "18px",
+          background: sel && q.id === sel.id ? E.panel2 : "transparent", color: E.text, borderBottom: `1px solid ${E.ink}`,
+          fontFamily: "inherit", fontSize: 14, lineHeight: "18px", fontWeight: 400,
         },
         children: [
           h.jsx("span", { style: { color: q.kind === "rys" ? "#ff9a6a" : E.gold, marginRight: 6, fontWeight: 700 }, children: icon(q) }),
@@ -127,7 +128,7 @@ api.zapiskiView = function zapiskiView(e, E, close, rerender) {
           style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "10px 12px", background: E.panel, flexShrink: 0 },
           children: [
             h.jsx("div", { style: { fontSize: 16, fontWeight: 700, color: E.gold, letterSpacing: "0.06em" }, children: "\u25A4 ZAPISKI \u00B7 " + L.length }),
-            h.jsx("button", { type: "button", "aria-label": "Zamknij Zapiski", onClick: close, style: { margin: 0, minHeight: 44, minWidth: 44, padding: "4px 12px", fontSize: 14, background: E.wood, color: E.text, border: 0, boxShadow: `0 0 0 2px ${E.ink}` }, children: "Zamknij \u2715" }),
+            h.jsx("button", { type: "button", "aria-label": "Zamknij Zapiski", onClick: close, style: { margin: 0, minHeight: 44, minWidth: 44, padding: "4px 12px", fontSize: 14, fontFamily: "inherit", fontWeight: 400, background: E.wood, color: E.text, border: 0, boxShadow: `0 0 0 2px ${E.ink}` }, children: "Zamknij \u2715" }),
           ],
         }),
         L.length
