@@ -4340,7 +4340,22 @@ api.Qf = function Qf() {
                                       ],
                                     }),
                                   ),
-                                p.spec && Ee("Specjalizacja", Qe(api.tp[p.spec])),
+                                p.spec &&
+                                  Ee(
+                                    "Specjalizacja",
+                                    (0, api.h.jsxs)(api.h.Fragment, {
+                                      children: [
+                                        (0, api.h.jsx)("div", {
+                                          style: { ...Kt, fontFamily: M2 },
+                                          children: (api.specInfo(p) || {}).title,
+                                        }),
+                                        (0, api.h.jsx)("div", {
+                                          style: { fontFamily: M2, fontSize: 13, lineHeight: "18px", color: E.faint },
+                                          children: (api.specInfo(p) || {}).desc,
+                                        }),
+                                      ],
+                                    }),
+                                  ),
                                 p.lvl < 5 &&
                                   Ee(
                                     "Specjalizacja",

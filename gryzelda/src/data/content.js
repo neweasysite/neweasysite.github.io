@@ -1549,6 +1549,16 @@ api.initData = function initData() {
       burzowa:
         "Dla Kostura Iskier i Burzy: pociski przeskakuj\u0105 dalej, mana wraca szybciej. S\u0142absza bez kostur\xF3w.",
     }),
+    /* v1.6.1b: po wyborze pokaż nazwę i prawdziwy bonus, nie tekst-poradę z api.tp */
+    (api.specInfo = (e) => {
+      if (!e || !e.spec) return null;
+      let s = Object.values(api.gf)
+        .flat()
+        .find((m) => m.id === e.spec);
+      return s
+        ? { id: s.id, name: s.name, desc: s.desc, title: "Wybrana specjalizacja: " + s.name }
+        : null;
+    }),
     (api.Ck = [
       {
         k: "str",
