@@ -75,6 +75,8 @@ api.Qf = function Qf() {
     [qn, d2] = useState({ w: 800, h: 450 }),
     [Xf, qi] = useState(!1),
     [Yf, c2] = useState(0),
+    /* v1.6.1e: ramka visual viewport (offset + rozmiar), żeby górny HUD nie wychodził za ekran w poziomie na telefonie */
+    [vb, setVb] = useState({ x: 0, y: 0, w: 0, h: 0 }),
     [nn, Ba] = useState(0),
     [godAsk, setGodAsk] = useState(!1),
     [godPw, setGodPw] = useState(""),
@@ -134,14 +136,25 @@ api.Qf = function Qf() {
     (rt(m), (c.current = api.$n(api.oe, api.de)));
     let I = ed.current,
       A = () => {
+        try {
+          if (!/jsdom/i.test((window.navigator && window.navigator.userAgent) || "")) window.scrollTo(0, 0);
+        } catch {}
         let $ = window.visualViewport,
+          fs = !!document.fullscreenElement,
           re = $ ? $.height : window.innerHeight,
-          We = n.current,
-          nt =
-            We && !document.fullscreenElement
-              ? Math.max(0, We.getBoundingClientRect().top + window.scrollY)
-              : 0;
-        (c2(Math.max(240, Math.floor(re - nt))), I && d2({ w: I.clientWidth, h: I.clientHeight }));
+          rw = $ ? $.width : window.innerWidth,
+          ox = fs ? 0 : $ ? Math.round($.offsetLeft || 0) : 0,
+          oy = fs ? 0 : $ ? Math.round($.offsetTop || 0) : 0,
+          box = { x: ox, y: oy, w: Math.max(1, Math.floor(rw)), h: Math.max(1, Math.floor(re)) };
+        /* wysokość = faktycznie widoczny ekran, bez sztucznego min. 240 px (w poziomie na telefonie
+           wciskało górny HUD poza kadr) i bez odejmowania document offset: skorupa jest position:fixed do visual viewport */
+        c2((prev) => (prev === box.h ? prev : box.h));
+        setVb((prev) => (prev.x === box.x && prev.y === box.y && prev.w === box.w && prev.h === box.h ? prev : box));
+        if (I) {
+          let nw = I.clientWidth,
+            nh = I.clientHeight;
+          d2((prev) => (prev.w === nw && prev.h === nh ? prev : { w: nw, h: nh }));
+        }
       },
       J = document.documentElement,
       K = document.body,
@@ -167,13 +180,21 @@ api.Qf = function Qf() {
       V = () => {
         document.hidden && mn();
       };
+    let Ce = window.visualViewport,
+      ori = () => {
+        A();
+        setTimeout(A, 50);
+        setTimeout(A, 250);
+        setTimeout(A, 600);
+      };
     (document.addEventListener("fullscreenchange", B),
       window.addEventListener("blur", U),
       document.addEventListener("visibilitychange", V),
       window.addEventListener("resize", A),
-      window.addEventListener("orientationchange", A));
-    let Ce = window.visualViewport;
-    (Ce && Ce.addEventListener("resize", A), A());
+      window.addEventListener("orientationchange", ori));
+    (Ce && Ce.addEventListener("resize", A),
+      Ce && Ce.addEventListener("scroll", A),
+      A());
     let Ge = null;
     try {
       ((Ge = new ResizeObserver(A)), I && Ge.observe(I));
@@ -183,8 +204,9 @@ api.Qf = function Qf() {
     return () => {
       (Ge && Ge.disconnect(),
         window.removeEventListener("resize", A),
-        window.removeEventListener("orientationchange", A),
+        window.removeEventListener("orientationchange", ori),
         Ce && Ce.removeEventListener("resize", A),
+        Ce && Ce.removeEventListener("scroll", A),
         window.removeEventListener("blur", U),
         document.removeEventListener("visibilitychange", V),
         document.removeEventListener("fullscreenchange", B),
@@ -2459,7 +2481,7 @@ api.Qf = function Qf() {
     Bh = Math.round(Math.min(108, Math.max(78, Ys * 0.24))),
     Gh = Math.round(Math.min(66, Math.max(52, Ys * 0.15))),
     Fh = 40 * Nn,
-    L2 = Yf > 0 ? Yf + "px" : "100dvh",
+    L2 = (vb.h || Yf) > 0 ? (vb.h || Yf) + "px" : "100svh",
     K2 = { ...Ti, minHeight: 44, padding: "8px 12px", fontSize: 14, whiteSpace: "nowrap" },
     fd = Yn ? "Zamknij pe\u0142ny ekran" : "Graj na pe\u0142nym ekranie",
     Yi = (m, I) => ({
@@ -2756,10 +2778,14 @@ api.Qf = function Qf() {
   return (0, api.h.jsx)("div", {
     ref: n,
     style: {
-      position: Yn ? "fixed" : "relative",
-      inset: Yn ? 0 : void 0,
-      zIndex: Yn ? 1e3 : void 0,
-      width: Yn ? "100vw" : "100%",
+      /* v1.6.1e: zawsze przyklejona do visual viewport — w poziomie na telefonie pasek przeglądarki
+         przesuwał kadr i górne przyciski (Dziennik, Zapiski, Menu) wychodziły poza ekran */
+      position: "fixed",
+      top: vb.y || 0,
+      left: vb.x || 0,
+      inset: void 0,
+      zIndex: Yn ? 1e3 : 1,
+      width: vb.w > 0 ? vb.w + "px" : Yn ? "100vw" : "100%",
       height: L2,
       overflow: "hidden",
       background: "#0c0816",
@@ -2881,6 +2907,7 @@ api.Qf = function Qf() {
                         display: "flex",
                         gap: 6,
                         pointerEvents: "auto",
+                        zIndex: 6,
                       },
                       children: [
                         (0, api.h.jsxs)("button", {
