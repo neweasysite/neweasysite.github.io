@@ -279,7 +279,12 @@ function build82() {
   set(z, 5, 6, "B");
   set(z, 9, 6, "B");
   z.npcs = [{ id: "halszka", tx: 7, ty: 3 }];
-  z.items.push({ kind: "notka", tx: 11, ty: 8, id: "n_sklep" }, { kind: "notka", tx: 3, ty: 8, id: "n_sklep2" });
+  z.items.push(
+    { kind: "notka", tx: 11, ty: 8, id: "n_sklep" },
+    { kind: "notka", tx: 3, ty: 8, id: "n_sklep2" },
+    /* v1.6.1d: zgięta rura leży za ladą, od strony ściany — wejście bez rozbijania czegokolwiek */
+    { kind: "rura", tx: 11, ty: 1, id: "rura_82" },
+  );
   return z;
 }
 function build83() {

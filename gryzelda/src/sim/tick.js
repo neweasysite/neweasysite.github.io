@@ -287,6 +287,10 @@ api.yh = function yh(e, t, n) {
     let d = Math.hypot(api.Y(l.tx) - e.px, api.Y(l.ty) - e.py);
     d < w && ((w = d), (e.near = { kind: "toggle", id: l.tx + ":" + l.ty }));
   }
+  if (api.phoneNear) {
+    let ph = api.phoneNear(e, w);
+    ph && ((w = ph.d), (e.near = ph));
+  }
   if (t.talk)
     if (((t.talk = !1), e.near && e.near.kind === "npc"))
       if (e.near.id === "kot")
@@ -303,6 +307,7 @@ api.yh = function yh(e, t, n) {
       let l = i.levers.find((d) => d.flag === (e.near ? e.near.id : ""));
       l && api.Vp(e, l.tx, l.ty);
     } else if (e.near && e.near.kind === "toggle") api.flipToggle(e, e.near.id);
+    else if (e.near && e.near.kind === "phone") api.phoneAnswer && api.phoneAnswer(e, e.near);
     else if (!e.near) {
       let puzzle = api.clipBlockedByPuzzle ? api.clipBlockedByPuzzle(e) : e.blocks.length > 0;
       puzzle && api.$p(e);
@@ -330,7 +335,7 @@ api.yh = function yh(e, t, n) {
   {
     let l = e.weapon,
       d =
-        l === "miecz" || l === "eskalacja" || l === "zaglada"
+        api.isMelee(l)
           ? e.skills.fury > 0
           : l === "luk" || l === "kusza" || l === "iskry" || l === "burza"
             ? e.skills.seria > 0
@@ -346,8 +351,8 @@ api.yh = function yh(e, t, n) {
       let C = e.weapon;
       if (
         ((e.atkMax = e.atkT =
-          C === "miecz" || C === "eskalacja" ? 0.22 : C === "zaglada" ? 0.3 : C === "kusza" ? 0.3 : 0.26),
-        C === "miecz" || C === "eskalacja" || C === "zaglada")
+          C === "miecz" || C === "eskalacja" || C === "rura" ? 0.22 : C === "zaglada" ? 0.3 : C === "kusza" ? 0.3 : 0.26),
+        api.isMelee(C))
       )
         ((e.swing = C === "zaglada" ? 0.3 : 0.22), e.swingId++, api.G(e, "swing"));
       else if (C === "spinacz")
@@ -618,13 +623,13 @@ api.yh = function yh(e, t, n) {
     M = e.py - 2 + e.fy * (e.weapon === "zaglada" ? 16 : 13),
     j = e.weapon === "zaglada" ? 15 : 11;
   if (b) {
-    let l = api.Mi(e, e.weapon === "zaglada" || e.weapon === "eskalacja" ? e.weapon : "miecz");
+    let l = api.Mi(e, api.isMelee(e.weapon) ? e.weapon : "miecz");
     for (let d of e.enemies)
       d.alive &&
         d.hitId !== e.swingId &&
         Math.abs(d.x - x) < j + 6 &&
         Math.abs(d.y - M) < j + 6 &&
-        ((d.hitId = e.swingId), api.gi(e, d, l, e.fx, e.fy));
+        ((d.hitId = e.swingId), api.gi(e, d, l, e.fx, e.fy, !0));
     e.boss &&
       !e.f.boss &&
       e.boss.hitId !== e.swingId &&
@@ -893,6 +898,14 @@ api.yh = function yh(e, t, n) {
       l.pinT -= n;
       l.vx = 0;
       l.vy = 0;
+      continue;
+    }
+    if (l.staggerT > 0) {
+      l.staggerT -= n;
+      l.vx = 0;
+      l.vy = 0;
+      l.inv = Math.max(0, l.inv - n);
+      l.t += n;
       continue;
     }
     if (e.god && e.god.veil) {

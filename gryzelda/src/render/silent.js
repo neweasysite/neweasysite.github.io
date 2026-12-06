@@ -270,6 +270,14 @@ api.Si = function Si(c, t, n, i, a) {
   let b = Math.round(Math.sin((a || 0) * 3));
   if (t === "apteczka") return (o(c, "#1b1424", n - 6, i - 5 + b, 12, 10), o(c, "#e8e8e0", n - 5, i - 4 + b, 10, 8), o(c, "#c02a2a", n - 1, i - 3 + b, 2, 6), o(c, "#c02a2a", n - 4, i - 1 + b, 8, 2));
   if (t === "plan") return (o(c, "#1b1424", n - 7, i - 5 + b, 14, 10), o(c, "#d8d0b0", n - 6, i - 4 + b, 12, 8), o(c, "#8a8478", n - 6, i - 1 + b, 12, 1), o(c, "#8a8478", n - 1, i - 4 + b, 1, 8), o(c, "#c02a2a", n + 2, i - 3 + b, 2, 2));
+  if (t === "rura")
+    return (
+      o(c, "#1b1424", n - 7, i - 3 + b, 14, 8),
+      o(c, "#6a6a62", n - 6, i - 1 + b, 10, 2),
+      o(c, "#9a9a92", n - 6, i - 2 + b, 10, 1),
+      o(c, "#8a4a2a", n + 3, i - 2 + b, 3, 5),
+      o(c, "#5a4a3a", n + 4, i + 2 + b, 2, 2)
+    );
   return prevSi(c, t, n, i, a);
 };
 

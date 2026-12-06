@@ -426,6 +426,61 @@ api.Jp = function Jp(e, t, n, i, a, r, s, u) {
       ));
     return;
   }
+  if (t === "rura") {
+    /* v1.6.1d: zgięta stalowa rura w stylu Silent Hill (rdza, zagięcie 90°) */
+    let st = "#6a6a62",
+      hi = "#9a9a92",
+      rs = "#8a4a2a",
+      dk = "#3a3230";
+    if (y) {
+      if (s === 2) {
+        (api.o(e, dk, n, i, 2, 2),
+          api.o(e, st, n + 2, i, 8, 2),
+          api.o(e, hi, n + 2, i, 8, 1),
+          api.o(e, rs, n + 9, i - 1, 2, 4),
+          api.o(e, st, n + 9, i + 2, 2, 5));
+        return;
+      }
+      if (s === 3) {
+        (api.o(e, dk, n, i, 2, 2),
+          api.o(e, st, n, i + 2, 2, 8),
+          api.o(e, hi, n, i + 2, 1, 8),
+          api.o(e, rs, n - 1, i + 9, 4, 2),
+          api.o(e, st, n + 2, i + 9, 5, 2));
+        return;
+      }
+      (api.o(e, st, n, i - 9, 2, 9),
+        api.o(e, hi, n, i - 9, 1, 8),
+        api.o(e, rs, n - 1, i - 10, 4, 2),
+        api.o(e, st, n + 2, i - 10, 5, 2),
+        api.o(e, dk, n, i, 2, 2));
+      return;
+    }
+    if (f) {
+      let S = c > 0 ? n + 3 : n - 11,
+        headX = c > 0 ? n + 11 : n - 4;
+      (api.o(e, dk, n, i, 2, 2),
+        api.o(e, st, S, i, 8, 2),
+        api.o(e, hi, S, i, 8, 1),
+        api.o(e, rs, headX, i - 1, 2, 4),
+        api.o(e, st, headX, i + 2, 2, 5));
+      return;
+    }
+    if (s === 0 || s === 1) {
+      (api.o(e, st, n, i - 9, 2, 9),
+        api.o(e, hi, n, i - 9, 1, 8),
+        api.o(e, rs, n - 1, i - 10, 4, 2),
+        api.o(e, st, n + 2, i - 10, 5, 2),
+        api.o(e, dk, n, i, 2, 2));
+      return;
+    }
+    (api.o(e, dk, n, i, 2, 2),
+      api.o(e, st, n, i + 2, 2, 8),
+      api.o(e, hi, n, i + 2, 1, 8),
+      api.o(e, rs, n - 1, i + 9, 4, 2),
+      api.o(e, st, n + 2, i + 9, 5, 2));
+    return;
+  }
   if (t === "miecz") {
     if (y) {
       if (s === 1) {

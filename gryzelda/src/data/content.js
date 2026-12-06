@@ -1497,8 +1497,15 @@ api.initData = function initData() {
         aff: "",
         cd: 0.45,
       },
+      rura: {
+        name: "Zgięta Rura",
+        desc: "Wygięta stalowa rura ze sklepu w Cichych Wzgórzach. Cios wręcz, mocniejszy odrzut mopków.",
+        aff: "war",
+        cd: 0.42,
+      },
     }),
-    (api.Cf = ["miecz", "luk", "kusza", "iskry", "burza", "eskalacja", "zaglada", "spinacz"]),
+    (api.Cf = ["miecz", "luk", "kusza", "iskry", "burza", "eskalacja", "zaglada", "spinacz", "rura"]),
+    (api.isMelee = (w) => w === "miecz" || w === "eskalacja" || w === "zaglada" || w === "rura"),
     /* v1.6.1d: nazwa broni na przycisku zmiany – do dwóch linii, czcionka tak, żeby zmieściła się w kółku */
     (api.weaponHud = function weaponHud(name, size) {
       let n = String(name || "Broń").trim(),
@@ -1839,9 +1846,7 @@ api.initData = function initData() {
       n = Math.min(0.22, e.st.dex * 0.012),
       i = Math.max(0.28, t - n);
     return (
-      e.spec === "berserk" &&
-        (e.weapon === "miecz" || e.weapon === "eskalacja" || e.weapon === "zaglada") &&
-        (i *= 0.9),
+      e.spec === "berserk" && api.isMelee(e.weapon) && (i *= 0.9),
       i
     );
   }),

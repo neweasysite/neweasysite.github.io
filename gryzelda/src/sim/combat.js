@@ -3,7 +3,41 @@
    Nazwy wewnętrzne zostały po minifikacji — logika jest ta sama co w oryginalnej paczce. */
 import { api } from "../runtime/api.js";
 
-api.gi = function gi(e, t, n, i, a) {
+/* v1.6.1d: odrzut wręcz ~1 kafelek, z kolizją ścian; rura trochę mocniej. */
+api.KNOCK_DIST = 16;
+api.KNOCK_DIST_RURA = 22;
+api.KNOCK_STAGGER = 0.4;
+api.KNOCK_STAGGER_RURA = 0.55;
+api.knockSkip = {
+  king: 1, nest: 1, golem: 1, lich: 1, audit: 1, phantom: 1, morok: 1, stamper: 1, reklamator: 1,
+};
+api.knockDist = (w) => (w === "rura" ? api.KNOCK_DIST_RURA : api.KNOCK_DIST);
+api.knockStagger = (w) => (w === "rura" ? api.KNOCK_STAGGER_RURA : api.KNOCK_STAGGER);
+api.knockback = function knockback(e, t, dx, dy, dist, stagger) {
+  if (!e || !t || !t.alive || api.knockSkip[t.kind]) return 0;
+  let m = Math.hypot(dx, dy) || 1,
+    sx = dx / m,
+    sy = dy / m,
+    r = t.kind === "bat" ? 4 : 5,
+    moved = 0,
+    max = dist == null ? api.KNOCK_DIST : dist;
+  for (let k = 0; k < max; k++) {
+    let ox = t.x,
+      oy = t.y;
+    api.Ye(e, t, sx, sy, r);
+    let got = Math.hypot(t.x - ox, t.y - oy);
+    if (got < 0.2) break;
+    moved += got;
+  }
+  ((t.staggerT = Math.max(t.staggerT || 0, stagger == null ? api.KNOCK_STAGGER : stagger)),
+    (t.vx = 0),
+    (t.vy = 0),
+    (t.windT = 0),
+    (t.lungeT = 0));
+  return moved;
+};
+
+api.gi = function gi(e, t, n, i, a, melee) {
   if (t.inv > 0.05) return;
   let r = api.Vo(e.lvl, t.lvl);
   if (Math.random() > api.$k(e, t.lvl)) {
@@ -50,6 +84,7 @@ api.gi = function gi(e, t, n, i, a) {
     api.Ne(e, t.x, t.y - 12, (u ? "!" : "") + f, u ? "#ffd84a" : "#ffffff"),
     api.se(e, t.x, t.y, u ? "#ffd84a" : "#ffffff", u ? 10 : 5, 70, 0.3),
     api.G(e, u ? "crit" : "hit"),
+    melee && api.knockback(e, t, i, a, api.knockDist(e.weapon), api.knockStagger(e.weapon)),
     t.kind === "king" && !t.split && t.hp <= t.maxHp / 2)
   ) {
     t.split = !0;
@@ -415,7 +450,7 @@ api.Mi = function Mi(e, t) {
   return (
     t === "spinacz"
       ? (i = 0)
-      : t === "miecz" || t === "eskalacja"
+      : t === "miecz" || t === "eskalacja" || t === "rura"
       ? (i = 1 + n.str * 0.55)
       : t === "zaglada"
         ? (i = (3 + n.str * 0.8) * 2.1)
@@ -427,7 +462,7 @@ api.Mi = function Mi(e, t) {
             ? (i = 1 + n.mnd * 0.6)
             : (i = 1.5 + n.mnd * 0.7),
     api.jn[t].aff === e.look.cls && (i *= 1.2),
-    (t === "miecz" || t === "eskalacja" || t === "zaglada") && e.spec === "berserk" && (i *= 1.3),
+    api.isMelee(t) && e.spec === "berserk" && (i *= 1.3),
     t === "eskalacja" && (i *= 1.35),
     (t === "luk" || t === "kusza") && e.spec === "snajper" && (i *= 1.15),
     (i *= 1 + 0.15 * api.Dp(e)),

@@ -138,6 +138,11 @@ api.pickExtra = function pickExtra(e, l) {
     ((e.f.planCW = !0), (e.dirty = !0), (e.layerDirty = !0), api.G(e, "item"));
     return say(e, "Plan Cichych Wzgórz! Ktoś zaznaczył czerwonym długopisem drzwi, które nie chcą się otworzyć. Minimapa w mieście pokazuje teraz ulice i czerwone krzyżyki.", 5);
   }
+  if (l.kind === "rura") {
+    e.weapons.indexOf("rura") < 0 && e.weapons.push("rura");
+    ((e.weapon = "rura"), (e.dirty = !0), api.G(e, "item"));
+    return say(e, "Zgięta rura. Ciężka, zimna, trochę za krótka na instalację, dobra na mopki. Zmiana broni tym samym przyciskiem co zwykle.", 4);
+  }
   return prevPick && prevPick(e, l);
 };
 
@@ -694,10 +699,10 @@ function patchAudio() {
 api.cwPatchAudio = patchAudio;
 /* v1.5.6b: do drzwi i przedmiotów się nie mówi. Przycisk akcji: „Mów” tylko przy ludziach (i duchach),
    „Użyj” przy drzwiach, dźwigniach, kasie, zegarze; „Sprawdź” przy słupkach, wnioskach, tablicach; kot: „Pogłaszcz”. */
-const VERB_PREFIX = [["klasowka_", "Rozwiąż"], ["cymbalki_", "Zagraj"], ["karty_", "Ułóż"], ["szuflada_", "Otwórz"], ["zamek_", "Użyj"], ["zegar_2", "Sprawdź"], ["zegar_96", "Sprawdź"], ["drzwi_", "Użyj"], ["kasa_", "Użyj"], ["zegar_", "Użyj"], ["form_", "Sprawdź"], ["slupek_", "Sprawdź"], ["tablica_", "Sprawdź"], ["notes_", "Sprawdź"], ["budka_", "Użyj"], ["skrzynka_", "Sprawdź"]];
+const VERB_PREFIX = [["klasowka_", "Rozwiąż"], ["cymbalki_", "Zagraj"], ["karty_", "Ułóż"], ["szuflada_", "Otwórz"], ["zamek_", "Użyj"], ["zegar_2", "Sprawdź"], ["zegar_96", "Sprawdź"], ["drzwi_", "Użyj"], ["kasa_", "Użyj"], ["zegar_", "Użyj"], ["form_", "Sprawdź"], ["slupek_", "Sprawdź"], ["tablica_", "Sprawdź"], ["notes_", "Sprawdź"], ["budka_", "Odbierz"], ["skrzynka_", "Sprawdź"]];
 api.objVerb = (id) => { id = String(id || ""); for (const [p, v] of VERB_PREFIX) if (id.indexOf(p) === 0) return v; return null; };
-api.nearVerb = (n) => (!n ? "" : n.kind === "lever" || n.kind === "toggle" ? "Użyj" : n.id === "kot" ? "Pogłaszcz" : api.objVerb(n.id) || "Mów");
-api.nearLabel = (n) => (!n ? "" : n.kind === "lever" || n.kind === "toggle" ? "Użyj dźwigni" : n.id === "kot" ? "Pogłaszcz kota" : (api.objVerb(n.id) || "Mów") + ": " + api.Zn[n.id]);
+api.nearVerb = (n) => (!n ? "" : n.kind === "phone" ? "Odbierz" : n.kind === "lever" || n.kind === "toggle" ? "Użyj" : n.id === "kot" ? "Pogłaszcz" : api.objVerb(n.id) || "Mów");
+api.nearLabel = (n) => (!n ? "" : n.kind === "phone" ? "Odbierz telefon" : n.kind === "lever" || n.kind === "toggle" ? "Użyj dźwigni" : n.id === "kot" ? "Pogłaszcz kota" : (api.objVerb(n.id) || "Mów") + ": " + api.Zn[n.id]);
 /* faza dzwonienia budek: cykl 5 s, dwa dzwonki „drrr” po 0,4 s (od 0 i od 0,6 s). Dźwięk startuje dokładnie
    z początkiem dzwonka i trwa tyle, ile napis DRRR nad budką (api.phoneBurst wspólne dla dźwięku i rysunku) */
 api.phoneRingPhase = (e) => ((e.time || 0) % 5 + 5) % 5;
@@ -705,7 +710,58 @@ api.phoneBurst = (e) => {
   let ph = api.phoneRingPhase(e);
   return ph < 0.4 ? 0 : ph >= 0.6 && ph < 1 ? 1 : -1;
 };
-api.phoneRinging = (e) => api.phoneBurst(e) >= 0;
+api.PHONE_COOLDOWN = 28;
+/* v1.6.1d: po odebraniu budka milczy przez 28 s, potem znów dzwoni */
+api.phoneMuted = (e) => !!(e && e.f && (e.f.phoneMuteT || 0) > (e.time || 0));
+api.phoneRinging = (e) => !api.phoneMuted(e) && api.phoneBurst(e) >= 0;
+api.phoneCallable = (e) => !!(e && !api.phoneMuted(e));
+api.PHONE_LINES = [
+  "Halo? … — …szsz… Gryzeldo. Słyszę, jak oddychasz do słuchawki. Nie odkładaj. Po drugiej stronie szyby ktoś już stoi i czeka, aż pójdziesz dalej we mgłę.",
+  "Halo? … — …krr… Numer, który wykręciłaś, nie istnieje od lutego. Mimo to połączenie doszło. Głos śmieje się bez ust i pyta, czy Filip jeszcze woła taty.",
+  "Halo? … — …szsz… Tu centrala Cichych Wzgórz. Twoje zgłoszenie przyjęto. Kolejka wynosi zero osób, bo wszystkie już wyszły z domu i nie wróciły. Proszę czekać. Czekamy my.",
+  "Halo? … — Cicho. Słychać tylko oddech i stukot jak po rurach. Potem szept: „Nie skręcaj w ulicę, której nie ma na planie. Tam mgła uczy imion na pamięć”.",
+  "Halo? … — …krr… Dzień dobry, tu budka, z której dzwonisz. Słuchawka jest ciepła, bo ktoś trzymał ją przed tobą i nie odszedł daleko. Możesz jeszcze poczuć odcisk kciuka na bakelicie.",
+  "Halo? … — …szsz… Pani Gryzeldo? Tu radio, tylko że z drugiej strony. Szum, który słyszysz przy potworach, to nie zakłócenia. To ktoś próbuje powiedzieć ci drogę do domu. Nie idź za nim.",
+  "Halo? … — Głos dziecka, prawie jak Filip, tylko za daleko od ust: „Pani z mieczem. Jak zobaczysz tatę, nie mów mu, że dzwoniłam. Mgła słucha rozmów”.",
+  "Halo? … — …krr… Połączenie międzynarodowe. Numer abonenta: twoje imię wspak. Cisza, potem: „Wróć do Rogatek, zanim tablica przywita kogoś innego twoim charakterem pisma”.",
+  "Halo? … — Słychać dzwonek szkolny i śmiech za murem. Głos woźnego, ale bez ciała: „Przerwa się skończyła. Kto został na korytarzu, zostaje na zawsze. Drzwi nr 0 już się zamykają”.",
+  "Halo? … — …szsz… Dziękuję za odebranie. Twoja obecność potwierdzona. Proszę nie odkładać słuchawki, dopóki nie usłyszysz swojej własnej odpowiedzi. Zaraz ją powiesz. Zaraz.",
+];
+const phoneNb = (t) =>
+  String(t || "")
+    .replace(/(^|[\s(„])([aiouwzAIOUWZ]) /g, "$1$2\u00A0")
+    .replace(/(^|[\s(„])([aiouwzAIOUWZ]) /g, "$1$2\u00A0");
+api.phoneNear = function phoneNear(e, maxD) {
+  if (!e || api.phoneMuted(e)) return null;
+  let Z = api.qe[e.zone];
+  if (!Z || !Z.town || !Z.props) return null;
+  let best = null,
+    w = maxD == null ? 28 : maxD;
+  for (let p of Z.props) {
+    if (p.k !== "phone") continue;
+    let d = Math.hypot(api.Y(p.x) - e.px, api.Y(p.y) - e.py);
+    if (d < w) ((w = d), (best = { kind: "phone", id: "budka_" + e.zone + "_" + p.x + "_" + p.y, x: p.x, y: p.y, d: w }));
+  }
+  return best;
+};
+api.phoneAnswer = function phoneAnswer(e, near) {
+  if (!e || api.phoneMuted(e)) return "";
+  let heard = (e.f.phoneHeard || "").split(",").filter(Boolean),
+    lines = api.PHONE_LINES,
+    pool = lines.map((_, i) => String(i)).filter((i) => heard.indexOf(i) < 0);
+  if (!pool.length) pool = lines.map((_, i) => String(i)).filter((i) => i !== String(e.f.phoneLast));
+  let i = pool[Math.floor(Math.random() * pool.length)] || "0",
+    txt = phoneNb(lines[+i]);
+  heard.indexOf(i) < 0 && heard.push(i);
+  ((e.f.phoneHeard = heard.join(",")),
+    (e.f.phoneLast = i),
+    (e.f.phoneMuteT = (e.time || 0) + api.PHONE_COOLDOWN),
+    (e.dirty = !0),
+    api.G(e, "item"),
+    api.ne(e, txt, 5),
+    api.zapisz && api.zapisz(e, txt));
+  return txt;
+};
 /* głośność dzwonka z odległości w pikselach: 9 kratek zasięgu, pełna do ~1 kratki */
 api.phoneGain = (d) => (d >= 144 ? 0 : Math.min(1, 0.15 + 0.85 * Math.pow(1 - Math.max(0, d - 16) / 128, 1.6)));
 function musicMode(e, Z) {
@@ -774,7 +830,7 @@ api.yh = function yh(e, t, n) {
   } else if ((e._radSent || 0) > 0) ((e._radSent = 0), api.G(e, "radio:0"));
   /* dzwoniące budki telefoniczne (v1.5.6b): dzwonią co 5 s dwa razy po 0,4 s (dwa „drrr”, dźwięk dokładnie wtedy, gdy nad budką widać DRRR), słychać je z daleka,
      a głośność rośnie, im bliżej budki (zasięg 9 kratek, z 2 kratek prawie pełna głośność) */
-  if (Z && Z.town && Z.props) {
+  if (Z && Z.town && Z.props && !api.phoneMuted(e)) {
     let burst = api.phoneBurst(e);
     if (burst >= 0 && e._ringB !== burst + "@" + Math.floor(e.time / 5)) {
       e._ringB = burst + "@" + Math.floor(e.time / 5);

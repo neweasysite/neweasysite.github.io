@@ -13,7 +13,7 @@ const h3 = (x, y, s) => api.me(x, y, s);
 /* styl strefy: podłoga, ściana, domyślne meble dla znaków */
 export const STYLE = {
   81: { floor: "checker", wall: "panel", furn: { K: "counter", T: "shelf", C: "cooler" }, at: { "2,2": "register", "2,5": "rack" } },
-  82: { floor: "checker", wall: "panel", furn: { K: "counter", T: "shelf", B: "drinkfridge", C: "chair" }, at: { "7,2": "register" } },
+  82: { floor: "checker", wall: "panel", furn: { K: "counter", T: "shelf", B: "drinkfridge", C: "chair" }, at: { "7,2": "register", "10,1": "debris", "11,1": "debris", "12,1": "debris" } },
   83: { floor: "tile_g", wall: "tiled", furn: { T: "medshelf", K: "counter", C: "chair" }, at: { "6,4": "register" } },
   84: { floor: "lino_b", wall: "panel", furn: { K: "bdesk", T: "file", C: "chair" }, at: {} },
   85: {
@@ -496,6 +496,15 @@ function shSwitch(c, e, z, st, tx, ty) {
   o(c, on ? "#5cf28a" : "#c0392b", x + 10, y + 5, 1, 1);
   o(c, R("#b02a24"), x + 5, y + 1, 6, 3), o(c, R("#d84a40"), x + 6, y + 1, 4, 1);
 }
+/* v1.6.1d: śmieci na podłodze sklepu (puszki, papier, odłamki) — bez kolizji */
+function debris(c, R, x, y, tx, ty) {
+  let a = h3(tx, ty, 41), b = h3(ty, tx, 17);
+  o(c, R("#4a4038"), x + 2 + Math.floor(a * 6), y + 9, 5, 3);
+  o(c, R("#8a8a80"), x + 3 + Math.floor(a * 6), y + 9, 3, 2);
+  o(c, R("#6a3a22"), x + 8 + Math.floor(b * 4), y + 11, 3, 2);
+  o(c, R("#d8d0b0"), x + 1 + Math.floor(b * 8), y + 12, 4, 1);
+  a > 0.4 && o(c, R("#3a3a38"), x + 11, y + 10, 3, 3);
+}
 api.townFloor = (c, e, z, tx, ty) => { let st = api.townInteriorStyle(z); st && floor(c, e, z, st, tx, ty); };
 const FLOORISH = new Set([".", "K", "T", "C", "B", "j", "J", "A", "F", "O"]);
 const prevI2 = api.i2;
@@ -506,7 +515,11 @@ api.i2 = function i2(c, e, z, x, y, r) {
     if (ch === "#") return wall(c, e, z, st, x, y);
     if (ch === "U") return stairs(c, e, z, st, x, y);
     if (ch === "o") return plateTile(c, e, z, st, x, y);
-    if (FLOORISH.has(ch)) return floor(c, e, z, st, x, y);
+    if (FLOORISH.has(ch)) {
+      floor(c, e, z, st, x, y);
+      if (st.at && st.at[x + "," + y] === "debris") debris(c, mk(rusty(e, z)), x * T, y * T, x, y);
+      return;
+    }
     /* v1.6.1: drzwi, kraty, przełączniki i podłoga pod notesem zapisu w stylu SH (zamiast gryzeldowych desek, fioletowego kryształu i drewnianej dźwigni) */
     if (ch === "_") return shDoor(c, e, z, st, x, y);
     if (ch === "E") return shGrate(c, e, z, st, x, y);
