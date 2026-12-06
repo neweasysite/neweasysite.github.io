@@ -588,9 +588,11 @@ api.Dh = function Dh(e, t, n, i) {
     let z = (le.x - t.camX) * u,
       R = (le.y - t.camY) * u,
       O = Math.atan2(R, z),
+      /* v1.6.1h: 2 kafelki od krawędzi ekranu w stronę Gryzeldy, żeby HUD nie zasłaniał strzałki */
+      inset = Math.min(14 + 2 * (api.T || 16) * (u || 1), Math.min(api.oe, api.de) / 2 - 8),
       q = Math.min(
-        (api.oe / 2 - 14) / Math.abs(Math.cos(O) || 0.001),
-        (api.de / 2 - 14) / Math.abs(Math.sin(O) || 0.001),
+        (api.oe / 2 - inset) / Math.abs(Math.cos(O) || 0.001),
+        (api.de / 2 - inset) / Math.abs(Math.sin(O) || 0.001),
       ),
       ye = api.oe / 2 + Math.cos(O) * q,
       F = api.de / 2 + Math.sin(O) * q,

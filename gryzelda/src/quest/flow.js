@@ -473,7 +473,22 @@ api.Ff = function Ff(e) {
   if (t.zone < 0) return null;
   if (t.zone !== e.zone) {
     let n = api.ch(e.zone, t.zone, e) || api.ch(e.zone, t.zone);
-    return n ? { x: ((n.x0 + n.x1) / 2) * api.T + 8, y: ((n.y0 + n.y1) / 2) * api.T + 8 } : null;
+    if (!n) return null;
+    let x = ((n.x0 + n.x1) / 2) * api.T + 8,
+      y = ((n.y0 + n.y1) / 2) * api.T + 8,
+      /* v1.6.1h: 2 kafelki w stronę Gryzeldy, żeby HUD nie zasłaniał strzałki przy krawędzi */
+      dx = e.px - x,
+      dy = e.py - y,
+      len = Math.hypot(dx, dy) || 1,
+      pad = 2 * (api.T || 16),
+      Z = api.qe[e.zone],
+      nx = x + (dx / len) * pad,
+      ny = y + (dy / len) * pad;
+    if (Z) {
+      nx = api.vt(nx, 8, Z.w * api.T - 8);
+      ny = api.vt(ny, 8, Z.h * api.T - 8);
+    }
+    return { x: nx, y: ny };
   }
   let n = t.x,
     i = t.y,
