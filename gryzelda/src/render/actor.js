@@ -457,8 +457,9 @@ api.Jp = function Jp(e, t, n, i, a, r, s, u) {
       return;
     }
     if (f) {
-      let S = c > 0 ? n + 3 : n - 11,
-        headX = c > 0 ? n + 11 : n - 4;
+      /* v1.6.1f: w lewo zagięcie na dalszym końcu rury (lustrzane odbicie prawej strony), nie przy dłoni */
+      let S = c > 0 ? n + 3 : n - 10,
+        headX = c > 0 ? n + 11 : n - 11;
       (api.o(e, dk, n, i, 2, 2),
         api.o(e, st, S, i, 8, 2),
         api.o(e, hi, S, i, 8, 1),

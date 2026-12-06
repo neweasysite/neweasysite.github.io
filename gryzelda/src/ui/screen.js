@@ -2987,7 +2987,7 @@ api.Qf = function Qf() {
                         "data-pots": "1",
                         style: {
                           position: "absolute",
-                          ...api.potsPos(Xo, he, hn),
+                          ...api.potsPos(Xo, he, hn, kn, Nn),
                           display: "flex",
                           flexDirection: "column",
                           gap: 6,

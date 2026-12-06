@@ -812,7 +812,10 @@ api.Rh = function Rh(e, t, n) {
   let le = Math.min(216, api.oe - 8),
     ve = Math.round(api.oe / 2 - le / 2) + (api.xi || api.oe < 300 ? 0 : 50),
     Te = Math.floor((le - 10) / 4.3),
-    ft = Math.max(api.Pf + 20, 48),
+    /* v1.6.1f: w poziomie komunikat tuż pod przyciskami menu (i nazwą strefy), jak w pionie;
+       w pionie bez zmian (min. 48 px, zapas 20 nad Pf) */
+    land = api.xi && api.oe > api.de * 1.15,
+    ft = land ? api.Pf + 16 : Math.max(api.Pf + 20, 48),
     tt = api.xi ? ft : api.de - 17;
   if (t.msgT > 0 && t.msg) {
     e.font = "7px monospace";
@@ -1112,7 +1115,15 @@ api.Kh = function Kh(e, t, lift = 0) {
   };
 };
 /* pozycja kolumny eliksirów: nad klastrem przycisków (dotyk) albo prawa krawędź, połowa wysokości (komputer) */
-api.potsPos = function potsPos(touch, he, H) {
+api.potsPos = function potsPos(touch, he, H, Wcss = 0, scale = 1) {
+  /* v1.6.1f: w poziomie eliksiry many i zdrowia na górnym pasku, między menu a minimapą, żeby nie zasłaniały gry.
+     W pionie bez zmian (nad klastrem akcji albo z jego lewej, gdy brakuje miejsca). */
+  let land = touch && (Wcss || he.atk.x + he.atk.s + 14) > H * 1.15;
+  if (land) {
+    let mapW = (46 + 2) * scale,
+      mapRight = 4 * scale;
+    return { right: mapRight + mapW + 8, top: he.top.y, flexDirection: "row" };
+  }
   if (!touch) return { right: 10, top: Math.round(H * 0.42) };
   let B = ["swap", "talk", "skill", "dash", "atk"].map((k) => he[k]),
     topBtn = Math.min(...B.map((r) => r.y)),
@@ -1120,7 +1131,7 @@ api.potsPos = function potsPos(touch, he, H) {
     /* v1.5.6e: zapas na dwa przyciski po ~56 px + odstęp, żeby eliksiry nigdy nie wchodziły na przyciski akcji */
     top = topBtn - 24 - 2 * 56 - 6;
   if (top >= he.top.y + he.top.h + 20) return { right: 14, top };
-  /* poziomo (mało miejsca nad klastrem): na lewo od całego klastra, od góry klastra */
+  /* pion, mało miejsca nad klastrem: na lewo od całego klastra, od góry klastra */
   let minX = Math.min(...B.map((r) => r.x));
   return { right: W - minX + 20, top: Math.max(he.top.y + he.top.h + 8, topBtn) };
 };

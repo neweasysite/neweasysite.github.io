@@ -32,9 +32,14 @@ function deco(z, x0, y0, w, h, sign, style, toY) {
   const K = api.townKit;
   K.rect(z, x0 - 1, y0 - 1, x0 + w, y0 + h, ".");
   K.rect(z, x0, y0, x0 + w - 1, y0 + h - 1, "h");
-  let dx = x0 + (w >> 1);
-  K.road(z, dx, y0 + h, dx, toY);
-  z.bld[x0 + "," + y0] = { sign, style, w, h, lock: { f: ["nigdyNieOtwarte"] } };
+  let dx = x0 + (w >> 1),
+    dy = y0 + h - 1;
+  /* v1.6.1f: drzwi jak w innych budynkach (kafel 'd' + wyjście z zamkiem), komunikat „Zamknięte.” przy każdym podejściu, nie jednorazowo */
+  K.set(z, dx, dy, "d");
+  K.road(z, dx, dy + 1, dx, toY);
+  let lock = { f: ["nigdyNieOtwarte"], msg: "Zamknięte." };
+  z.bld[x0 + "," + y0] = { sign, style, w, h, lock };
+  z.exits.push({ x0: dx, y0: dy, x1: dx, y1: dy, to: z.id, tx: dx, ty: dy + 1, lock });
 }
 
 /* Śródmieście (78): przedłużenie ulicy pionowej na południe, do Alei Petentów */
