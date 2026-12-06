@@ -69,8 +69,23 @@ api.Vn = function Vn(e) {
   return ((t.imageSmoothingEnabled = !1), t);
 };
 
+/* v1.6.1g: kamera może wyjechać za krawędź mapy o ok. 2 kafelki (max 3), tam gdzie stoi HUD,
+   żeby wejścia i drzwi nie chowały się pod menu, eliksirami i sterowaniem. Małe mapy nadal są wyśrodkowane. */
+api.CAM_PAD_TILES = 2;
+api.CAM_PAD_TILES_MAX = 3;
+api.camPad = function camPad(hudPx, zoom) {
+  let T = api.T || 16,
+    z = zoom > 0 ? zoom : 1,
+    pad = Math.max(api.CAM_PAD_TILES * T, (hudPx || 0) / z);
+  return Math.min(api.CAM_PAD_TILES_MAX * T, pad);
+};
 api.Eh = function Eh(e, t, n, i, a) {
-  return { x0: n - 8 / a, x1: e - n + 8 / a, y0: i - api.zp / a, y1: t - i + api.wp / a };
+  let top = api.camPad(api.zp || 34, a),
+    bot = api.camPad(api.xi ? api.wp || 8 : 0, a),
+    side = api.camPad(api.xi ? api.Lf || 0 : 0, a);
+  /* z boku na dotyku zawsze min. 2 kafelki (joystick / atak); na górze zawsze (menu) */
+  if (api.xi) side = Math.max(side, api.CAM_PAD_TILES * (api.T || 16));
+  return { x0: n - side, x1: e - n + side, y0: i - top, y1: t - i + bot };
 };
 
 api.cn = function cn(e, t, n, i, a) {

@@ -33,8 +33,13 @@ api.Dh = function Dh(e, t, n, i) {
     d = Math.round(api.de / 2 - t.camY * u + D);
   ((e.fillStyle = "#0d0a14"),
     e.fillRect(0, 0, api.oe, api.de),
-    e.setTransform(u, 0, 0, u, l, d),
-    api.o(e, "#070510", -6, -6, x + 12, M + 12));
+    e.setTransform(u, 0, 0, u, l, d));
+  /* v1.6.1g: ciemny/mglisty pas za krawędzią mapy, na zapas kamery (do 3 kafelków) */
+  {
+    let pad = (api.CAM_PAD_TILES_MAX || 3) * (api.T || 16) + 8,
+      out = a.fog ? "#121018" : "#070510";
+    api.o(e, out, -pad, -pad, x + pad * 2, M + pad * 2);
+  }
   let v = Math.max(0, Math.floor((t.camX - w) / api.T) - 1),
     g = Math.max(0, Math.floor((t.camY - b) / api.T) - 1),
     C = Math.min(a.w - 1, Math.ceil((t.camX + w) / api.T) + 1),
