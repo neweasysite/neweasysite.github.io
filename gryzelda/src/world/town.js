@@ -222,7 +222,7 @@ function build79() {
   prop(z, "lamp", 19, 17);
   prop(z, "lamp", 24, 10);
   prop(z, "swings", 38, 18, 2, 1);
-  prop(z, "mailbox", 13, 10);
+  prop(z, "mailbox", 13, 10, 1, 1, { sign: "GODA" });
   scatter(z, 79);
   rimTrees(z, 79);
   z.spawns = [["zombie", 8, 20], ["bat", 30, 21], ["rat", 38, 25], ["charger", 14, 24], ["zombie", 40, 9]];
@@ -282,8 +282,8 @@ function build82() {
   z.items.push(
     { kind: "notka", tx: 11, ty: 8, id: "n_sklep" },
     { kind: "notka", tx: 3, ty: 8, id: "n_sklep2" },
-    /* v1.6.1d: zgięta rura leży za ladą, od strony ściany — wejście bez rozbijania czegokolwiek */
-    { kind: "rura", tx: 11, ty: 1, id: "rura_82" },
+    /* v1.6.1e: rura o jeden kafelek w lewo od drzwi przy ścianie (było 11,1) */
+    { kind: "rura", tx: 10, ty: 1, id: "rura_82" },
   );
   return z;
 }

@@ -400,7 +400,8 @@ function drawProp(c, p, e) {
       return;
     case "mailbox":
       o(c, "#3a3a40", x + 7, y, 2, 14);
-      signBoard(c, x + 8, y - 7, ["GODA"], rustify("#3a5a8a", e), "4px monospace", "#e8e8e0", 2);
+      /* v1.6.1e: tabliczka „GODA” tylko przy Domu Godów (p.sign); skrzynka przy Biurze Podawczym bez nazwiska */
+      p.sign && signBoard(c, x + 8, y - 7, [p.sign], rustify("#3a5a8a", e), "4px monospace", "#e8e8e0", 2);
       return;
   }
 }
