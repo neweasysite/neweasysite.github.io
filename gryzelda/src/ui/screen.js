@@ -273,7 +273,7 @@ api.Qf = function Qf() {
                   skill: V.active && V.skills[V.active] ? api.Pt[V.active].name : "",
                   weapons: V.weapons.length,
                   skillOk: re,
-                  weapon: api.jn[V.weapon].name.split(" ").pop() || "Bro\u0144",
+                  weapon: (api.jn[V.weapon] && api.jn[V.weapon].name) || "Bro\u0144",
                   pts: V.pts + (V.lvl >= 5 && !V.spec ? 1 : 0),
                   potsHp: V.potsHp,
                   potsMp: V.potsMp,
@@ -3330,7 +3330,29 @@ api.Qf = function Qf() {
                                 bottom: hn - he.swap.y - he.swap.s,
                                 pointerEvents: "auto",
                               },
-                              children: Ja("\u21C4", P.weapon, 16),
+                              children: (function () {
+                                let H = api.weaponHud(P.weapon, he.swap.s);
+                                return (0, api.h.jsxs)(api.h.Fragment, {
+                                  children: [
+                                    (0, api.h.jsx)("span", { style: { fontSize: H.lines.length > 1 ? 14 : 16, lineHeight: 1 }, children: "\u21C4" }),
+                                    (0, api.h.jsx)("span", {
+                                      style: {
+                                        display: "block",
+                                        fontSize: H.fontSize,
+                                        lineHeight: 1.05,
+                                        letterSpacing: H.letterSpacing,
+                                        textAlign: "center",
+                                        maxWidth: "100%",
+                                        padding: "1px 2px 0",
+                                        overflow: "hidden",
+                                      },
+                                      children: H.lines.map((ln, i) =>
+                                        (0, api.h.jsx)("span", { style: { display: "block" }, children: ln }, i),
+                                      ),
+                                    }),
+                                  ],
+                                });
+                              })(),
                             }),
                         ],
                       }),

@@ -8,7 +8,7 @@ function wn(target, key, value) {
 }
 
 api.initData = function initData() {
-  ((api.mk = "v1.6.1c"),
+  ((api.mk = "v1.6.1d"),
     (api.T = 16),
     (api.oe = 320),
     (api.de = 180),
@@ -1499,6 +1499,19 @@ api.initData = function initData() {
       },
     }),
     (api.Cf = ["miecz", "luk", "kusza", "iskry", "burza", "eskalacja", "zaglada", "spinacz"]),
+    /* v1.6.1d: nazwa broni na przycisku zmiany – do dwóch linii, czcionka tak, żeby zmieściła się w kółku */
+    (api.weaponHud = function weaponHud(name, size) {
+      let n = String(name || "Broń").trim(),
+        w = n.split(/\s+/).filter(Boolean),
+        lines = w.length >= 2 ? [w.slice(0, -1).join(" "), w[w.length - 1]] : [n],
+        inner = Math.max(20, (size || 52) - 8),
+        longest = Math.max.apply(null, lines.map((l) => l.length)),
+        em = 0.6,
+        fs = Math.min(11, Math.max(7, Math.floor(inner / (longest * em)))),
+        raw = fs * em * longest,
+        tracking = raw > inner && longest > 1 ? Math.max(-1.2, (inner - raw) / (longest - 1)) : 0;
+      return { lines, fontSize: fs, letterSpacing: tracking };
+    }),
     (api.gf = {
       war: [
         {
@@ -2155,6 +2168,7 @@ api.initData = function initData() {
       trunk: "#6b4423",
     },
   };
+  api.MASTER_GAIN = 0.9; /* było 0,16 */
   api.Nf = class {
     constructor() {
       wn(this, "ctx", null);
@@ -2174,8 +2188,16 @@ api.initData = function initData() {
         return t
           ? ((this.ctx = new t()),
             (this.master = this.ctx.createGain()),
-            (this.master.gain.value = 0.16),
-            this.master.connect(this.ctx.destination),
+            /* v1.6.1d: było 0,16 — na telefonie nawet na full było za cicho; 0,9 plus limiter */
+            (this.master.gain.value = api.MASTER_GAIN),
+            (this.limiter = this.ctx.createDynamicsCompressor()),
+            (this.limiter.threshold.value = -10),
+            (this.limiter.knee.value = 4),
+            (this.limiter.ratio.value = 12),
+            (this.limiter.attack.value = 0.003),
+            (this.limiter.release.value = 0.15),
+            this.master.connect(this.limiter),
+            this.limiter.connect(this.ctx.destination),
             (this.timer = window.setInterval(() => this.tick(), 140)),
             !0)
           : ((this.supported = !1), !1);
