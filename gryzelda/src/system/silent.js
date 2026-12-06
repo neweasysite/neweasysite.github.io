@@ -864,5 +864,13 @@ api.extraLights = function extraLights(t, a, L) {
   let A = t.torchA != null ? t.torchA : api.torchTarget(t),
     fx = Math.cos(A),
     fy = Math.sin(A);
-  L.push([t.px + fx * 32, t.py - 4 + fy * 30, 40, 0.85], [t.px + fx * 50, t.py - 4 + fy * 46, 34, 0.7], [t.px + fx * 66, t.py - 4 + fy * 60, 30, 0.6]);
+  /* v1.6.1i: snop jak prawdziwa latarka — wąski przy Gryzeldzie, szerszy z dystansem, miękki koniec (wcześniej promień malał, więc światło się zwężało) */
+  for (let [d, rad, k] of [
+    [12, 11, 0.92],
+    [28, 20, 0.8],
+    [46, 30, 0.62],
+    [64, 40, 0.4],
+    [80, 48, 0.2],
+  ])
+    L.push([t.px + fx * d, t.py - 4 + fy * d, rad, k]);
 };
