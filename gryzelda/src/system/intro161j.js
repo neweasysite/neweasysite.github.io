@@ -31,76 +31,99 @@ function drawBed(g, look, t, eyes, zzz) {
   const hair = api.Of[look.hairColor] || "#d9572b",
     skin = api.Ts[look.skin] || "#f1c7a0",
     quilt = api.If[look.outfitColor] || "#2a9d8f",
-    br = Math.round(Math.sin(t * 1.6) * 1);
+    br = eyes === 0 ? Math.round(Math.sin(t * 1.6) * 0.5) : 0,
+    cx = 64;
+  /* v1.6.1k (poprawka): łóżko od góry/od przodu — zagłówek u góry, twarz na wprost, ciało wzdłuż łóżka pod kołdrą */
   R(g, "#1d1630", 0, 0, 128, 96);
-  for (let x = 0; x < 128; x += 16) R(g, "#241b3a", x, 0, 8, 76);
-  R(g, "#3a2a22", 0, 76, 128, 20);
-  for (let y = 80; y < 96; y += 5) R(g, "#2e2019", 0, y, 128, 1);
+  for (let x = 0; x < 128; x += 16) R(g, "#241b3a", x, 0, 8, 82);
+  R(g, "#3a2a22", 0, 82, 128, 14);
+  for (let y = 86; y < 96; y += 5) R(g, "#2e2019", 0, y, 128, 1);
   /* okno z księżycem */
-  R(g, "#8a6a3a", 88, 8, 30, 36);
-  R(g, "#16224f", 90, 10, 26, 32);
-  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
-    if (x * x + y * y <= 26) R(g, x * x + y * y > 18 ? "#d8d0b0" : "#f0ead0", 103 + x, 21 + y, 1, 1);
-  }
-  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) x * x + y * y <= 20 && R(g, "#16224f", 106 + x, 19 + y, 1, 1);
-  for (const [x, y] of [[93, 13], [112, 14], [95, 33], [108, 30], [104, 38]]) R(g, Math.floor(t * 2 + x) % 3 ? "#ffffff" : "#6a76b0", x, y, 1, 1);
-  R(g, "#8a6a3a", 102, 10, 2, 32);
-  R(g, "#8a6a3a", 90, 26, 26, 2);
-  R(g, "rgba(180,200,255,0.07)", 60, 44, 60, 32);
-  /* łóżko */
-  R(g, "#4a2f18", 4, 30, 7, 48);
-  R(g, "#6b4423", 5, 31, 5, 46);
-  R(g, "#8a5a2b", 3, 28, 9, 4);
-  R(g, "#6b4423", 4, 70, 118, 8);
-  R(g, "#4a2f18", 118, 62, 6, 16);
-  R(g, "#e8e4d0", 11, 52, 108, 18);
-  R(g, "#cfc8b4", 11, 66, 108, 4);
-  /* poduszka */
-  R(g, "#f4f0e6", 13, 38 + br, 34, 18);
-  R(g, "#cfc8b4", 13, 53 + br, 34, 3);
-  /* włosy rozsypane na poduszce, twarz */
-  R(g, hair, 15, 40 + br, 28, 15);
-  R(g, hair, 13, 46 + br, 6, 11);
-  R(g, skin, 21, 42 + br, 17, 13);
-  R(g, hair, 20, 40 + br, 19, 5);
-  R(g, hair, 20, 44 + br, 3, 4);
-  R(g, "rgba(255,120,140,0.5)", 23, 50 + br, 3, 2);
-  R(g, "rgba(255,120,140,0.5)", 33, 50 + br, 3, 2);
-  const ey = 47 + br;
+  R(g, "#8a6a3a", 94, 4, 28, 34);
+  R(g, "#16224f", 96, 6, 24, 30);
+  for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 18) R(g, "#f0ead0", 108 + x, 17 + y, 1, 1);
+  for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 14) R(g, "#16224f", 110 + x, 16 + y, 1, 1);
+  for (const [x, y] of [[99, 9], [117, 10], [100, 31], [115, 28]]) R(g, Math.floor(t * 2 + x) % 3 ? "#ffffff" : "#6a76b0", x, y, 1, 1);
+  R(g, "#8a6a3a", 107, 6, 2, 30);
+  R(g, "#8a6a3a", 96, 20, 24, 2);
+  /* szafka ze świeczką po lewej */
+  R(g, "#4a2f18", 8, 30, 20, 22);
+  R(g, "#6b4423", 9, 31, 18, 20);
+  R(g, "#8a5a2b", 9, 40, 18, 1);
+  R(g, "#c9a227", 17, 44, 2, 1);
+  R(g, "#f4f0e6", 16, 20, 4, 10);
+  R(g, Math.floor(t * 6) % 2 ? "#ffd84a" : "#ffb02a", 17, 16, 2, 4);
+  R(g, "rgba(255,200,80,0.12)", 10, 12, 16, 16);
+  /* rama łóżka */
+  R(g, "#4a2f18", 38, 4, 52, 82);
+  R(g, "#6b4423", 40, 6, 48, 78);
+  R(g, "#8a5a2b", 40, 6, 48, 2);
+  R(g, "#6b4423", 35, 8, 4, 10);
+  R(g, "#6b4423", 89, 8, 4, 10);
+  /* materac i poduszka */
+  R(g, "#e8e4d0", 41, 14, 46, 68);
+  R(g, "#f4f0e6", 44, 13 + br, 40, 16);
+  R(g, "#cfc8b4", 44, 27 + br, 40, 2);
+  /* włosy rozrzucone na poduszce */
+  R(g, hair, cx - 12, 12 + br, 24, 16);
+  R(g, hair, cx - 15, 18 + br, 4, 10);
+  R(g, hair, cx + 11, 18 + br, 4, 10);
+  /* głowa na wprost, bez szyi widocznej z boku */
+  R(g, skin, cx - 8, 16 + br, 16, 15);
+  R(g, skin, cx - 9, 20 + br, 18, 7);
+  R(g, skin, cx - 6, 30 + br, 12, 2);
+  /* grzywka i włosy przy skroniach */
+  R(g, hair, cx - 8, 14 + br, 16, 4);
+  R(g, hair, cx - 8, 18 + br, 4, 3);
+  R(g, hair, cx + 5, 18 + br, 3, 3);
+  R(g, hair, cx - 2, 18 + br, 3, 2);
+  R(g, hair, cx - 9, 20 + br, 2, 8);
+  R(g, hair, cx + 7, 20 + br, 2, 8);
+  const ey = 23 + br;
   if (eyes === 0) {
-    R(g, "#3a2430", 24, ey + 1, 4, 1);
-    R(g, "#3a2430", 31, ey + 1, 4, 1);
+    R(g, "#3a2430", cx - 6, ey + 1, 4, 1);
+    R(g, "#3a2430", cx + 2, ey + 1, 4, 1);
+    R(g, "#3a2430", cx - 6, ey, 1, 1);
+    R(g, "#3a2430", cx + 5, ey, 1, 1);
   } else if (eyes === 1) {
-    R(g, "#ffffff", 24, ey, 4, 2);
-    R(g, "#3a2430", 25, ey + 1, 3, 1);
-    R(g, "#ffffff", 31, ey, 4, 2);
-    R(g, "#3a2430", 31, ey + 1, 3, 1);
+    R(g, "#ffffff", cx - 6, ey, 4, 2);
+    R(g, "#3a2430", cx - 5, ey, 2, 2);
+    R(g, "#ffffff", cx + 2, ey, 4, 2);
+    R(g, "#3a2430", cx + 3, ey, 2, 2);
   } else {
-    R(g, "#ffffff", 24, ey - 1, 4, 4);
-    R(g, "#3a2430", 25, ey, 2, 3);
-    R(g, "#ffffff", 31, ey - 1, 4, 4);
-    R(g, "#3a2430", 32, ey, 2, 3);
-    R(g, "#3a2430", 24, ey - 2, 4, 1);
-    R(g, "#3a2430", 31, ey - 2, 4, 1);
+    R(g, "#ffffff", cx - 6, ey - 1, 4, 4);
+    R(g, "#3a2430", cx - 5, ey, 2, 3);
+    R(g, "#ffffff", cx + 2, ey - 1, 4, 4);
+    R(g, "#3a2430", cx + 3, ey, 2, 3);
+    R(g, "#3a2430", cx - 6, ey - 2, 4, 1);
+    R(g, "#3a2430", cx + 2, ey - 2, 4, 1);
   }
-  R(g, eyes === 2 ? "#a8584a" : "#b8685a", 27, 52 + br, eyes === 2 ? 4 : 3, eyes === 2 ? 2 : 1);
-  /* kołdra z pagórkiem ciała */
-  for (let x = 40; x < 122; x++) {
-    const top = 56 - Math.round(Math.sin(((x - 40) / 82) * Math.PI) * 9) + br;
-    R(g, quilt, x, top, 1, 72 - top);
-    R(g, "rgba(255,255,255,0.28)", x, top, 1, 2);
-    if (((x - 40) >> 3) % 2) R(g, "rgba(0,0,0,0.16)", x, top + 2, 1, 72 - top - 2);
-  }
-  R(g, "rgba(0,0,0,0.25)", 40, 70, 82, 2);
-  R(g, "rgba(0,0,0,0.18)", 38, 56 + br, 3, 16);
-  /* Zzz */
+  R(g, "rgba(255,120,140,0.5)", cx - 7, 27 + br, 3, 1);
+  R(g, "rgba(255,120,140,0.5)", cx + 4, 27 + br, 3, 1);
+  R(g, eyes === 2 ? "#a8584a" : "#b8685a", cx - (eyes === 2 ? 2 : 1), 28 + br, eyes === 2 ? 4 : 3, eyes === 2 ? 2 : 1);
+  /* szyja w osi głowy i ramiona pod kołdrą */
+  R(g, skin, cx - 3, 31 + br, 6, 3);
+  /* kołdra od piersi w dół */
+  const qy = 35 + br;
+  R(g, quilt, 41, qy + 2, 46, 80 - qy);
+  R(g, quilt, 43, qy, 42, 3);
+  R(g, "rgba(255,255,255,0.3)", 41, qy + 2, 46, 1);
+  for (let y = qy + 6; y < 80; y += 8) R(g, "rgba(0,0,0,0.14)", 41, y, 46, 1);
+  for (let x = 45; x < 86; x += 10) R(g, "rgba(0,0,0,0.12)", x, qy + 3, 1, 77 - qy);
+  /* pagórek dłoni na kołdrze */
+  R(g, skin, cx - 7, qy + 5, 5, 3);
+  R(g, skin, cx + 2, qy + 5, 5, 3);
+  /* nogi łóżka u dołu */
+  R(g, "#4a2f18", 36, 84, 6, 6);
+  R(g, "#4a2f18", 86, 84, 6, 6);
+  /* Zzz nad głową, w prawo w górę */
   if (zzz)
     for (let i = 0; i < 3; i++) {
       const k = (t * 0.5 + i * 0.33) % 1;
       g.globalAlpha = Math.sin(k * Math.PI);
       g.fillStyle = "#e8e4ff";
       g.font = "bold " + (6 + i * 3) + "px monospace";
-      g.fillText("Z", 46 + i * 9 + k * 6, 40 - i * 7 - k * 10);
+      g.fillText("Z", cx + 12 + i * 6 + k * 3, 16 - i * 5 - k * 6);
       g.globalAlpha = 1;
     }
 }
@@ -513,15 +536,20 @@ function drawBooth(c, time) {
   o(c, "#1b1424", x - 4, 22, 56, 11);
   for (let i = 0; i < 9; i++) o(c, i % 2 ? "#f2f2e8" : "#c0392b", x - 3 + i * 6, 23, 6, 8);
   for (let i = 0; i < 9; i++) o(c, i % 2 ? "#d8d8cc" : "#9a2a20", x - 3 + i * 6, 31, 6, 1);
-  /* szyld SUPPORT */
-  o(c, "#1b1424", x + 1, 8, 46, 14);
-  o(c, "#2a2438", x + 2, 9, 44, 12);
-  o(c, "#ffd84a", x + 3, 10, 42, 1);
+  /* szyld SUPPORT: wyraźnie nad markizą, na dwóch słupkach */
+  o(c, "#4a2f18", x + 6, 12, 3, 12);
+  o(c, "#4a2f18", x + 39, 12, 3, 12);
+  o(c, "#1b1424", x - 1, -2, 50, 16);
+  o(c, "#2a2438", x, -1, 48, 14);
+  o(c, "#ffd84a", x + 1, 0, 46, 1);
+  o(c, "#ffd84a", x + 1, 11, 46, 1);
   c.save();
-  c.font = "bold 8px monospace";
+  c.font = "bold 9px monospace";
   c.textAlign = "center";
-  c.fillStyle = "#ffd84a";
-  c.fillText("SUPPORT", x + 24, 19);
+  c.fillStyle = "#1b1424";
+  c.fillText("SUPPORT", x + 25, 10);
+  c.fillStyle = "#ffe14a";
+  c.fillText("SUPPORT", x + 24, 9);
   c.restore();
   /* okienko */
   o(c, "#1b1424", x + 9, 38, 30, 17);
