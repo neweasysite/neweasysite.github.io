@@ -456,7 +456,7 @@ export function kamilLine(e, mode) {
 }
 
 /* ---------- pojawianie się na planszach ---------- */
-const EXCLUDE = new Set([89, 4, 5, 12, 14, 15, 25, 37, 44, 45, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71]);
+const EXCLUDE = new Set([109, 89, 4, 5, 12, 14, 15, 25, 37, 44, 45, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71]);
 let sinceLast = 0;
 function purge() {
   for (let z of api.qe) z && z.npcs && (z.npcs = z.npcs.filter((n) => n.id !== "kamil"));

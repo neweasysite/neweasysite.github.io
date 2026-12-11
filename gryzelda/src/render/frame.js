@@ -731,8 +731,8 @@ api.Rh = function Rh(e, t, n) {
     S = j.h * g,
     P = d + (D - C) / 2,
     N = v + (l - S) / 2;
-  (e.drawImage(n.mini, 0, 0, j.w, j.h, P, N, C, S), (e.fillStyle = "rgba(20,14,34,0.92)"));
-  for (let ue = 0; ue < Math.ceil(j.h / 8); ue++)
+  (t.zone !== 109 && e.drawImage(n.mini, 0, 0, j.w, j.h, P, N, C, S), (e.fillStyle = "rgba(20,14,34,0.92)"));
+  for (let ue = 0; t.zone !== 109 && ue < Math.ceil(j.h / 8); ue++)
     for (let z = 0; z < Math.ceil(j.w / 8); z++)
       t.seen[t.zone + ":" + z + ":" + ue] ||
         e.fillRect(
@@ -741,11 +741,13 @@ api.Rh = function Rh(e, t, n) {
           Math.ceil(8 * g) + 1,
           Math.ceil(8 * g) + 1,
         );
-  let Q = api.Ff(t);
+  let Q = t.zone === 109 ? null : api.Ff(t);
+  t.zone === 109 && ((e.fillStyle = "#7ff7ff"), (e.textAlign = "center"), e.fillText("Zzz", d + D / 2, v + l / 2 - 3), (e.textAlign = "left"));
   (Q &&
     (api.o(e, "#1b1424", P + (Q.x / api.T) * g - 2, N + (Q.y / api.T) * g - 2, 4, 4),
     api.o(e, "#ffd84a", P + (Q.x / api.T) * g - 1, N + (Q.y / api.T) * g - 1, 2, 2)),
-    Math.floor(i * 3) % 2 &&
+    t.zone !== 109 &&
+      Math.floor(i * 3) % 2 &&
       api.o(e, "#ffffff", P + (t.px / api.T) * g - 1, N + (t.py / api.T) * g - 1, 3, 3),
     api.cn(e, d - 1, v + l + 3, D + 2, 11),
     api.o(e, "#ffd84a", d + 2, v + l + 5, 4, 6),
