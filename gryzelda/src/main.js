@@ -50,6 +50,7 @@ import "./render/silent160.js";
 import "./system/silent161.js";
 import "./render/silent161.js";
 import "./ui/zapiski.js";
+import "./system/intro161j.js";
 
 export function startGame(host) {
   api.h = { jsx, jsxs, Fragment };
