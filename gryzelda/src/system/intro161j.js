@@ -27,6 +27,78 @@ const idle = (e) => !(e.sen && e.sen.q && e.sen.q.length) && e.msgT <= 0.2;
 const fx = (api.senFx = { busy: !1, mode: "", el: null, raf: 0 });
 const FXOK = () => typeof document !== "undefined" && !!document.body && typeof document.body.appendChild === "function" && typeof requestAnimationFrame === "function";
 const R = (g, c, x, y, w, h) => ((g.fillStyle = c), g.fillRect(x, y, w, h));
+/* fryzury: 0 Kok, 1 Kucyki, 2 Krótkie, 3 Irokez, 4 Warkocz, 5 Bob, 6 Loki, 7 Długie */
+function hairStyle(g, st, hair, cx, br, skin) {
+  const dk = shade(hair, -0.28),
+    lt = shade(hair, 0.25);
+  if (st === 0) {
+    /* kok na czubku głowy */
+    R(g, dk, cx - 6, 3 + br, 12, 9);
+    R(g, hair, cx - 5, 4 + br, 10, 7);
+    R(g, lt, cx - 3, 5 + br, 3, 2);
+  } else if (st === 1) {
+    /* dwa kucyki po bokach poduszki, z gumkami */
+    R(g, dk, cx - 22, 20 + br, 8, 18);
+    R(g, hair, cx - 21, 21 + br, 6, 16);
+    R(g, dk, cx + 14, 20 + br, 8, 18);
+    R(g, hair, cx + 15, 21 + br, 6, 16);
+    R(g, "#c0392b", cx - 21, 20 + br, 6, 2);
+    R(g, "#c0392b", cx + 15, 20 + br, 6, 2);
+    R(g, hair, cx - 14, 18 + br, 4, 4);
+    R(g, hair, cx + 10, 18 + br, 4, 4);
+  } else if (st === 2) {
+    /* krótkie: mniejsza masa włosów, widać poduszkę po bokach */
+    R(g, "#f4f0e6", cx - 15, 18 + br, 3, 10);
+    R(g, "#f4f0e6", cx + 12, 18 + br, 3, 10);
+    R(g, hair, cx - 11, 13 + br, 22, 4);
+  } else if (st === 3) {
+    /* irokez: pas przez środek, boki ogolone (skóra) */
+    R(g, skin, cx - 12, 13 + br, 9, 15);
+    R(g, skin, cx + 3, 13 + br, 9, 15);
+    R(g, skin, cx - 15, 18 + br, 4, 10);
+    R(g, skin, cx + 11, 18 + br, 4, 10);
+    R(g, dk, cx - 3, 6 + br, 6, 12);
+    R(g, hair, cx - 2, 5 + br, 4, 12);
+    R(g, lt, cx - 1, 6 + br, 1, 8);
+  } else if (st === 4) {
+    /* warkocz w dół po prawej stronie, na kołdrze */
+    for (let i = 0; i < 5; i++) {
+      R(g, dk, cx + 12, 24 + br + i * 4, 6, 5);
+      R(g, hair, cx + 13 + (i % 2), 25 + br + i * 4, 4, 3);
+    }
+    R(g, "#c0392b", cx + 13, 44 + br, 4, 2);
+  } else if (st === 5) {
+    /* bob: równe pasma do brody po obu stronach */
+    R(g, dk, cx - 14, 14 + br, 6, 19);
+    R(g, hair, cx - 13, 14 + br, 5, 18);
+    R(g, dk, cx + 8, 14 + br, 6, 19);
+    R(g, hair, cx + 8, 14 + br, 5, 18);
+    R(g, hair, cx - 12, 31 + br, 5, 2);
+    R(g, hair, cx + 8, 31 + br, 5, 2);
+  } else if (st === 6) {
+    /* loki: kępki dookoła głowy */
+    for (const [dx, dy] of [[-16, 14], [-17, 21], [-15, 28], [12, 14], [13, 21], [11, 28], [-10, 9], [-3, 7], [5, 9], [-6, 11], [2, 11]]) {
+      R(g, dk, cx + dx - 1, dy + br - 1, 6, 6);
+      R(g, hair, cx + dx, dy + br, 4, 4);
+      R(g, lt, cx + dx + 1, dy + br, 1, 1);
+    }
+  } else if (st === 7) {
+    /* długie: włosy spływają po poduszce aż na kołdrę */
+    R(g, dk, cx - 17, 16 + br, 6, 28);
+    R(g, hair, cx - 16, 16 + br, 5, 27);
+    R(g, dk, cx + 11, 16 + br, 6, 28);
+    R(g, hair, cx + 11, 16 + br, 5, 27);
+    R(g, lt, cx - 15, 20 + br, 1, 16);
+    R(g, hair, cx - 14, 42 + br, 4, 3);
+    R(g, hair, cx + 11, 42 + br, 4, 3);
+  }
+}
+function shade(hex, k) {
+  const n = parseInt(String(hex).slice(1), 16);
+  let r = (n >> 16) & 255, gg = (n >> 8) & 255, b = n & 255;
+  const f = (v) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
+  return "rgb(" + f(r) + "," + f(gg) + "," + f(b) + ")";
+}
 function drawBed(g, look, t, eyes, zzz) {
   const hair = api.Of[look.hairColor] || "#d9572b",
     skin = api.Ts[look.skin] || "#f1c7a0",
@@ -116,6 +188,8 @@ function drawBed(g, look, t, eyes, zzz) {
   /* nogi łóżka u dołu */
   R(g, "#4a2f18", 36, 84, 6, 6);
   R(g, "#4a2f18", 86, 84, 6, 6);
+  /* v1.6.1k: fryzura z kreatora (look.hair) widoczna na poduszce */
+  hairStyle(g, look.hair | 0, hair, cx, br, skin);
   /* Zzz nad głową, w prawo w górę */
   if (zzz)
     for (let i = 0; i < 3; i++) {
@@ -546,10 +620,13 @@ function drawBooth(c, time) {
   c.save();
   c.font = "bold 9px monospace";
   c.textAlign = "center";
+  c.textBaseline = "middle";
+  /* tablica: od y=-2 (wys. 16), środek y=6; litery wyśrodkowane w pionie i poziomie */
   c.fillStyle = "#1b1424";
-  c.fillText("SUPPORT", x + 25, 10);
+  c.fillText("SUPPORT", x + 25, 7);
   c.fillStyle = "#ffe14a";
-  c.fillText("SUPPORT", x + 24, 9);
+  c.fillText("SUPPORT", x + 24, 6);
+  c.textBaseline = "alphabetic";
   c.restore();
   /* okienko */
   o(c, "#1b1424", x + 9, 38, 30, 17);
