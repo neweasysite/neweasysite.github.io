@@ -861,8 +861,11 @@ api.Rh = function Rh(e, t, n) {
       z.forEach((ye, F) => e.fillText(ye, ve + 5, q + 3 + F * 8)),
       pages > 1 && ((e.fillStyle = "#7ff7ff"), e.fillText(pg + 1 + "/" + pages + (pg + 1 < pages ? " \u25B8" : ""), ve + le - 30, q + O - 9)),
       (e.globalAlpha = 1),
-      (tt = api.xi ? q + O + 3 : q - 14));
+      (tt = api.xi ? q + O + 3 : q - 14),
+      /* v1.6.1o: tekst chmurki rysowany ostro w rozdzielczości ekranu (nakładka), zamiast powiększonych pikseli płótna */
+      api.msgSharp && api.msgSharp(t, { x: ve, y: q, w: le, h: O, lines: z, page: pages > 1 ? pg + 1 + "/" + pages + (pg + 1 < pages ? " \u25B8" : "") : "" }));
   }
+  if (!(t.msgT > 0 && t.msg) && api.msgSharp) api.msgSharp(t, null);
   if (t.near) {
     e.font = "bold 7px monospace";
     let ue = api.nearLabel(t.near),
@@ -1212,4 +1215,47 @@ api.joyReset = function joyReset(slots, releaseJoy, releaseAtk) {
   (slots.joy = null), (slots.atk = null);
   releaseJoy && releaseJoy();
   releaseAtk && releaseAtk();
+};
+
+/* v1.6.1o: ostra chmurka komunikatów — tekst w DOM nad płótnem, w natywnej rozdzielczości ekranu (komp i komórka) */
+api.msgSharp = function msgSharp(t, box) {
+  if (typeof document === "undefined" || !document.body) return;
+  let el = document.getElementById("msg-sharp");
+  const cv = document.querySelector("canvas"),
+    r = cv && cv.getBoundingClientRect();
+  if (!box || !r || !(r.width > 0) || !(api.oe > 0)) {
+    if (el) el.style.display = "none";
+    return;
+  }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "msg-sharp";
+    el.style.cssText =
+      "position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;overflow:hidden;background:rgba(28,22,44,0.97);box-shadow:0 0 0 1px #1b1424, inset 0 1px 0 #5a4a7a, inset 0 -1px 0 #3a2e52, inset 2px 0 0 #7ff7ff;color:#fff;font-family:'Courier New',ui-monospace,Menlo,monospace;font-weight:700;white-space:pre;";
+    document.body.appendChild(el);
+  }
+  const sx = r.width / api.oe,
+    sy = r.height / api.de,
+    k = Math.min(sx, sy);
+  el.style.display = "block";
+  el.style.left = r.left + box.x * sx + "px";
+  el.style.top = r.top + box.y * sy + "px";
+  el.style.width = box.w * sx + "px";
+  el.style.height = box.h * sy + "px";
+  el.style.opacity = String(Math.min(1, t.msgT * 3));
+  el.style.fontSize = 7 * k + "px";
+  el.style.lineHeight = 8 * k + "px";
+  el.style.paddingTop = 3 * k + "px";
+  el.style.paddingLeft = 5 * sx + "px";
+  const html = box.lines.map((l) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;")).join("\n");
+  if (el.dataset.txt !== html + box.page) {
+    el.dataset.txt = html + box.page;
+    el.textContent = box.lines.join("\n");
+    if (box.page) {
+      const pg = document.createElement("span");
+      pg.textContent = box.page;
+      pg.style.cssText = "position:absolute;right:" + 4 * sx + "px;bottom:" + 1 * k + "px;color:#7ff7ff;font-weight:400;";
+      el.appendChild(pg);
+    }
+  }
 };

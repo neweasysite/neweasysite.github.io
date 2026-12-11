@@ -48,7 +48,7 @@ function narrSync(e) {
     el = document.createElement("div");
     el.id = "sen-narr";
     el.style.cssText =
-      "position:fixed;z-index:60;pointer-events:none;box-sizing:border-box;background:rgba(22,14,34,0.88);border:2px solid #8a6ab8;box-shadow:0 0 0 2px #1b1424, inset 0 0 0 1px #d8b45a, 0 3px 0 #1b1424;color:#f4ead8;font-family:monospace;font-weight:700;text-align:center;letter-spacing:0.01em;";
+      "position:fixed;z-index:60;pointer-events:none;box-sizing:border-box;background:rgba(22,14,34,0.88);border:2px solid #8a6ab8;box-shadow:0 0 0 2px #1b1424, inset 0 0 0 1px #d8b45a, 0 3px 0 #1b1424;color:#f4ead8;font-family:'Pixelify Sans','Courier New',monospace;font-weight:600;text-shadow:2px 2px 0 #000;text-align:center;letter-spacing:0.01em;";
     document.body.appendChild(el);
   }
   if (el.textContent !== txt) el.textContent = txt;
@@ -423,7 +423,7 @@ function wake(e, died) {
         "Wioska Cierpliwość. " +
         (e.f.sygnet
           ? "Sygnet Jednego Ciosu jest na palcu: każde trafienie kończy mobka. Zdejmiesz go w menu, przy broniach. Potem Bogdan."
-          : "Support nie odpisał. Porozmawiaj z mistrzem Bogdanem (żółty wykrzyknik)."),
+          : "Support nie odpisał. Porozmawiaj z mistrzem Bogdanem."),
     ),
     6,
   );
