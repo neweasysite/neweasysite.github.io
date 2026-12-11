@@ -151,7 +151,7 @@ api.Dh = function Dh(e, t, n, i) {
           ce = Math.round(Math.sin(r * 6) * 1.5);
         t.near && t.near.id === z.id
           ? (api.cn(e, O - 9, k - 9 + ce, 18, 9),
-            (e.font = "7px monospace"),
+            (e.font = "9px 'VT323', monospace"),
             (e.fillStyle = "#ffffff"),
             (e.textBaseline = "top"),
             e.fillText(z.id === "kot" ? "Miau" : "E", O - (z.id === "kot" ? 7 : 2), k - 8 + ce))
@@ -223,7 +223,7 @@ api.Dh = function Dh(e, t, n, i) {
               )));
           let F = api.Qk(api.Vo(t.lvl, z.lvl)),
             k = z.y - q.height / 2 - ye - (z.kind === "king" ? 10 : 8);
-          ((e.font = "6px monospace"),
+          ((e.font = "8px 'VT323', monospace"),
             (e.textAlign = "center"),
             (e.textBaseline = "bottom"),
             (e.fillStyle = "#1b1424"),
@@ -495,7 +495,7 @@ api.Dh = function Dh(e, t, n, i) {
   for (let z of t.parts)
     ((e.globalAlpha = api.vt(z.life / z.max, 0, 1)), api.o(e, z.col, z.x, z.y, z.s, z.s));
   ((e.globalAlpha = 1),
-    (e.font = "bold 7px monospace"),
+    (e.font = "9px 'VT323', monospace"),
     (e.textAlign = "center"),
     (e.textBaseline = "middle"));
   for (let z of t.texts)
@@ -681,7 +681,7 @@ api.Ph = function Ph(e, t) {
 
 api.Rh = function Rh(e, t, n) {
   let i = t.time;
-  ((e.font = "bold 7px monospace"), (e.textBaseline = "top"));
+  ((e.font = "9px 'VT323', monospace"), (e.textBaseline = "top"));
   let a = api.Ze(t),
     r = api.ut(t),
     s = Math.ceil(a / 2),
@@ -707,7 +707,7 @@ api.Rh = function Rh(e, t, n) {
         api.SiCut(e, ue, b + 5, x + 7, i),
         api.o(e, "#ffd84a", b, x + 12, Math.round((11 * z) / R), 1),
         (e.fillStyle = "#fff4b0"),
-        (e.font = "5px monospace"),
+        (e.font = "6px 'VT323', monospace"),
         e.fillText(String(Math.ceil(z)) + "s", b, x + 14),
         (b += 15));
     };
@@ -807,7 +807,7 @@ api.Rh = function Rh(e, t, n) {
   }
   if (t.bannerT > 0) {
     let ue = Math.min(1, t.bannerT * 2, (2.4 - t.bannerT) * 4);
-    ((e.globalAlpha = api.vt(ue, 0, 1)), (e.font = "bold 9px monospace"), (e.textAlign = "center"));
+    ((e.globalAlpha = api.vt(ue, 0, 1)), (e.font = "12px 'VT323', monospace"), (e.textAlign = "center"));
     let z = e.measureText(t.banner).width + 16,
       R = ie && !t.f.boss && ie.awake ? ze + 18 : ze;
     (api.cn(e, api.oe / 2 - z / 2, R, z, 14),
@@ -816,7 +816,7 @@ api.Rh = function Rh(e, t, n) {
       e.fillText(t.banner, api.oe / 2, R + 3),
       (e.textAlign = "left"),
       (e.globalAlpha = 1),
-      (e.font = "bold 7px monospace"));
+      (e.font = "9px 'VT323', monospace"));
   }
   let le = Math.min(216, api.oe - 8),
     ve = Math.round(api.oe / 2 - le / 2) + (api.xi || api.oe < 300 ? 0 : 50),
@@ -827,7 +827,7 @@ api.Rh = function Rh(e, t, n) {
     ft = land ? api.Pf + 16 : Math.max(api.Pf + 20, 48),
     tt = api.xi ? ft : api.de - 17;
   if (t.msgT > 0 && t.msg) {
-    e.font = "7px monospace";
+    e.font = "9px 'VT323', monospace";
     let ue = (api.nbsp ? api.nbsp(t.msg) : t.msg).split(" "),
       z = [],
       R = "";
@@ -867,7 +867,7 @@ api.Rh = function Rh(e, t, n) {
   }
   if (!(t.msgT > 0 && t.msg) && api.msgSharp) api.msgSharp(t, null);
   if (t.near) {
-    e.font = "bold 7px monospace";
+    e.font = "9px 'VT323', monospace";
     let ue = api.nearLabel(t.near),
       z = e.measureText(ue).width + 26,
       R = Math.round(api.oe / 2 - z / 2 + (api.xi ? 0 : 30));
@@ -895,7 +895,7 @@ api.nearSharp = function nearSharp(t, box) {
     el = document.createElement("div");
     el.id = "near-sharp";
     el.style.cssText =
-      "position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;overflow:hidden;background:rgba(28,22,44,0.97);box-shadow:0 0 0 1px #1b1424, inset 0 1px 0 #5a4a7a, inset 0 -1px 0 #3a2e52;color:#fff;font-family:'Pixelify Sans','Courier New',monospace;font-weight:600;white-space:pre;text-shadow:1px 1px 0 #000;";
+      "position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;overflow:hidden;background:rgba(28,22,44,0.97);box-shadow:0 0 0 1px #1b1424, inset 0 1px 0 #5a4a7a, inset 0 -1px 0 #3a2e52;color:#fff;font-family:'VT323',monospace;font-weight:600;white-space:pre;text-shadow:1px 1px 0 #000;";
     const key = document.createElement("span");
     key.className = "k";
     key.textContent = "E";
@@ -911,7 +911,7 @@ api.nearSharp = function nearSharp(t, box) {
   el.style.top = r.top + box.y * sy + "px";
   el.style.width = box.w * sx + "px";
   el.style.height = box.h * sy + "px";
-  el.style.fontSize = 8.5 * k + "px";
+  el.style.fontSize = 11 * k + "px";
   el.style.lineHeight = box.h * sy + "px";
   const key = el.firstChild;
   key.style.cssText =
@@ -968,7 +968,7 @@ api.Th = function Th(e, t, n, i) {
       e.fillRect(Math.round(w), Math.round(b), 1, 1));
   }
   if (!i) {
-    ((e.textAlign = "center"), (e.textBaseline = "middle"), (e.font = "bold 30px monospace"));
+    ((e.textAlign = "center"), (e.textBaseline = "middle"), (e.font = "39px 'VT323', monospace"));
     let y = 46 + Math.sin(t * 1.5) * 2;
     e.fillStyle = "#1b1424";
     for (let [b, x] of [
@@ -984,12 +984,12 @@ api.Th = function Th(e, t, n, i) {
       w.addColorStop(1, "#f2a03a"),
       (e.fillStyle = w),
       e.fillText("GRYZELDA", 160, y),
-      (e.font = "bold 10px monospace"),
+      (e.font = "13px 'VT323', monospace"),
       (e.fillStyle = "#1b1424"),
       e.fillText("i Kryszta\u0142 Odpowiedzi", 161, y + 22),
       (e.fillStyle = "#7ff7ff"),
       e.fillText("i Kryszta\u0142 Odpowiedzi", 160, y + 21),
-      (e.font = "7px monospace"),
+      (e.font = "9px 'VT323', monospace"),
       (e.fillStyle = "rgba(255,255,255,0.6)"),
       e.fillText(api.mk, 160, 172),
       (e.textAlign = "left"));
@@ -1018,13 +1018,13 @@ api.Th = function Th(e, t, n, i) {
         j.height * y,
       ),
       i &&
-        ((e.font = "bold 10px monospace"),
+        ((e.font = "13px 'VT323', monospace"),
         (e.textAlign = "center"),
         (e.fillStyle = "#1b1424"),
         e.fillText(n.name || "Gryzelda", 161, 21),
         (e.fillStyle = "#fff4b0"),
         e.fillText(n.name || "Gryzelda", 160, 20),
-        (e.font = "8px monospace"),
+        (e.font = "10px 'VT323', monospace"),
         (e.fillStyle = "#7ff7ff"),
         e.fillText(api.et[n.cls].name, 160, 32),
         (e.textAlign = "left")));
@@ -1068,7 +1068,7 @@ api.npcBlade = function npcBlade(e, x, y, a) {
       Math.max(0, Math.round((14 * a.hp) / (a.maxHp || 1))),
       1,
     ),
-    (e.font = "6px monospace"),
+    (e.font = "8px 'VT323', monospace"),
     (e.textAlign = "center"),
     (e.textBaseline = "bottom"),
     (e.fillStyle = "#1b1424"),
@@ -1271,7 +1271,7 @@ api.msgSharp = function msgSharp(t, box) {
     el = document.createElement("div");
     el.id = "msg-sharp";
     el.style.cssText =
-      "position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;overflow:hidden;background:rgba(28,22,44,0.97);box-shadow:0 0 0 1px #1b1424, inset 0 1px 0 #5a4a7a, inset 0 -1px 0 #3a2e52, inset 2px 0 0 #7ff7ff;color:#fff;font-family:'Pixelify Sans','Courier New',monospace;font-weight:600;white-space:pre;text-shadow:1px 1px 0 #000;";
+      "position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;overflow:hidden;background:rgba(28,22,44,0.97);box-shadow:0 0 0 1px #1b1424, inset 0 1px 0 #5a4a7a, inset 0 -1px 0 #3a2e52, inset 2px 0 0 #7ff7ff;color:#fff;font-family:'VT323',monospace;font-weight:600;white-space:pre;text-shadow:1px 1px 0 #000;";
     document.body.appendChild(el);
   }
   const sx = r.width / api.oe,
@@ -1283,7 +1283,7 @@ api.msgSharp = function msgSharp(t, box) {
   el.style.width = box.w * sx + "px";
   el.style.height = box.h * sy + "px";
   el.style.opacity = String(Math.min(1, t.msgT * 3));
-  el.style.fontSize = 8.5 * k + "px";
+  el.style.fontSize = 11 * k + "px";
   el.style.lineHeight = 8 * k + "px";
   el.style.paddingTop = 3 * k + "px";
   el.style.paddingLeft = 5 * sx + "px";

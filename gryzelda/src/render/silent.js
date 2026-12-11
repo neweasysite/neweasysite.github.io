@@ -105,7 +105,7 @@ function boothOverlay(c, t, p, x, y) {
     let dx = 3 + i * 3;
     (o(c, "#e8e0a0", x - dx + 1, y - 17 - i, 1, 3 + i * 2), o(c, "#e8e0a0", x + 15 + dx, y - 17 - i, 1, 3 + i * 2));
   }
-  api.signBoard && api.signBoard(c, x + 8, y - 34, ["DRRR"], "#1b1424", "5px monospace", "#e8e0a0", 2);
+  api.signBoard && api.signBoard(c, x + 8, y - 34, ["DRRR"], "#1b1424", "6px 'VT323', monospace", "#e8e0a0", 2);
 }
 api.boothOverlay = boothOverlay;
 const prevZD = api.zoneDraw;
@@ -309,7 +309,7 @@ api.Rh = function Rh(c, t, s) {
   if (!t || !t.cs || t.cs.t <= 0.5) return;
   /* v1.5.6f: na pionowym ekranie HUD zajmuje górny pas — podpowiedź schodzi tuż pod niego */
   let y0 = api.oe < 240 ? (api.zp || 34) + 2 : 3;
-  (c.save(), (c.font = "7px monospace"), (c.textAlign = "center"), (c.fillStyle = "rgba(0,0,0,0.6)"), c.fillRect(api.oe / 2 - 74, y0, 148, 11));
+  (c.save(), (c.font = "9px 'VT323', monospace"), (c.textAlign = "center"), (c.fillStyle = "rgba(0,0,0,0.6)"), c.fillRect(api.oe / 2 - 74, y0, 148, 11));
   ((c.fillStyle = "rgba(230,230,230,0.85)"), c.fillText("Dalej: atak / spacja · Pomiń: unik", api.oe / 2, y0 + 8), c.restore());
 };
 

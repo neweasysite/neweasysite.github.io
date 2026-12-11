@@ -1,3 +1,7 @@
+/* v1.6.1p: VT323 — jedna czcionka gry; wczytaj wcześnie, żeby płótno nie rysowało w zapasowej */
+if (typeof document !== "undefined" && document.fonts && document.fonts.load) {
+  document.fonts.load("16px VT323", "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ").catch(() => {});
+}
 // @ts-nocheck
 /* Gryzelda i Kryształ Odpowiedzi — rekonstrukcja źródeł.
    © 2026 Kamil Goda. Silnik bez Reacta: HTML, canvas, moduły JS. */

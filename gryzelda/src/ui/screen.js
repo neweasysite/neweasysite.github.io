@@ -324,7 +324,7 @@ api.Qf = function Qf() {
                 (U.setTransform(1, 0, 0, 1, 0, 0),
                 (U.fillStyle = "rgba(14,8,26,0.55)"),
                 U.fillRect(0, 0, api.oe, api.de),
-                (U.font = "bold 12px monospace"),
+                (U.font = "16px 'VT323', monospace"),
                 (U.textAlign = "center"),
                 (U.fillStyle = "#fff4b0"),
                 U.fillText(
@@ -697,7 +697,7 @@ api.Qf = function Qf() {
       red: "#ff4d6d",
       green: "#5cf28a",
     },
-    Ft = '"Courier New", ui-monospace, Menlo, monospace',
+    Ft = 'VT323, monospace',
     M2 = Ft,
     Vs = (m, I) => `0 0 0 2px ${E.ink}, 0 0 0 4px ${m}, 0 0 0 6px ${I}, 0 0 0 8px ${E.ink}`,
     _h = {

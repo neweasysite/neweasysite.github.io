@@ -48,15 +48,15 @@ function narrSync(e) {
     el = document.createElement("div");
     el.id = "sen-narr";
     el.style.cssText =
-      "position:fixed;z-index:60;pointer-events:none;box-sizing:border-box;background:rgba(22,14,34,0.88);border:2px solid #8a6ab8;box-shadow:0 0 0 2px #1b1424, inset 0 0 0 1px #d8b45a, 0 3px 0 #1b1424;color:#f4ead8;font-family:'Pixelify Sans','Courier New',monospace;font-weight:600;text-shadow:2px 2px 0 #000;text-align:center;letter-spacing:0.01em;";
+      "position:fixed;z-index:60;pointer-events:none;box-sizing:border-box;background:rgba(22,14,34,0.88);border:2px solid #8a6ab8;box-shadow:0 0 0 2px #1b1424, inset 0 0 0 1px #d8b45a, 0 3px 0 #1b1424;color:#f4ead8;font-family:'VT323',monospace;font-weight:600;text-shadow:2px 2px 0 #000;text-align:center;letter-spacing:0.01em;";
     document.body.appendChild(el);
   }
   if (el.textContent !== txt) el.textContent = txt;
   /* v1.6.1n: duża czcionka; w pionie pasek na pełną szerokość pod HUD-em u góry, zwykły komunikat ląduje pod paskiem */
   const port = window.innerHeight >= window.innerWidth;
   const css = port
-    ? "left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 118px);transform:none;width:auto;max-width:none;padding:9px 12px;font-size:21px;line-height:1.3;"
-    : "left:50%;right:auto;top:calc(env(safe-area-inset-top, 0px) + 104px);transform:translateX(-50%);width:auto;max-width:min(860px,62vw);padding:8px 18px;font-size:20px;line-height:1.3;";
+    ? "left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 118px);transform:none;width:auto;max-width:none;padding:9px 12px;font-size:26px;line-height:1.3;"
+    : "left:50%;right:auto;top:calc(env(safe-area-inset-top, 0px) + 104px);transform:translateX(-50%);width:auto;max-width:min(860px,62vw);padding:8px 18px;font-size:25px;line-height:1.3;";
   if (el.dataset.lay !== css) ((el.dataset.lay = css), (el.style.cssText = el.style.cssText.split("left:")[0] + css));
   api.senNarrBottom = port ? el.getBoundingClientRect().bottom : 0;
 }
@@ -258,7 +258,7 @@ function drawBed(g, look, t, eyes, zzz) {
       const k = (t * 0.5 + i * 0.33) % 1;
       g.globalAlpha = Math.sin(k * Math.PI);
       g.fillStyle = "#e8e4ff";
-      g.font = "bold " + (6 + i * 3) + "px monospace";
+      g.font = Math.round((6 + i * 3) * 1.3) + "px 'VT323', monospace";
       g.fillText("Z", cx + 12 + i * 6 + k * 3, 16 - i * 5 - k * 6);
       g.globalAlpha = 1;
     }
@@ -855,7 +855,7 @@ function drawBooth(c, time) {
   o(c, "#ffd84a", x + 1, 0, 46, 1);
   o(c, "#ffd84a", x + 1, 11, 46, 1);
   c.save();
-  c.font = "bold 9px monospace";
+  c.font = "12px 'VT323', monospace";
   c.textAlign = "center";
   c.textBaseline = "middle";
   /* tablica: od y=-2 (wys. 16), środek y=6; litery wyśrodkowane w pionie i poziomie */
@@ -917,14 +917,14 @@ api.zoneDraw = function zoneDraw(c, t, a, r) {
         o(c, "#1b1424", m.x - 5, m.y - 15, 10, 7);
         o(c, "#f4f0e6", m.x - 4, m.y - 14, 8, 5);
         c.save();
-        c.font = "bold 6px monospace";
+        c.font = "8px 'VT323', monospace";
         c.textAlign = "center";
         c.fillStyle = "#c0392b";
         c.fillText("1", m.x, m.y - 9);
         c.restore();
       }
       c.save();
-      c.font = "bold 6px monospace";
+      c.font = "8px 'VT323', monospace";
       c.textAlign = "center";
       c.fillStyle = "#1b1424";
       c.fillText(m.sup, m.x + 1, m.y - (k === 3 ? 21 : 18));

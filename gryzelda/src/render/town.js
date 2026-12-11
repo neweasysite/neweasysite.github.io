@@ -86,7 +86,7 @@ function drawBuilding(c, e, z, tx, ty, b) {
   // szyld nad drzwiami
   if (b.sign) {
     /* szyld: szerokość z długości napisu; gdy szyld nie mieści się na ścianie, mniejsza czcionka */
-    signBoard(c, cx, dy - 12, [b.sign], rustify(s.sign, e), "5px monospace", "#1b1424");
+    signBoard(c, cx, dy - 12, [b.sign], rustify(s.sign, e), "6px 'VT323', monospace", "#1b1424");
   }
   if (b.style === "szpital") (o(c, "#f0f0f0", cx - 4, y - 8, 8, 8), o(c, "#c02a2a", cx - 1, y - 7, 2, 6), o(c, "#c02a2a", cx - 3, y - 5, 6, 2));
   if (b.style === "kosciol") {
@@ -266,7 +266,8 @@ api.pixText = pixText;
 function signBoard(c, cx, top, lines, col, font, ink, pad = 3, forceFont = false) {
   /* tablica dopasowana do napisu: szerokość = najdłuższy wiersz + margines, więc napis nigdy nie wystaje.
      Domyślnie pikselowa czcionka 3×5 (ostra); gdy jakiegoś znaku w niej brak, zwykła czcionka. */
-  let pix = !forceFont && lines.every((l) => api.pixW(l) >= 0),
+  /* v1.6.1p: tablice też w VT323 (jedna czcionka w całej grze) */
+  let pix = false,
     lh = pix ? 7 : parseInt(font, 10) + 1;
   if (!pix) c.font = font;
   let tw = Math.ceil(Math.max(...lines.map((l) => (pix ? api.pixW(l) : c.measureText(l).width)))) + pad * 2,
@@ -304,7 +305,7 @@ function drawProp(c, p, e) {
     case "pylon": {
       /* tablica cen na stacji: zamiast cen „BRAK” (paliwa nie ma od 1987) */
       o(c, "#5a5a60", x + 7, y - 6, 2, 22);
-      let b = signBoard(c, x + 8, y - 26, ["PALIWO", "BRAK"], rustify("#d8c040", e), "5px monospace", "#1b1424");
+      let b = signBoard(c, x + 8, y - 26, ["PALIWO", "BRAK"], rustify("#d8c040", e), "6px 'VT323', monospace", "#1b1424");
       o(c, "#a33b2b", b.x, y - 26, b.w, 2);
       return;
     }
@@ -312,7 +313,7 @@ function drawProp(c, p, e) {
       /* v1.5.6d: napis w pierwotnym rozmiarze (zwykła czcionka 5 px, jak przed v1.5.6b), tablica dopasowana do napisu z marginesem,
          dwie nogi od spodu tablicy do ziemi (z cieniem), cała tablica mieści się w duszku (nic nie jest obcinane) */
       let top = y - 14,
-        b = signBoard(c, x + 24, top, ["WITAMY W", "CICHYCH WZGÓRZACH"], rustify("#3a6a4a", e), "5px monospace", "#e8e8d8", 4, true),
+        b = signBoard(c, x + 24, top, ["WITAMY W", "CICHYCH WZGÓRZACH"], rustify("#3a6a4a", e), "6px 'VT323', monospace", "#e8e8d8", 4, true),
         foot = y + 14,
         l1 = b.x + 4,
         l2 = b.x + b.w - 6;
@@ -401,7 +402,7 @@ function drawProp(c, p, e) {
     case "mailbox":
       o(c, "#3a3a40", x + 7, y, 2, 14);
       /* v1.6.1e: tabliczka „GODA” tylko przy Domu Godów (p.sign); skrzynka przy Biurze Podawczym bez nazwiska */
-      p.sign && signBoard(c, x + 8, y - 7, [p.sign], rustify("#3a5a8a", e), "4px monospace", "#e8e8e0", 2);
+      p.sign && signBoard(c, x + 8, y - 7, [p.sign], rustify("#3a5a8a", e), "5px 'VT323', monospace", "#e8e8e0", 2);
       return;
   }
 }
@@ -756,7 +757,8 @@ api.zoneDraw = function zoneDraw(c, t, a, r) {
     o(c, "#2a7a3a", x + 50, y + 12, 12, 3);
     o(c, "#1b1424", x + 8, y + 20, 8, 5);
     o(c, "#1b1424", x + 46, y + 20, 8, 5);
-    pixText(c, "LINIA 0", x + 6, y + 10, "#1b1424");
+    /* v1.6.1p: VT323 zamiast bitmapy 3×5 */
+    (c.save(), (c.font = "8px 'VT323', monospace"), (c.textAlign = "left"), (c.textBaseline = "top"), (c.fillStyle = "#1b1424"), c.fillText("LINIA 0", x + 5, y + 8), c.restore());
   }
   if (a.plot) {
     let x = a.plot.x * T,
