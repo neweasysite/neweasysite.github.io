@@ -208,7 +208,6 @@ function fxLoop() {
   let op = 1, amp = 0, blur = 0, eyes = 0, zzz = !0, done = !1;
   if (f.mode === "in") {
     const HOLD = 5.8, TR = 1.8;
-    if (t < 0.8) op = t / 0.8;
     if (t >= HOLD) {
       const k = Math.min(1, (t - HOLD) / TR);
       amp = k * 6;
@@ -274,7 +273,7 @@ fx.start = function start(mode, e, cb) {
   if (!FXOK() || !e) return !1;
   fxEnd();
   const el = document.createElement("div");
-  el.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:99999;background:#1d1630;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;opacity:0;box-shadow:inset 0 0 140px 50px rgba(0,0,0,0.7)";
+  el.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:99999;background:#1d1630;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;opacity:1;box-shadow:inset 0 0 140px 50px rgba(0,0,0,0.7)";
   const cv = document.createElement("canvas");
   cv.width = 128;
   cv.height = 96;
@@ -291,7 +290,7 @@ fx.start = function start(mode, e, cb) {
   });
   window.addEventListener("resize", fxSize);
   fxSize();
-  fx.raf = requestAnimationFrame(fxLoop);
+  fxLoop();
   return !0;
 };
 fx.cancel = fxEnd;
@@ -306,8 +305,7 @@ function buildDream() {
   for (let x = 0; x < w; x++) z.t[0][x] = z.t[h - 1][x] = "t";
   for (let y = 0; y < h; y++) z.t[y][0] = z.t[y][w - 1] = "t";
   for (const [x, y] of [[3, 2], [4, 2], [3, 12], [18, 12], [10, 1], [11, 13]]) z.t[y][x] = "t";
-  /* budka SUPPORT: krzaki pod spodem dają kolizję, sprite rysuje zoneDraw */
-  for (let y = 2; y <= 4; y++) for (let x = BX; x <= BX + 2; x++) z.t[y][x] = "b";
+  /* budka SUPPORT: pod spodem zwykła trawa; kolizja jak budynek (niezniszczalna) w api.sp poniżej */
   z.outdoor = 1;
   z.npcs.push({ id: "krowa_sen", tx: 6, ty: 5 });
   z.items.push({ kind: "senbron", tx: 15, ty: 10, id: "senbron" });
@@ -390,15 +388,24 @@ api.Ak = function Ak(e) {
   const p = prevAk(e);
   fx.cancel();
   if (p && p.f && p.f.senStart && !p.f.senDone) wake(p, !1);
+  if (p) placeVillageCow(p);
   else if (p && (!p.weapons || !p.weapons.length)) {
     p.weapons = [startWeapon(p)];
     p.weapon = p.weapons[0];
   }
   return p;
 };
+/* krowa ze snu stoi potem w Wiosce Cierpliwość (po pobudce) */
+const COW_V = [10, 12];
+function placeVillageCow(e) {
+  const z = api.qe[0];
+  if (!z || !e || !e.f || !e.f.senDone) return;
+  if (!z.npcs.some((n) => n.id === "krowa_sen")) z.npcs.push({ id: "krowa_sen", tx: COW_V[0], ty: COW_V[1] });
+}
 const prevKs = api.Ks;
 api.Ks = function Ks(e, t, n, i) {
   const r = prevKs.apply(this, arguments);
+  if (e && t === 0) placeVillageCow(e);
   if (e && t === SEN && e.sen == null) e.sen = { step: e.f.senDone ? 9 : 0, q: [], ball: null, filip: null };
   return r;
 };
@@ -419,7 +426,7 @@ function ballStart(e) {
   if (!s || s.step >= 1) return;
   s.step = 1;
   s.ball = { k: 0, vis: !0 };
-  s.filip = { x: PATH(0).x - 22, y: PATH(0).y, run: !0, face: 1, wait: 0 };
+  s.filip = { x: -12, y: PATH(0).y + 6, run: !0, face: 1, wait: 0, vis: !0 };
   say(e, "Zza drzew wytacza się piłka, a za nią biegnie mały Filip.");
 }
 function tickDream(e, t, n) {
@@ -444,9 +451,18 @@ function tickDream(e, t, n) {
       b = PATH(s.ball.k),
       fk = Math.min(0.8, Math.max(0, s.ball.k - 0.1)),
       fp = PATH(fk);
-    f.run = s.ball.k - 0.1 < 0.8;
-    f.x = fp.x - (s.ball.k > 0.1 ? 6 : 20 * (1 - s.ball.k * 10));
-    f.y = fp.y + 6;
+    /* Filip biegnie tuż za piłką, wbiega płynnie od lewej krawędzi */
+    {
+      const tx = fp.x - 16,
+        ty = fp.y + 6,
+        dx = tx - f.x,
+        dy = ty - f.y,
+        d = Math.hypot(dx, dy),
+        sp = 150 * n;
+      if (d > sp) ((f.x += (dx / d) * sp), (f.y += (dy / d) * sp));
+      else ((f.x = tx), (f.y = ty));
+      f.run = d > 1.5;
+    }
     f.face = b.x > f.x ? 1 : -1;
     f.wait += n;
     if (s.ball.k >= 1) {
@@ -470,6 +486,7 @@ function tickDream(e, t, n) {
 }
 const prevYh = api.yh;
 api.yh = function yh(e, t, n) {
+  hudSync(e);
   if (fx.busy && inDream(e)) return; /* ekran snu: gra stoi, dopóki trwa przejście */
   if (fx.busy && !inDream(e) && e && e.f && e.f.senDone && fx.mode === "out") return; /* wioska pod zanikającym ekranem */
   if (inDream(e) && t) {
@@ -499,7 +516,14 @@ api.yh = function yh(e, t, n) {
       s.petted = !0;
     }
   }
+  if (e && e.zone === 0 && t && t.talk && e.near && e.near.kind === "npc" && e.near.id === "krowa_sen") {
+    t.talk = !1;
+    api.G(e, "chime");
+    api.se(e, e.px, e.py, "#ffb0d0", 10, 36, 0.6);
+    api.ne(e, nb("Głaszczesz krowę. Muuu… Dziwnie na ciebie patrzy. Jakby cię skądś znała."), 5.5);
+  }
   prevYh(e, t, n);
+  hudSync(e);
   if (!inDream(e)) return;
   tickDream(e, t || {}, n || 0);
 };
@@ -521,6 +545,37 @@ const prevVerb = api.nearVerb;
 api.nearVerb = (n) => (n && n.id === "krowa_sen" ? "Głaszcz" : prevVerb ? prevVerb(n) : "");
 const prevLabel = api.nearLabel;
 api.nearLabel = (n) => (n && n.id === "krowa_sen" ? "Pogłaszcz krowę" : prevLabel ? prevLabel(n) : "");
+
+/* ---------- kolizje: budka jak budynek, Filip i krowa jak NPC ---------- */
+const prevSp = api.sp;
+api.sp = function sp(e, x, y, r) {
+  if (prevSp(e, x, y, r)) return !0;
+  if (!e) return !1;
+  const rr = (r || 5) + 6;
+  if (e.zone === SEN) {
+    const x0 = BX * T() - 2, x1 = (BX + 3) * T() + 2, y0 = 2 * T() + 6, y1 = 5 * T() + 4;
+    if (x + (r || 5) > x0 && x - (r || 5) < x1 && y + (r || 5) > y0 && y - (r || 5) < y1) return !0;
+    const f = e.sen && e.sen.filip;
+    if (f && Math.abs(f.x - x) < rr - 1 && Math.abs(f.y - 6 - y) < rr - 1) return !0;
+    if (Math.abs(Y(6) - x) < rr + 3 && Math.abs(Y(5) - 4 - y) < rr) return !0;
+  } else if (e.zone === 0 && e.f && e.f.senDone) {
+    if (Math.abs(Y(COW_V[0]) - x) < rr + 3 && Math.abs(Y(COW_V[1]) - 4 - y) < rr) return !0;
+  }
+  return !1;
+};
+
+/* ---------- HUD: w śnie bez Menu, Zapisków i strzałki zadań ---------- */
+function hudSync(e) {
+  if (typeof document === "undefined" || !document.body || !document.head) return;
+  if (!document.getElementById("sen-hud-style")) {
+    const st = document.createElement("style");
+    st.id = "sen-hud-style";
+    st.textContent = 'body.sen-dream [aria-label="Zapiski"],body.sen-dream [aria-label^="Menu"],body.sen-dream [aria-label^="Strzałka"]{display:none!important}';
+    document.head.appendChild(st);
+  }
+  const on = !!e && e.zone === SEN;
+  if (document.body.classList.contains("sen-dream") !== on) document.body.classList.toggle("sen-dream", on);
+}
 
 /* ---------- rysowanie ---------- */
 const o = (c, col, x, y, w, h) => api.o(c, col, Math.round(x), Math.round(y), w, h);
@@ -598,6 +653,56 @@ function drawFilip(c, f, time) {
     c.restore();
   }
 }
+/* ozdoby polany: kwiatki, grzybki, pieniek, płotek, motylki i świetliki (tylko rysunek, bez kolizji) */
+function drawDecor(c, time) {
+  const flowers = [[3, 8, "#ff7eb6"], [8, 3, "#ffd84a"], [12, 12, "#c9a0ff"], [5, 11, "#ffffff"], [14, 3, "#ff7eb6"], [9, 8, "#ffd84a"], [17, 9, "#ffffff"], [2, 5, "#c9a0ff"], [13, 8, "#ff9a3c"], [7, 12, "#ff7eb6"], [19, 7, "#ffd84a"], [4, 6, "#ffffff"]];
+  for (const [tx, ty, col] of flowers) {
+    const x = tx * 16 + 8, y = ty * 16 + 9;
+    o(c, "#2f7d32", x, y + 1, 1, 3);
+    o(c, col, x - 1, y - 1, 3, 1);
+    o(c, col, x, y - 2, 1, 3);
+    o(c, "#fff6b0", x, y - 1, 1, 1);
+  }
+  /* kępka grzybków */
+  for (const [dx, dy, s] of [[0, 0, 1], [6, 3, 0], [-5, 4, 0]]) {
+    const x = 12 * 16 + 4 + dx, y = 4 * 16 + 8 + dy;
+    o(c, "#f0ead0", x, y, 2, 3 + s);
+    o(c, "#c0392b", x - 2, y - 2 - s, 6, 3);
+    o(c, "#ffffff", x, y - 2 - s, 1, 1);
+  }
+  /* pieniek */
+  {
+    const x = 3 * 16 + 2, y = 10 * 16 + 4;
+    o(c, "rgba(0,0,0,0.25)", x - 1, y + 9, 12, 3);
+    o(c, "#6b4423", x, y + 2, 10, 8);
+    o(c, "#a0703a", x, y, 10, 4);
+    o(c, "#c89050", x + 2, y + 1, 6, 2);
+    o(c, "#6b4423", x + 4, y + 1, 2, 2);
+  }
+  /* płotek przy dolnej krawędzi, po lewej */
+  for (let i = 0; i < 4; i++) {
+    const x = (5 + i) * 16 + 6;
+    o(c, "#8a6a3a", x, 12 * 16 + 6, 2, 9);
+  }
+  o(c, "#a0804a", 5 * 16 + 4, 12 * 16 + 8, 4 * 16, 2);
+  o(c, "#a0804a", 5 * 16 + 4, 12 * 16 + 12, 4 * 16, 2);
+  /* motylki */
+  for (let i = 0; i < 3; i++) {
+    const bx = 40 + i * 90 + Math.sin(time * 0.7 + i * 2) * 26,
+      by = 70 + i * 45 + Math.cos(time * 1.1 + i) * 14,
+      flap = Math.sin(time * 14 + i) > 0 ? 3 : 1,
+      col = ["#ff9ad0", "#ffe066", "#9ad0ff"][i];
+    o(c, col, bx - flap, by - 1, flap, 3);
+    o(c, col, bx + 1, by - 1, flap, 3);
+    o(c, "#2a2438", bx, by - 1, 1, 3);
+  }
+  /* świetliki */
+  for (let i = 0; i < 7; i++) {
+    const gx = 20 + ((i * 47) % 310) + Math.sin(time * 0.9 + i) * 8,
+      gy = 40 + ((i * 31) % 170) + Math.cos(time * 1.3 + i * 2) * 6;
+    if (Math.sin(time * 2 + i * 1.7) > -0.2) o(c, "rgba(255,246,160,0.9)", gx, gy, 1, 1);
+  }
+}
 function drawBooth(c, time) {
   const x = BX * T();
   c.save();
@@ -644,6 +749,7 @@ const prevZd = api.zoneDraw;
 api.zoneDraw = function zoneDraw(c, t, a, r) {
   prevZd && prevZd(c, t, a, r);
   if (!a || a.id !== SEN) return;
+  drawDecor(c, r);
   drawBooth(c, r);
   const s = t.sen;
   if (s && s.filip) drawFilip(c, s.filip, r);
