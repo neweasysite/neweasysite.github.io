@@ -19,6 +19,7 @@ import "./world/query.js";
 import "./world/travel.js";
 import "./render/canvas.js";
 import "./render/actor.js";
+import "./render/stroje161p.js";
 import "./render/enemies.js";
 import "./render/tiles.js";
 import "./render/props.js";

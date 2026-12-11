@@ -3637,6 +3637,8 @@ api.Qf = function Qf() {
                               gap: 6,
                               alignSelf: mt ? "stretch" : void 0,
                               minHeight: mt ? 160 : void 0,
+                              /* v1.6.1p: w pionie podgląd bohaterki zostaje na wierzchu przy przewijaniu długiej listy strojów i kolorów */
+                              ...(mt ? {} : { position: "sticky", top: 0, zIndex: 3, background: "rgba(32,21,46,0.98)", paddingBottom: 6, boxShadow: "0 -16px 0 rgba(32,21,46,0.98)" }),
                             },
                             children: [
                               (0, api.h.jsx)("canvas", {

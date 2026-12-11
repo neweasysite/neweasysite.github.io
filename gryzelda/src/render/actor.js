@@ -68,10 +68,13 @@ api.kh = function kh(e, t, n, i, a, r, s, u, f = api.qp(t), c = 0) {
         api.o(e, "#e8e8e8", n - 3, i - 10 + d, 1, 2));
     };
   (api.o(e, "rgba(0,0,0,0.28)", n - 6, i + 6, 12, 3),
-    C && ie(),
+    C && t.outfit < 7 && ie(),
     t.outfit === 1 && api.o(e, M, n - 6, i - 4 + d, 12, g ? 11 : 9));
+  /* v1.6.1p: nowe stroje (id 7+) rysuje render/stroje161p.js — osobno dla przodu, tyłu i boku */
   let ue = v === 1 ? -1 : v === 3 ? 1 : 0,
-    z = t.outfit === 4 ? M : t.outfit === 3 ? "#5a5e6a" : "#3b2a20";
+    z = t.outfit >= 7 ? api.outfitLegColor(t.outfit) : t.outfit === 4 ? M : t.outfit === 3 ? "#5a5e6a" : "#3b2a20";
+  let NWpost = null,
+    NWnoPack = false;
   if (
     (api.o(e, z, n - 4, i + 3 + ue, 3, 4 - ue),
     api.o(e, z, n + 1, i + 3 - ue, 3, 4 + ue),
@@ -128,7 +131,10 @@ api.kh = function kh(e, t, n, i, a, r, s, u, f = api.qp(t), c = 0) {
             api.o(e, j, n + 2, i - 3 + d, 2, 2),
             api.o(e, "#c8c8d0", n - 2, i - 1 + d, 1, 4),
             api.o(e, "#c8c8d0", n + 2, i - 1 + d, 1, 4)));
-  else if (t.outfit === 6)
+  else if (t.outfit >= 7) {
+    let NW = api.outfitDraw(e, t.outfit, { n, i, d, S, g, C, x, M, j, v, c });
+    (NW.sleeve && (x = NW.sleeve), (NWpost = NW.post || null), (NWnoPack = true));
+  } else if (t.outfit === 6)
     if (
       (api.o(e, x, n - 5, i - 3 + d, 10, 8),
       api.o(e, M, n - 5, i + 4 + d, 10, 1),
@@ -148,7 +154,7 @@ api.kh = function kh(e, t, n, i, a, r, s, u, f = api.qp(t), c = 0) {
       api.o(e, M, n - 5, i + 3 + d, 10, 1),
       api.o(e, "#e0b84a", n - 5, i + 1 + d, 10, 1),
       api.o(e, j, n - 4, i - 3 + d, 8, 1));
-  g ? (_(), tt()) : C ? ke() : ze();
+  g ? (NWnoPack || _(), tt()) : C ? ke() : ze();
   let R = () => {
       let F = Te();
       (api.o(e, x, n - S * 5, i - 2 + d, 2, 5), le(F.hx, F.hy));
@@ -236,6 +242,7 @@ api.kh = function kh(e, t, n, i, a, r, s, u, f = api.qp(t), c = 0) {
     C
       ? api.o(e, x, n - S * 5, i - 2 + d, 2, 5)
       : c === 0 && api.o(e, x, n - 7, i - 2 + d - ve, 2, 5);
+  !C && !g && NWpost && NWpost();
   (api.o(e, D, n - 4, i - 10 + d, 8, 7),
     api.o(e, l, n - 4, i - 4 + d, 8, 1),
     api.o(e, y, n - 5, i - 12 + d, 10, 3),
@@ -347,7 +354,7 @@ api.kh = function kh(e, t, n, i, a, r, s, u, f = api.qp(t), c = 0) {
           api.o(e, w, n - 6, i + d, 2, 1),
           api.o(e, w, n + 4, i + d, 2, 1),
           api.o(e, b, n - 6, i - 9 + d, 1, 4));
-  (q && q(), C ? R() : g && O());
+  (q && q(), C ? R() : g && O(), (C || g) && NWpost && NWpost());
 };
 
 api.Zf = function Zf(e, t, n, i, a, r = api.qp(e), s = 0) {
