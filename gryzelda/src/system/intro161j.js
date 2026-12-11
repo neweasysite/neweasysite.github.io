@@ -48,10 +48,17 @@ function narrSync(e) {
     el = document.createElement("div");
     el.id = "sen-narr";
     el.style.cssText =
-      "position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 10px);transform:translateX(-50%);z-index:60;pointer-events:none;box-sizing:border-box;max-width:min(560px,72vw);padding:7px 14px;background:rgba(22,14,34,0.82);border:2px solid #8a6ab8;box-shadow:0 0 0 2px #1b1424, inset 0 0 0 1px #d8b45a, 0 3px 0 #1b1424;color:#f4ead8;font:600 14px/1.35 monospace;text-align:center;letter-spacing:0.01em;";
+      "position:fixed;z-index:60;pointer-events:none;box-sizing:border-box;background:rgba(22,14,34,0.88);border:2px solid #8a6ab8;box-shadow:0 0 0 2px #1b1424, inset 0 0 0 1px #d8b45a, 0 3px 0 #1b1424;color:#f4ead8;font-family:monospace;font-weight:700;text-align:center;letter-spacing:0.01em;";
     document.body.appendChild(el);
   }
   if (el.textContent !== txt) el.textContent = txt;
+  /* v1.6.1n: duża czcionka; w pionie pasek na pełną szerokość pod HUD-em u góry, zwykły komunikat ląduje pod paskiem */
+  const port = window.innerHeight >= window.innerWidth;
+  const css = port
+    ? "left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 118px);transform:none;width:auto;max-width:none;padding:9px 12px;font-size:21px;line-height:1.3;"
+    : "left:50%;right:auto;top:calc(env(safe-area-inset-top, 0px) + 104px);transform:translateX(-50%);width:auto;max-width:min(860px,62vw);padding:8px 18px;font-size:20px;line-height:1.3;";
+  if (el.dataset.lay !== css) ((el.dataset.lay = css), (el.style.cssText = el.style.cssText.split("left:")[0] + css));
+  api.senNarrBottom = port ? el.getBoundingClientRect().bottom : 0;
 }
 /* ---------- ekran snu: zbliżenie śpiącej Gryzeldy, rozmycie, falowanie ---------- */
 const fx = (api.senFx = { busy: !1, mode: "", el: null, raf: 0 });
@@ -233,9 +240,13 @@ function drawBed(g, look, t, eyes, zzz) {
   R(g, "rgba(255,255,255,0.3)", 41, qy + 2, 46, 1);
   for (let y = qy + 6; y < 80; y += 8) R(g, "rgba(0,0,0,0.14)", 41, y, 46, 1);
   for (let x = 45; x < 86; x += 10) R(g, "rgba(0,0,0,0.12)", x, qy + 3, 1, 77 - qy);
-  /* pagórek dłoni na kołdrze */
-  R(g, skin, cx - 7, qy + 5, 5, 3);
-  R(g, skin, cx + 2, qy + 5, 5, 3);
+  /* v1.6.1n: dłonie leżą na samej górnej krawędzi kołdry (zawinięciu), jakby ją trzymały */
+  for (const hx of [cx - 8, cx + 2]) {
+    R(g, shade(skin, -0.25), hx - 1, qy - 2, 7, 5);
+    R(g, skin, hx, qy - 2, 5, 4);
+    R(g, shade(skin, -0.18), hx + 1, qy, 1, 2);
+    R(g, shade(skin, -0.18), hx + 3, qy, 1, 2);
+  }
   /* nogi łóżka u dołu */
   R(g, "#4a2f18", 36, 84, 6, 6);
   R(g, "#4a2f18", 86, 84, 6, 6);
@@ -689,7 +700,7 @@ function hudSync(e) {
     document.head.appendChild(st);
   }
   const on = !!e && e.zone === SEN;
-  if (!on && document.getElementById("sen-narr")) document.getElementById("sen-narr").remove();
+  if (!on && document.getElementById("sen-narr")) (document.getElementById("sen-narr").remove(), (api.senNarrBottom = 0));
   if (document.body.classList.contains("sen-dream") !== on) document.body.classList.toggle("sen-dream", on);
 }
 

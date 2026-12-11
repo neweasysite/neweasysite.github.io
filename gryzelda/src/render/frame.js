@@ -848,6 +848,12 @@ api.Rh = function Rh(e, t, n) {
     api._msgPage = pages > 1 ? [pg + 1, pages] : null;
     let O = z.length * 8 + 5 + (pages > 1 ? 7 : 0),
       q = api.xi ? ft : api.de - O - 5;
+    /* v1.6.1n: w pionie we śnie zwykły komunikat pod paskiem fabularnym (nigdy się nie nakładają) */
+    if (api.xi && !land && t.zone === 109 && api.senNarrBottom > 0 && typeof document !== "undefined") {
+      const cv = document.querySelector("canvas"),
+        rct = cv && cv.getBoundingClientRect();
+      if (rct && rct.height > 0) q = Math.max(q, Math.round(((api.senNarrBottom - rct.top) * api.de) / rct.height) + 6);
+    }
     ((e.globalAlpha = Math.min(0.95, t.msgT * 3)),
       api.cn(e, ve, q, le, O),
       api.o(e, "#7ff7ff", ve, q, 2, O),
