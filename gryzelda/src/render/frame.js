@@ -876,8 +876,48 @@ api.Rh = function Rh(e, t, n) {
       (e.fillStyle = "#1b1424"),
       e.fillText("E", R + 4, tt + 3),
       (e.fillStyle = "#ffffff"),
-      e.fillText(ue, R + 15, tt + 3));
+      e.fillText(ue, R + 15, tt + 3),
+      api.nearSharp && api.nearSharp(t, { x: R, y: tt, w: z, h: 12, label: ue }));
   }
+  if (!t.near && api.nearSharp) api.nearSharp(t, null);
+};
+
+api.nearSharp = function nearSharp(t, box) {
+  if (typeof document === "undefined" || !document.body) return;
+  let el = document.getElementById("near-sharp");
+  const cv = document.querySelector("canvas"),
+    r = cv && cv.getBoundingClientRect();
+  if (!box || !r || !(r.width > 0) || !(api.oe > 0) || (api._uiCe && api._uiCe !== "play")) {
+    if (el) el.style.display = "none";
+    return;
+  }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "near-sharp";
+    el.style.cssText =
+      "position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;overflow:hidden;background:rgba(28,22,44,0.97);box-shadow:0 0 0 1px #1b1424, inset 0 1px 0 #5a4a7a, inset 0 -1px 0 #3a2e52;color:#fff;font-family:'Pixelify Sans','Courier New',monospace;font-weight:600;white-space:pre;text-shadow:1px 1px 0 #000;";
+    const key = document.createElement("span");
+    key.className = "k";
+    key.textContent = "E";
+    el.appendChild(key);
+    el.appendChild(document.createElement("span")).className = "l";
+    document.body.appendChild(el);
+  }
+  const sx = r.width / api.oe,
+    sy = r.height / api.de,
+    k = Math.min(sx, sy);
+  el.style.display = "block";
+  el.style.left = r.left + box.x * sx + "px";
+  el.style.top = r.top + box.y * sy + "px";
+  el.style.width = box.w * sx + "px";
+  el.style.height = box.h * sy + "px";
+  el.style.fontSize = 8.5 * k + "px";
+  el.style.lineHeight = box.h * sy + "px";
+  const key = el.firstChild;
+  key.style.cssText =
+    "display:inline-block;background:#ffd84a;color:#1b1424;text-shadow:none;text-align:center;width:" + 9 * sx + "px;height:" + 8 * sy + "px;line-height:" + 8 * sy + "px;margin-left:" + 2 * sx + "px;margin-right:" + 4 * sx + "px;font-size:" + 7.5 * k + "px;";
+  const lab = el.lastChild;
+  if (lab.textContent !== box.label) lab.textContent = box.label;
 };
 
 api.Th = function Th(e, t, n, i) {
@@ -1223,7 +1263,7 @@ api.msgSharp = function msgSharp(t, box) {
   let el = document.getElementById("msg-sharp");
   const cv = document.querySelector("canvas"),
     r = cv && cv.getBoundingClientRect();
-  if (!box || !r || !(r.width > 0) || !(api.oe > 0)) {
+  if (!box || !r || !(r.width > 0) || !(api.oe > 0) || (api._uiCe && api._uiCe !== "play")) {
     if (el) el.style.display = "none";
     return;
   }
@@ -1231,7 +1271,7 @@ api.msgSharp = function msgSharp(t, box) {
     el = document.createElement("div");
     el.id = "msg-sharp";
     el.style.cssText =
-      "position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;overflow:hidden;background:rgba(28,22,44,0.97);box-shadow:0 0 0 1px #1b1424, inset 0 1px 0 #5a4a7a, inset 0 -1px 0 #3a2e52, inset 2px 0 0 #7ff7ff;color:#fff;font-family:'Courier New',ui-monospace,Menlo,monospace;font-weight:700;white-space:pre;";
+      "position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;overflow:hidden;background:rgba(28,22,44,0.97);box-shadow:0 0 0 1px #1b1424, inset 0 1px 0 #5a4a7a, inset 0 -1px 0 #3a2e52, inset 2px 0 0 #7ff7ff;color:#fff;font-family:'Pixelify Sans','Courier New',monospace;font-weight:600;white-space:pre;text-shadow:1px 1px 0 #000;";
     document.body.appendChild(el);
   }
   const sx = r.width / api.oe,
@@ -1243,7 +1283,7 @@ api.msgSharp = function msgSharp(t, box) {
   el.style.width = box.w * sx + "px";
   el.style.height = box.h * sy + "px";
   el.style.opacity = String(Math.min(1, t.msgT * 3));
-  el.style.fontSize = 7 * k + "px";
+  el.style.fontSize = 8.5 * k + "px";
   el.style.lineHeight = 8 * k + "px";
   el.style.paddingTop = 3 * k + "px";
   el.style.paddingLeft = 5 * sx + "px";

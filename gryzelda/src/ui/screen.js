@@ -318,7 +318,7 @@ api.Qf = function Qf() {
             (c.current &&
               (c.current.width !== api.oe || c.current.height !== api.de) &&
               (c.current = api.$n(api.oe, api.de)),
-              U && c.current && api.Dh(U, V, f.current, c.current),
+              ((api._uiCe = Ce), U && c.current && api.Dh(U, V, f.current, c.current)),
               U &&
                 Ce !== "play" &&
                 (U.setTransform(1, 0, 0, 1, 0, 0),
