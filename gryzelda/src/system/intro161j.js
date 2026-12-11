@@ -21,6 +21,13 @@ function say(e, t) {
   const s = e.sen || (e.sen = { step: 0, q: [] });
   (s.q || (s.q = [])).push(nb(t));
 }
+/* komunikaty o braku broni: znikają (z kolejki i z ekranu), gdy broń już leży w plecaku */
+const NOWEP = new Set();
+const noWep = (t) => {
+  const m = nb(t);
+  NOWEP.add(m);
+  return m;
+};
 const idle = (e) => !(e.sen && e.sen.q && e.sen.q.length) && e.msgT <= 0.2;
 
 /* ---------- ekran snu: zbliżenie śpiącej Gryzeldy, rozmycie, falowanie ---------- */
@@ -324,12 +331,14 @@ function enterDream(e) {
   e.weapons = [];
   e.weapon = "";
   e.sen = { step: 0, q: [], ball: null, filip: null };
+  filipSync(e);
   api.Ks(e, SEN, Y(4), Y(9));
   e.hp = api.Ze(e);
   e.mp = api.ut(e);
   e.msgT = 0;
   e.msg = "";
   fx.start("in", e);
+  hudSync(e);
 }
 function wake(e, died) {
   const w = startWeapon(e);
@@ -343,6 +352,7 @@ function wake(e, died) {
   e.kills = 0;
   for (const k in e.f) k.indexOf("bk:") === 0 && delete e.f[k];
   e.sen = null;
+  filipSync(e);
   e.dead = !1;
   api.Ks(e, 0, Y(api.Qn.x), Y(api.Qn.y));
   e.enemies = e.enemies || [];
@@ -353,7 +363,7 @@ function wake(e, died) {
   api.ne(
     e,
     nb(
-      (died ? "Konsultant cię uśpił na dobre… i budzisz się. " : "Budzisz się. ") +
+      (died ? "Support uśpił cię na dobre… i budzisz się. " : "Budzisz się. ") +
         "Wioska Cierpliwość. " +
         (e.f.sygnet
           ? "Sygnet Jednego Ciosu jest na palcu: każde trafienie kończy mobka. Zdejmiesz go w menu, przy broniach. Potem Bogdan."
@@ -374,24 +384,46 @@ function finish(e, died) {
 }
 api.senWake = wake;
 
+let loading = !1;
 const prevNp = api.Np;
 api.Np = function Np(e) {
   buildDream();
   const p = prevNp(e);
-  if (p && api.qe[SEN] && !p.f.senDone) enterDream(p);
+  if (p && api.qe[SEN] && !p.f.senDone && !loading) enterDream(p);
   return p;
+};
+/* zapis z wnętrza snu: kod zawsze poprawny (broń startowa, wioska) – po wczytaniu gracz budzi się w wiosce */
+const prevLp = api.Lp;
+api.Lp = function Lp(e) {
+  if (e && e.zone === SEN) {
+    const w = startWeapon(e),
+      px = Y(api.Qn.x),
+      py = Y(api.Qn.y),
+      c = { ...e, weapons: [w], weapon: w, zone: 0, px, py, cp: { zone: 0, x: px, y: py }, f: { ...e.f, senStart: !0, senDone: !1 } };
+    return prevLp.call(this, c);
+  }
+  return prevLp.apply(this, arguments);
 };
 /* zapis zrobiony we śnie: po wczytaniu gra rusza normalnie w wiosce, z bronią startową */
 const prevAk = api.Ak;
 api.Ak = function Ak(e) {
   buildDream();
-  const p = prevAk(e);
+  loading = !0;
+  let p;
+  try {
+    p = prevAk(e);
+  } finally {
+    loading = !1;
+  }
   fx.cancel();
   if (p && p.f && p.f.senStart && !p.f.senDone) wake(p, !1);
-  if (p) placeVillageCow(p);
-  else if (p && (!p.weapons || !p.weapons.length)) {
-    p.weapons = [startWeapon(p)];
-    p.weapon = p.weapons[0];
+  if (p) {
+    placeVillageCow(p);
+    hudSync(p);
+    if (!p.weapons || !p.weapons.length) {
+      p.weapons = [startWeapon(p)];
+      p.weapon = p.weapons[0];
+    }
   }
   return p;
 };
@@ -412,21 +444,50 @@ api.Ks = function Ks(e, t, n, i) {
 
 /* ---------- przebieg snu ---------- */
 const PATH = (k) => ({ x: Y(2) - 8 + (Y(BX + 1) - (Y(2) - 8)) * k, y: Y(11) + (62 - Y(11)) * k });
-function spawnConsultant(e) {
-  const m = api.Pi(e, "slime", Y(BX + 1), Y(5));
-  m.hp = m.maxHp = 6;
-  m.konsultant = !0;
+/* 4 potworki z okienka SUPPORT, jeden po drugim; żaden nie trafia do bestiariusza ani nie daje trwałych nagród (wake zeruje) */
+const WAVES = [
+  { name: "Czas Oczekiwania", kind: "slime", hp: 4, intro: "Z okienka wypełza Czas Oczekiwania. Jest bardzo cierpliwy. Ty nie musisz być.", out: "Czas Oczekiwania skrócony. O jakieś 400 lat." },
+  { name: "Konsultant I Linii", kind: "slime", hp: 6, intro: "Konsultant I Linii: „Proszę czekać na linii”. Nie czekaj, bij!", out: "„Przełączam do drugiej linii…” Niestety, nikogo tam nie ma." },
+  { name: "Automatyczna Odpowiedź", kind: "spam", hp: 8, intro: "Automatyczna Odpowiedź: „Twoje zgłoszenie jest dla nas ważne”. Zaczyna strzelać biletami.", out: "Automatyczna Odpowiedź zamilkła. Pierwszy raz w historii." },
+  { name: "Kierownik Kolejki", kind: "charger", hp: 11, intro: "Kierownik Kolejki: „Proszę wziąć numerek”. Numerek zabolał już na wstępie.", out: "Kierownik Kolejki: „Twoja sprawa została zamknięta”. Sen się kończy." },
+];
+function spawnWave(e) {
+  const s = e.sen,
+    w = WAVES[s.wave || 0],
+    m = api.Pi(e, w.kind, Y(BX + 1), Y(6));
+  m.hp = m.maxHp = w.hp;
+  m.sup = w.name;
+  m.supI = s.wave || 0;
   e.enemies.push(m);
-  e.sen.step = 3;
-  say(e, "Z okienka wypełza Konsultant Pierwszej Linii. „Proszę czekać na linii”. Nie czekaj, bij!");
+  s.step = 3;
+  say(e, w.intro);
   api.G(e, "block");
+}
+/* Filip: prawdziwy NPC (strefa.npcs + e.np) – rysowany w tej samej kolejce Y co Gryzelda i krowa */
+const FS = { run: !1, face: 1, wait: 0 };
+function filipSync(e) {
+  const z = api.qe[SEN],
+    f = e.sen && e.sen.filip;
+  if (!z) return;
+  const has = z.npcs.some((n) => n.id === "filip_sen");
+  if (!f) {
+    if (has) z.npcs = z.npcs.filter((n) => n.id !== "filip_sen");
+    e.np && delete e.np.filip_sen;
+    return;
+  }
+  if (!has) z.npcs.push({ id: "filip_sen", tx: 0, ty: 0 });
+  e.np || (e.np = {});
+  e.np.filip_sen = { x: f.x, y: f.y };
+  FS.run = f.run;
+  FS.face = f.face;
+  FS.wait = f.wait;
 }
 function ballStart(e) {
   const s = e.sen;
   if (!s || s.step >= 1) return;
   s.step = 1;
   s.ball = { k: 0, vis: !0 };
-  s.filip = { x: -12, y: PATH(0).y + 6, run: !0, face: 1, wait: 0, vis: !0 };
+  s.filip = { x: -12, y: PATH(0).y, run: !0, face: 1, wait: 0, vis: !0 };
   say(e, "Zza drzew wytacza się piłka, a za nią biegnie mały Filip.");
 }
 function tickDream(e, t, n) {
@@ -434,14 +495,19 @@ function tickDream(e, t, n) {
   const s = e.sen || (e.sen = { step: 0, q: [], ball: null, filip: null });
   s.q || (s.q = []);
   /* kolejka komunikatów */
-  if (e.msgT <= 0.05 && s.q.length) {
+  s.curNo = s.curNo && e.msgT > 0.05;
+  if (s.curNo && e.weapons.length) ((e.msgT = 0), (e.msg = ""), (s.curNo = !1));
+  while (e.msgT <= 0.05 && s.q.length) {
     const m = s.q.shift();
+    if (NOWEP.has(m) && e.weapons.length) continue;
     api.ne(e, m, dur(m));
+    s.curNo = NOWEP.has(m);
+    break;
   }
   if (!s.intro) {
     s.intro = !0;
     say(e, "Śnisz. Słoneczna polana i krowa, która patrzy na ciebie jak na numer w kolejce.");
-    say(e, "Nie masz broni. Coś błyszczy w trawie po prawej.");
+    e.weapons.length || say(e, noWep("Nie masz broni. Coś błyszczy w trawie po prawej."));
   }
   if (s.step === 0 && !s.petted && e.px > Y(10)) s.petted = !0;
   if (s.step === 0 && s.petted && idle(e)) ballStart(e);
@@ -454,7 +520,7 @@ function tickDream(e, t, n) {
     /* Filip biegnie tuż za piłką, wbiega płynnie od lewej krawędzi */
     {
       const tx = fp.x - 16,
-        ty = fp.y + 6,
+        ty = fp.y,
         dx = tx - f.x,
         dy = ty - f.y,
         d = Math.hypot(dx, dy),
@@ -477,10 +543,12 @@ function tickDream(e, t, n) {
     }
   }
   if (s.filip && s.step >= 2) s.filip.wait += n;
-  if (s.step === 2 && idle(e)) spawnConsultant(e);
-  if (s.step === 3 && !e.enemies.some((m) => m.konsultant && m.alive)) {
-    s.step = 4;
-    say(e, "Konsultant: „Twoja sprawa została zamknięta”. Sen się kończy.");
+  filipSync(e);
+  if (s.step === 2 && idle(e)) spawnWave(e);
+  if (s.step === 3 && !e.enemies.some((m) => m.sup && m.alive && !m.dead)) {
+    say(e, WAVES[s.wave || 0].out);
+    s.wave = (s.wave || 0) + 1;
+    s.step = s.wave >= WAVES.length ? 4 : 2;
   }
   if (s.step === 4 && idle(e)) finish(e, !1);
 }
@@ -502,7 +570,7 @@ api.yh = function yh(e, t, n) {
         api.Ne(e, e.px, e.py - 16, "puf!", "#ffffff");
         if ((s.hintT || 0) <= e.time && idle(e)) {
           s.hintT = e.time + 12;
-          say(e, "Gołe ręce? Najpierw znajdź broń. Błyszczy w trawie.");
+          say(e, noWep("Gołe ręce? Najpierw znajdź broń. Błyszczy w trawie."));
         }
       }
     }
@@ -515,6 +583,12 @@ api.yh = function yh(e, t, n) {
       say(e, s.step >= 1 || s.petted ? "Krowa przeżuwa dalej. Widziała już gorsze zgłoszenia." : "Głaszczesz krowę. Muuu. Krowa mruga, jakby wiedziała, co zaraz będzie.");
       s.petted = !0;
     }
+  }
+  if (inDream(e) && t && t.talk && e.near && e.near.kind === "npc" && e.near.id === "filip_sen") {
+    t.talk = !1;
+    const s = e.sen;
+    api.G(e, "chime");
+    say(e, s && s.step >= 2 ? "Filip: „Tata mówił, żeby nie szukać piłki w okienku. Ale ona tam wpadła!”" : "Filip: „Nie mam czasu, gonię piłkę!”");
   }
   if (e && e.zone === 0 && t && t.talk && e.near && e.near.kind === "npc" && e.near.id === "krowa_sen") {
     t.talk = !1;
@@ -536,15 +610,22 @@ api.pickExtra = function pickExtra(e, l) {
     e.weapon = w;
     e.dirty = !0;
     api.G(e, "item");
-    return say(e, api.jn[w].name + " leży w trawie, jakby czekał na ciebie. We śnie wszystko jest na swoim miejscu… prawie.");
+    const s = e.sen;
+    if (s) {
+      s.q = (s.q || []).filter((m) => !NOWEP.has(m));
+      e.msgT = 0;
+      e.msg = "";
+      s.curNo = !1;
+    }
+    return say(e, "Bierzesz: " + api.jn[w].name + ". We śnie wszystko jest na swoim miejscu… prawie.");
   }
   return prevPick && prevPick(e, l);
 };
 /* etykiety akcji przy krowie (wcześniej „Mów: undefined”) */
 const prevVerb = api.nearVerb;
-api.nearVerb = (n) => (n && n.id === "krowa_sen" ? "Głaszcz" : prevVerb ? prevVerb(n) : "");
+api.nearVerb = (n) => (n && n.id === "filip_sen" ? "Zagadaj" : n && n.id === "krowa_sen" ? "Głaszcz" : prevVerb ? prevVerb(n) : "");
 const prevLabel = api.nearLabel;
-api.nearLabel = (n) => (n && n.id === "krowa_sen" ? "Pogłaszcz krowę" : prevLabel ? prevLabel(n) : "");
+api.nearLabel = (n) => (n && n.id === "filip_sen" ? "Pogadaj z Filipem" : n && n.id === "krowa_sen" ? "Pogłaszcz krowę" : prevLabel ? prevLabel(n) : "");
 
 /* ---------- kolizje: budka jak budynek, Filip i krowa jak NPC ---------- */
 const prevSp = api.sp;
@@ -553,10 +634,10 @@ api.sp = function sp(e, x, y, r) {
   if (!e) return !1;
   const rr = (r || 5) + 6;
   if (e.zone === SEN) {
-    const x0 = BX * T() - 2, x1 = (BX + 3) * T() + 2, y0 = 2 * T() + 6, y1 = 5 * T() + 4;
+    const x0 = BX * T() - 2, x1 = (BX + 3) * T() + 2, y0 = T() - 4, y1 = 5 * T() + 4;
     if (x + (r || 5) > x0 && x - (r || 5) < x1 && y + (r || 5) > y0 && y - (r || 5) < y1) return !0;
     const f = e.sen && e.sen.filip;
-    if (f && Math.abs(f.x - x) < rr - 1 && Math.abs(f.y - 6 - y) < rr - 1) return !0;
+    if (f && Math.abs(f.x - x) < rr - 1 && Math.abs(f.y - y) < rr - 1) return !0;
     if (Math.abs(Y(6) - x) < rr + 3 && Math.abs(Y(5) - 4 - y) < rr) return !0;
   } else if (e.zone === 0 && e.f && e.f.senDone) {
     if (Math.abs(Y(COW_V[0]) - x) < rr + 3 && Math.abs(Y(COW_V[1]) - 4 - y) < rr) return !0;
@@ -564,13 +645,15 @@ api.sp = function sp(e, x, y, r) {
   return !1;
 };
 
+/* Esc / P też nie otwierają menu we śnie (ekran.js pyta o to przed pauzą) */
+api.senLock = (e) => !!e && e.zone === SEN;
 /* ---------- HUD: w śnie bez Menu, Zapisków i strzałki zadań ---------- */
 function hudSync(e) {
   if (typeof document === "undefined" || !document.body || !document.head) return;
   if (!document.getElementById("sen-hud-style")) {
     const st = document.createElement("style");
     st.id = "sen-hud-style";
-    st.textContent = 'body.sen-dream [aria-label="Zapiski"],body.sen-dream [aria-label^="Menu"],body.sen-dream [aria-label^="Strzałka"]{display:none!important}';
+    st.textContent = 'body.sen-dream [aria-label="Zapiski"],body.sen-dream [aria-label^="Menu"],body.sen-dream [aria-label^="Strzałka"],body.sen-dream [aria-label^="Eliksir"],body.sen-dream [aria-label="Otwórz Zapiski"],body.sen-dream [aria-label="Zwiń cel"]{display:none!important}';
     document.head.appendChild(st);
   }
   const on = !!e && e.zone === SEN;
@@ -618,12 +701,16 @@ api.Xp = function Xp(id, t) {
       o(c, "#d8c890", 25, 2 + b, 2, 3);
       o(c, "#3a2a22", 1, 8 + b, 2, 6);
     });
+  if (id === "filip_sen") {
+    const ph = Math.floor(performance.now() / (FS.run ? 90 : 500)) % 2,
+      q = FS.wait > 0.2 && !FS.run ? 1 : 0;
+    return api.Ue("filip_sen" + ph + FS.run + FS.face + q, 22, 28, (c) => drawFilip(c, { x: 11, y: 27, run: FS.run, face: FS.face, wait: FS.wait }, ph, q));
+  }
   return prevXp(id, t);
 };
-function drawFilip(c, f, time) {
+function drawFilip(c, f, st, q) {
   const x = Math.round(f.x),
     y = Math.round(f.y),
-    st = f.run ? Math.floor(time * 12) % 2 : 0,
     sw = f.run ? (st ? 1 : -1) : 0;
   o(c, "rgba(0,0,0,0.28)", x - 5, y - 1, 10, 3);
   o(c, "#2a3a5a", x - 3, y - 6 - (st && f.run ? 1 : 0), 3, 6);
@@ -642,7 +729,7 @@ function drawFilip(c, f, time) {
   o(c, "#d8452a", f.face > 0 ? x + 2 : x - 6, y - 18, 4, 1);
   o(c, "#1b1424", x + (f.face > 0 ? 0 : -2), y - 16, 1, 1);
   o(c, "#1b1424", x + (f.face > 0 ? 2 : 0), y - 16, 1, 1);
-  if (!f.run && f.wait > 0.2 && Math.floor(time * 2) % 2) {
+  if (q && st) {
     c.save();
     c.font = "bold 8px monospace";
     c.textAlign = "center";
@@ -752,7 +839,6 @@ api.zoneDraw = function zoneDraw(c, t, a, r) {
   drawDecor(c, r);
   drawBooth(c, r);
   const s = t.sen;
-  if (s && s.filip) drawFilip(c, s.filip, r);
   if (s && s.ball) {
     const k = s.ball.k,
       b = PATH(k),
@@ -766,18 +852,39 @@ api.zoneDraw = function zoneDraw(c, t, a, r) {
     o(c, "#c0392b", b.x - 1, b.y - hop - 1, 3, 3);
   }
   for (const m of t.enemies || [])
-    if (m.konsultant && m.alive) {
-      o(c, "#1b1424", m.x - 6, m.y - 10, 12, 2);
-      o(c, "#3a3a48", m.x - 6, m.y - 8, 2, 5);
-      o(c, "#c0392b", m.x - 1, m.y + 1, 3, 5);
-      o(c, "#1b1424", m.x - 6, m.y - 3, 4, 2);
+    if (m.sup && m.alive) {
+      const k = m.supI | 0;
+      if (k === 0) {
+        /* klepsydra */
+        o(c, "#1b1424", m.x - 4, m.y - 14, 8, 1);
+        o(c, "#1b1424", m.x - 4, m.y - 8, 8, 1);
+        o(c, "#ffd84a", m.x - 3, m.y - 13, 6, 2);
+        o(c, "#ffd84a", m.x - 1, m.y - 11, 2, 2);
+        o(c, "#ffd84a", m.x - 3, m.y - 9, 6, 1);
+      } else if (k === 1) {
+        /* słuchawki i krawat */
+        o(c, "#1b1424", m.x - 6, m.y - 10, 12, 2);
+        o(c, "#3a3a48", m.x - 6, m.y - 8, 2, 5);
+        o(c, "#c0392b", m.x - 1, m.y + 1, 3, 5);
+        o(c, "#1b1424", m.x - 6, m.y - 3, 4, 2);
+      } else if (k === 3) {
+        /* numerek i krawat */
+        o(c, "#1b1424", m.x - 5, m.y - 15, 10, 7);
+        o(c, "#f4f0e6", m.x - 4, m.y - 14, 8, 5);
+        c.save();
+        c.font = "bold 6px monospace";
+        c.textAlign = "center";
+        c.fillStyle = "#c0392b";
+        c.fillText("1", m.x, m.y - 9);
+        c.restore();
+      }
       c.save();
       c.font = "bold 6px monospace";
       c.textAlign = "center";
       c.fillStyle = "#1b1424";
-      c.fillText("Konsultant Pierwszej Linii", m.x + 1, m.y - 15);
+      c.fillText(m.sup, m.x + 1, m.y - (k === 3 ? 21 : 18));
       c.fillStyle = "#ffd84a";
-      c.fillText("Konsultant Pierwszej Linii", m.x, m.y - 16);
+      c.fillText(m.sup, m.x, m.y - (k === 3 ? 22 : 19));
       c.restore();
     }
 };

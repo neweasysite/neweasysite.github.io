@@ -454,6 +454,7 @@ api.Qf = function Qf() {
     },
     od = () => {
       b.current === "play" &&
+        !(api.senLock && api.senLock(u.current)) &&
         (mn(),
         q(""),
         F(""),
