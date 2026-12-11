@@ -907,9 +907,11 @@ api.nearSharp = function nearSharp(t, box) {
     sy = r.height / api.de,
     k = Math.min(sx, sy);
   el.style.display = "block";
-  el.style.left = r.left + box.x * sx + "px";
   el.style.top = r.top + box.y * sy + "px";
-  el.style.width = box.w * sx + "px";
+  /* szerokość wg treści (VT323 w nakładce jest większa niż pomiar na płótnie) + zapas po prawej */
+  el.style.width = "max-content";
+  el.style.minWidth = box.w * sx + "px";
+  el.style.paddingRight = Math.ceil(6 * k) + "px";
   el.style.height = box.h * sy + "px";
   el.style.fontSize = 11 * k + "px";
   el.style.lineHeight = box.h * sy + "px";
@@ -918,6 +920,8 @@ api.nearSharp = function nearSharp(t, box) {
     "display:inline-block;background:#ffd84a;color:#1b1424;text-shadow:none;text-align:center;width:" + 9 * sx + "px;height:" + 8 * sy + "px;line-height:" + 8 * sy + "px;margin-left:" + 2 * sx + "px;margin-right:" + 4 * sx + "px;font-size:" + 7.5 * k + "px;";
   const lab = el.lastChild;
   if (lab.textContent !== box.label) lab.textContent = box.label;
+  /* wyśrodkuj poszerzone pudełko względem starego */
+  el.style.left = r.left + box.x * sx - Math.max(0, el.offsetWidth - box.w * sx) / 2 + "px";
 };
 
 api.Th = function Th(e, t, n, i) {
