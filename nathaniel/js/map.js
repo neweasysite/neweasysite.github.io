@@ -1,11 +1,10 @@
-// Cozy Irish Christmas House Map — Rooms, Colliders, Shadow Zones, Warm Lights & Renderer
+// Cozy Irish Christmas House v1.1.0 — Physical Furniture Cover, Real Occlusion & 4-Room Layout
 (function (global) {
   'use strict';
 
   const WORLD_W = 1480;
   const WORLD_H = 1040;
 
-  // Room definitions for floor styles & labels
   const ROOMS = [
     { id: 'kitchen',  name: 'Kitchen',        x: 40,  y: 40,  w: 700, h: 460, style: 'tiles' },
     { id: 'hallway',  name: 'Hallway',        x: 740, y: 40,  w: 700, h: 440, style: 'pine' },
@@ -13,87 +12,160 @@
     { id: 'study',    name: 'Lights Nook',    x: 740, y: 480, w: 700, h: 520, style: 'walnut' },
   ];
 
-  // Solid walls (outer boundary + interior walls with wide comfortable doorways)
+  // Solid walls with wide doorways so movement is buttery smooth
   const WALLS = [
-    // Outer walls
     { x: 0,    y: 0,    w: 1480, h: 40 },
     { x: 0,    y: 1000, w: 1480, h: 40 },
     { x: 0,    y: 0,    w: 40,   h: 1040 },
     { x: 1440, y: 0,    w: 40,   h: 1040 },
 
-    // Kitchen <-> Living Room horizontal divider (wide doorway at x: 310..480)
-    { x: 40,   y: 488,  w: 270,  h: 24 },
-    { x: 480,  y: 488,  w: 260,  h: 24 },
+    // Kitchen <-> Living Room (doorway x: 300..470)
+    { x: 40,   y: 488,  w: 260,  h: 24 },
+    { x: 470,  y: 488,  w: 270,  h: 24 },
 
-    // Kitchen <-> Hallway vertical divider (wide doorway at y: 190..350)
-    { x: 728,  y: 40,   w: 24,   h: 150 },
-    { x: 728,  y: 350,  w: 24,   h: 162 },
+    // Kitchen <-> Hallway (doorway y: 185..345)
+    { x: 728,  y: 40,   w: 24,   h: 145 },
+    { x: 728,  y: 345,  w: 24,   h: 167 },
 
-    // Living Room <-> Study vertical divider (wide doorway at y: 660..830)
-    { x: 728,  y: 512,  w: 24,   h: 148 },
-    { x: 728,  y: 830,  w: 24,   h: 170 },
+    // Living Room <-> Lights Nook (doorway y: 655..825)
+    { x: 728,  y: 512,  w: 24,   h: 143 },
+    { x: 728,  y: 825,  w: 24,   h: 175 },
 
-    // Hallway <-> Study horizontal divider (wide doorway at x: 980..1160)
+    // Hallway <-> Lights Nook (doorway x: 980..1160)
     { x: 752,  y: 468,  w: 228,  h: 24 },
     { x: 1160, y: 468,  w: 280,  h: 24 },
   ];
 
-  // Furniture obstacles (solid collision boxes + visual type)
-  const FURNITURE = [
-    // Kitchen
-    { id: 'counter',   type: 'counter',   x: 70,   y: 56,  w: 390, h: 68 },
-    { id: 'table',     type: 'table',     x: 250,  y: 230, w: 190, h: 110 },
-    { id: 'fridge',    type: 'fridge',    x: 590,  y: 56,  w: 84,  h: 72 },
-
-    // Living Room
-    { id: 'fireplace', type: 'fireplace', x: 48,   y: 660, w: 74,  h: 160 },
-    { id: 'tree',      type: 'tree',      x: 550,  y: 545, w: 110, h: 110 },
-    { id: 'sofa',      type: 'sofa',      x: 270,  y: 780, w: 200, h: 76 },
-    { id: 'armchair1', type: 'armchair',  x: 160,  y: 560, w: 74,  h: 70 },
-
-    // Hallway
-    { id: 'coatrack',  type: 'coatrack',  x: 800,  y: 74,  w: 64,  h: 64 },
-    { id: 'console',   type: 'console',   x: 1250, y: 210, w: 150, h: 64 },
-
-    // Study / Lights Nook
-    { id: 'desk',      type: 'desk',      x: 1180, y: 555, w: 190, h: 86 },
-    { id: 'bookshelf', type: 'bookshelf', x: 840,  y: 525, w: 155, h: 62 },
-    { id: 'studyChair',type: 'armchair',  x: 960,  y: 840, w: 78,  h: 74 },
+  // Static architectural props (not cover spots, solid collision)
+  const STATIC_PROPS = [
+    { id: 'counter',   type: 'counter',   x: 70,   y: 52,  w: 380, h: 66 },
+    { id: 'fridge',    type: 'fridge',    x: 600,  y: 52,  w: 86,  h: 70 },
+    { id: 'fireplace', type: 'fireplace', x: 48,   y: 665, w: 72,  h: 162 },
+    { id: 'desk',      type: 'desk',      x: 1200, y: 540, w: 190, h: 82 },
   ];
 
-  // Clear, cozy Shadow Zones where Nathaniel is automatically HIDDEN!
-  const SHADOW_ZONES = [
-    { id: 'sh_sofa',     label: 'Behind Sofa',    x: 250,  y: 864, w: 240, h: 112 },
-    { id: 'sh_tree',     label: 'Behind Tree',    x: 540,  y: 660, w: 155, h: 115 },
-    { id: 'sh_table',    label: 'Table Shadow',   x: 80,   y: 225, w: 145, h: 150 },
-    { id: 'sh_kitchen',  label: 'Pantry Corner',  x: 555,  y: 345, w: 150, h: 125 },
-    { id: 'sh_hall1',    label: 'Coat Corner',    x: 775,  y: 148, w: 145, h: 130 },
-    { id: 'sh_hall2',    label: 'Curtain Shadow', x: 1245, y: 65,  w: 170, h: 125 },
-    { id: 'sh_study1',   label: 'Bookshelf Nook', x: 800,  y: 595, w: 175, h: 115 },
-    { id: 'sh_study2',   label: 'Velvet Curtain', x: 1265, y: 810, w: 155, h: 165 },
+  // Physical COVER FURNITURE — Nathaniel physically hides BEHIND them (furniture renders ON TOP of his body!)
+  // Each item has: hideX/hideY (where Nathaniel tucks in), peekX/peekY (where his peeking head & eyes appear),
+  // exitX/exitY (safe spot when popping out), and label.
+  const COVER_FURNITURE = [
+    // === LIVING ROOM ===
+    {
+      id: 'sofa', type: 'sofa', room: 'living', label: 'Behind Sofa', icon: '🛋️',
+      x: 240, y: 785, w: 205, h: 78,
+      hideX: 342, hideY: 856, peekX: 342, peekY: 804, exitX: 342, exitY: 888,
+    },
+    {
+      id: 'tree', type: 'tree', room: 'living', label: 'Behind Tree', icon: '🎄',
+      x: 545, y: 550, w: 112, h: 112,
+      hideX: 602, hideY: 645, peekX: 598, peekY: 600, exitX: 602, exitY: 690,
+    },
+    {
+      id: 'presents', type: 'presents', room: 'living', label: 'Behind Presents', icon: '🎁',
+      x: 540, y: 845, w: 115, h: 76,
+      hideX: 598, hideY: 912, peekX: 598, peekY: 864, exitX: 598, exitY: 944,
+    },
+    {
+      id: 'curtain_lr', type: 'curtain', room: 'living', label: 'Behind Curtain', icon: '🪟',
+      x: 68, y: 530, w: 96, h: 66,
+      hideX: 116, hideY: 586, peekX: 116, peekY: 562, exitX: 116, exitY: 622,
+    },
+
+    // === KITCHEN ===
+    {
+      id: 'table', type: 'table', room: 'kitchen', label: 'Under Table', icon: '🍽️',
+      x: 250, y: 240, w: 195, h: 108,
+      hideX: 348, hideY: 334, peekX: 348, peekY: 288, exitX: 348, exitY: 374,
+    },
+    {
+      id: 'island', type: 'island', room: 'kitchen', label: 'Behind Island', icon: '🧁',
+      x: 78, y: 345, w: 120, h: 68,
+      hideX: 138, hideY: 404, peekX: 138, peekY: 365, exitX: 138, exitY: 438,
+    },
+    {
+      id: 'cupboard', type: 'cupboard', room: 'kitchen', label: 'Behind Cupboard', icon: '🚪',
+      x: 565, y: 345, w: 120, h: 74,
+      hideX: 625, hideY: 408, peekX: 625, peekY: 370, exitX: 625, exitY: 444,
+    },
+
+    // === HALLWAY ===
+    {
+      id: 'coatrack', type: 'coatrack', room: 'hallway', label: 'Behind Coats', icon: '🧥',
+      x: 786, y: 90, w: 86, h: 86,
+      hideX: 829, hideY: 164, peekX: 829, peekY: 126, exitX: 829, exitY: 202,
+    },
+    {
+      id: 'shoecab', type: 'console', room: 'hallway', label: 'Behind Cabinet', icon: '🥾',
+      x: 1235, y: 265, w: 155, h: 66,
+      hideX: 1312, hideY: 320, peekX: 1312, peekY: 284, exitX: 1312, exitY: 356,
+    },
+    {
+      id: 'curtain_hall', type: 'curtain', room: 'hallway', label: 'Behind Curtain', icon: '🪟',
+      x: 1265, y: 66, w: 118, h: 66,
+      hideX: 1324, hideY: 122, peekX: 1324, peekY: 98, exitX: 1324, exitY: 158,
+    },
+
+    // === LIGHTS NOOK / STUDY ===
+    {
+      id: 'studyChair', type: 'armchair', room: 'study', label: 'Behind Armchair', icon: '🪑',
+      x: 915, y: 825, w: 96, h: 84,
+      hideX: 963, hideY: 898, peekX: 963, peekY: 848, exitX: 963, exitY: 936,
+    },
+    {
+      id: 'bookshelf', type: 'bookshelf', room: 'study', label: 'Behind Bookshelf', icon: '📚',
+      x: 815, y: 530, w: 160, h: 68,
+      hideX: 895, hideY: 588, peekX: 895, peekY: 556, exitX: 895, exitY: 626,
+    },
+    {
+      id: 'ornamentBoxes', type: 'boxes', room: 'study', label: 'Behind Boxes', icon: '📦',
+      x: 1255, y: 830, w: 128, h: 82,
+      hideX: 1319, hideY: 900, peekX: 1319, peekY: 852, exitX: 1319, exitY: 938,
+    },
   ];
 
-  // Warm festive light sources (fireplace, Christmas tree, cozy lamps)
+  // Open, well-lit adult activity spots per room (NEVER inside cover spots!)
+  // Each spot has a facing angle (e.g. facing fireplace, counter, tangled lights, presents) so adults look busy!
+  const ROOM_ACTIVITY_SPOTS = {
+    kitchen: [
+      { x: 260, y: 158, facing: -Math.PI / 2, task: '🍪 Baking!' },
+      { x: 510, y: 205, facing: Math.PI,      task: '☕ Hot cocoa!' },
+      { x: 350, y: 420, facing: -Math.PI / 2, task: '🍪 Cookies!' },
+      { x: 180, y: 235, facing: 0,            task: '🥣 Mixing!' },
+    ],
+    hallway: [
+      { x: 1065, y: 165, facing: -Math.PI / 2, task: '❄️ Snow outside!' },
+      { x: 1120, y: 315, facing: 0,            task: '🎁 Wrapping!' },
+      { x: 930,  y: 345, facing: -Math.PI / 4, task: '📱 Checking list!' },
+      { x: 1060, y: 255, facing: Math.PI / 2,  task: '🧣 Tidying up!' },
+    ],
+    living: [
+      { x: 185, y: 745, facing: Math.PI,      task: '🔥 Warming up!' },
+      { x: 455, y: 650, facing: 0,            task: '🎄 Decorating!' },
+      { x: 345, y: 685, facing: Math.PI / 2,  task: '🎁 Checking gifts!' },
+      { x: 200, y: 650, facing: Math.PI / 3,  task: '🧦 Stockings!' },
+    ],
+    study: [
+      { x: 1105, y: 715, facing: 0,            task: '💡 Fixing lights!' },
+      { x: 1215, y: 675, facing: -Math.PI / 2, task: '🔌 Untangling!' },
+      { x: 1075, y: 805, facing: -Math.PI / 3, task: '🔧 Testing bulbs!' },
+      { x: 920,  y: 715, facing: 0,            task: '📦 Sorting!' },
+    ],
+  };
+
+  // Warm festive light sources
   const LIGHTS = [
-    { x: 115,  y: 740, r: 230, color: '255, 148, 66',  intensity: 0.34, flicker: true },  // Fireplace
-    { x: 605,  y: 600, r: 205, color: '255, 214, 102', intensity: 0.28, flicker: true },  // Christmas Tree
-    { x: 345,  y: 285, r: 220, color: '255, 226, 158', intensity: 0.24, flicker: false }, // Kitchen Ceiling
-    { x: 1060, y: 260, r: 210, color: '255, 220, 150', intensity: 0.20, flicker: false }, // Hallway Lamp
-    { x: 1240, y: 640, r: 215, color: '255, 200, 110', intensity: 0.26, flicker: true },  // Study Lights
+    { x: 120,  y: 745, r: 235, color: '255, 148, 66',  intensity: 0.34, flicker: true },  // Fireplace
+    { x: 600,  y: 605, r: 215, color: '255, 214, 102', intensity: 0.28, flicker: true },  // Christmas Tree
+    { x: 345,  y: 285, r: 235, color: '255, 226, 158', intensity: 0.22, flicker: false }, // Kitchen Lamp
+    { x: 1065, y: 260, r: 220, color: '255, 220, 150', intensity: 0.20, flicker: false }, // Hallway Lamp
+    { x: 1140, y: 700, r: 230, color: '255, 200, 110', intensity: 0.26, flicker: true },  // Lights Nook
   ];
 
-  // Snowflakes visible through the big Hallway winter window
   const windowSnow = Array.from({ length: 28 }, () => ({
-    x: Math.random(),
-    y: Math.random(),
+    x: Math.random(), y: Math.random(),
     r: 1.2 + Math.random() * 2.2,
     vy: 0.14 + Math.random() * 0.2,
     vx: -0.05 + Math.random() * 0.1,
   }));
-
-  function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
-    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
-  }
 
   function circleIntersectsRect(cx, cy, cr, rx, ry, rw, rh) {
     const closestX = Math.max(rx, Math.min(cx, rx + rw));
@@ -103,27 +175,48 @@
     return (dx * dx + dy * dy) < (cr * cr);
   }
 
-  function isPointInShadow(x, y) {
-    for (const s of SHADOW_ZONES) {
-      if (x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) return true;
-    }
-    return false;
-  }
-
   function getRoomAt(x, y) {
     for (const r of ROOMS) {
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r.name;
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r.id;
     }
-    return 'House';
+    return 'hallway';
   }
 
-  // Smooth sliding circle-vs-rect collision resolution
-  function resolveMovement(x, y, dx, dy, radius) {
-    const allSolids = [...WALLS, ...FURNITURE];
+  function getRoomLabel(roomId) {
+    const r = ROOMS.find((it) => it.id === roomId);
+    return r ? r.name : 'House';
+  }
+
+  function findNearestCover(x, y, maxDist = 92) {
+    let best = null;
+    let bestD = maxDist;
+    for (const c of COVER_FURNITURE) {
+      // Distance to the hide spot or furniture center
+      const dHide = Math.hypot(x - c.hideX, y - c.hideY);
+      const dExit = Math.hypot(x - c.exitX, y - c.exitY);
+      const d = Math.min(dHide, dExit);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  function getCoverById(id) {
+    return COVER_FURNITURE.find((c) => c.id === id) || null;
+  }
+
+  function resolveMovement(x, y, dx, dy, radius, ignoreCoverId = null) {
+    const solids = [
+      ...WALLS,
+      ...STATIC_PROPS,
+      ...COVER_FURNITURE.filter((c) => c.id !== ignoreCoverId),
+    ];
+
     let nx = x + dx;
     let ny = y;
-
-    for (const s of allSolids) {
+    for (const s of solids) {
       if (circleIntersectsRect(nx, ny, radius, s.x, s.y, s.w, s.h)) {
         nx = x;
         break;
@@ -131,7 +224,7 @@
     }
 
     ny = y + dy;
-    for (const s of allSolids) {
+    for (const s of solids) {
       if (circleIntersectsRect(nx, ny, radius, s.x, s.y, s.w, s.h)) {
         ny = y;
         break;
@@ -143,9 +236,8 @@
     return { x: nx, y: ny };
   }
 
-  // Line-of-sight check (walls block vision cones; furniture is low except bookshelf/fridge)
   function hasLineOfSight(x1, y1, x2, y2) {
-    const steps = 14;
+    const steps = 16;
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
       const px = x1 + (x2 - x1) * t;
@@ -171,16 +263,14 @@
     ctx.closePath();
   }
 
-  // ==================== MAP RENDERER ====================
-  function drawHouseFloorAndProps(ctx, time, dt) {
-    // Base warm backdrop
+  // ==================== FLOOR, WALLS & STATIC PROPS ====================
+  function drawHouseFloorAndWalls(ctx, time, dt) {
     ctx.fillStyle = '#181412';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
     // 1. Rooms & Floors
     for (const r of ROOMS) {
       if (r.style === 'tiles') {
-        // Warm checkered Irish kitchen tiles
         const tile = 44;
         for (let ty = r.y; ty < r.y + r.h; ty += tile) {
           for (let tx = r.x; tx < r.x + r.w; tx += tile) {
@@ -190,7 +280,6 @@
           }
         }
       } else {
-        // Cozy wood planks
         const palette = r.style === 'oak'
           ? ['#8d5d3b', '#835434', '#946441']
           : r.style === 'pine'
@@ -211,54 +300,23 @@
         }
       }
 
-      // Subtle room label watermark
       ctx.save();
       ctx.font = '800 16px Nunito, sans-serif';
-      ctx.fillStyle = 'rgba(255, 248, 232, 0.22)';
+      ctx.fillStyle = 'rgba(255, 248, 232, 0.24)';
       ctx.textAlign = 'left';
       ctx.fillText(r.name.toUpperCase(), r.x + 18, r.y + r.h - 14);
       ctx.restore();
     }
 
-    // 2. Decorative Rugs
-    // Living room festive crimson rug
-    drawRug(ctx, 185, 645, 340, 200, '#8d2429', '#d49d3b', '#63171b');
-    // Study emerald Irish rug
-    drawRug(ctx, 930, 665, 310, 175, '#1e5b3f', '#d4a644', '#133d29');
-    // Hallway welcome mat
-    drawRug(ctx, 985, 86, 150, 74, '#7d4d2c', '#e6c27a', '#593319');
+    // 2. Cozy Rugs
+    drawRug(ctx, 170, 640, 340, 195, '#8d2429', '#d49d3b', '#63171b');
+    drawRug(ctx, 975, 650, 290, 165, '#1e5b3f', '#d4a644', '#133d29');
+    drawRug(ctx, 985, 86, 150, 72, '#7d4d2c', '#e6c27a', '#593319');
 
-    // 3. Shadow Zones (super readable cool twilight hiding spots!)
-    for (const s of SHADOW_ZONES) {
-      ctx.save();
-      drawRoundedRect(ctx, s.x, s.y, s.w, s.h, 18);
-      const grad = ctx.createRadialGradient(
-        s.x + s.w / 2, s.y + s.h / 2, 12,
-        s.x + s.w / 2, s.y + s.h / 2, Math.max(s.w, s.h) * 0.65
-      );
-      grad.addColorStop(0, 'rgba(13, 25, 58, 0.66)');
-      grad.addColorStop(1, 'rgba(18, 36, 78, 0.34)');
-      ctx.fillStyle = grad;
-      ctx.fill();
+    // 3. Tangled Christmas lights in Lights Nook
+    drawTangledLights(ctx, 1130, 705, time);
 
-      ctx.setLineDash([7, 6]);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(135, 184, 255, 0.5)';
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Small crescent moon icon + "SHADOW" hint
-      ctx.font = '700 11px Nunito, sans-serif';
-      ctx.fillStyle = 'rgba(195, 222, 255, 0.72)';
-      ctx.textAlign = 'center';
-      ctx.fillText('🌙 SHADOW', s.x + s.w / 2, s.y + s.h - 11);
-      ctx.restore();
-    }
-
-    // 4. Tangled blinking Christmas lights on the Study floor (Daddy's favorite "Kurde!" spot)
-    drawTangledLights(ctx, 1110, 690, time);
-
-    // 5. Walls (with cozy dark pine molding & festive holly garland accents)
+    // 4. Walls
     for (const w of WALLS) {
       ctx.fillStyle = '#2d1e17';
       ctx.fillRect(w.x, w.y, w.w, w.h);
@@ -269,12 +327,12 @@
       ctx.strokeRect(w.x, w.y, w.w, w.h);
     }
 
-    // 6. Big Snowy Winter Window in Hallway (top wall, x: 960..1180)
+    // 5. Big Snowy Winter Window in Hallway
     drawWinterWindow(ctx, 960, 4, 220, 34, time, dt);
 
-    // 7. Furniture & Festive Props
-    for (const f of FURNITURE) {
-      drawFurnitureItem(ctx, f, time);
+    // 6. Static Props
+    for (const p of STATIC_PROPS) {
+      drawFurnitureItem(ctx, p, time, false, false);
     }
   }
 
@@ -295,15 +353,12 @@
 
   function drawWinterWindow(ctx, x, y, w, h, time, dt) {
     ctx.save();
-    // Night sky frame
     ctx.fillStyle = '#0d1d3b';
     ctx.fillRect(x, y, w, h);
-    // Moon glow
     ctx.fillStyle = '#fff5c2';
     ctx.beginPath();
     ctx.arc(x + w - 34, y + 14, 7, 0, Math.PI * 2);
     ctx.fill();
-    // Animated falling snow outside
     ctx.fillStyle = '#ffffff';
     for (const sf of windowSnow) {
       sf.y += sf.vy * (dt || 0.016);
@@ -315,7 +370,6 @@
       ctx.arc(x + sf.x * w, y + sf.y * h, sf.r, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Window panes & snow sill
     ctx.strokeStyle = '#e8dfd0';
     ctx.lineWidth = 4;
     ctx.strokeRect(x, y, w, h);
@@ -323,7 +377,6 @@
     ctx.moveTo(x + w / 3, y); ctx.lineTo(x + w / 3, y + h);
     ctx.moveTo(x + (2 * w) / 3, y); ctx.lineTo(x + (2 * w) / 3, y + h);
     ctx.stroke();
-    // Frosty glow spilling onto hallway floor
     const glow = ctx.createLinearGradient(0, y + h, 0, y + h + 65);
     glow.addColorStop(0, 'rgba(170, 212, 255, 0.24)');
     glow.addColorStop(1, 'rgba(170, 212, 255, 0)');
@@ -343,9 +396,7 @@
     ctx.stroke();
 
     const colors = ['#ff4d4d', '#ffd23f', '#38e07b', '#4db8ff'];
-    const pts = [
-      [-42, -12], [-18, -28], [6, -6], [30, 14], [48, -10], [16, -20], [-20, 20], [-6, 12]
-    ];
+    const pts = [[-42, -12], [-18, -28], [6, -6], [30, 14], [48, -10], [16, -20], [-20, 20], [-6, 12]];
     pts.forEach(([ox, oy], i) => {
       const on = Math.sin(time * 5 + i * 1.1) > -0.25;
       const col = colors[i % colors.length];
@@ -363,21 +414,37 @@
     ctx.restore();
   }
 
-  function drawFurnitureItem(ctx, f, time) {
+  // ==================== INDIVIDUAL FURNITURE RENDERER ====================
+  function drawFurnitureItem(ctx, f, time, isNearby = false, isOccupied = false) {
     ctx.save();
-    // Soft floor drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+
+    // Subtle warm golden outline when Nathaniel is right next to a cover spot (so a 7yo knows he can hide here!)
+    if (isNearby && !isOccupied) {
+      ctx.strokeStyle = 'rgba(255, 224, 120, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 5]);
+      drawRoundedRect(ctx, f.x - 5, f.y - 5, f.w + 10, f.h + 10, 14);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (isOccupied) {
+      // Soft moonlight stealth glow around the furniture currently hiding Nathaniel
+      ctx.strokeStyle = 'rgba(130, 195, 255, 0.85)';
+      ctx.lineWidth = 3;
+      drawRoundedRect(ctx, f.x - 4, f.y - 4, f.w + 8, f.h + 8, 14);
+      ctx.stroke();
+    }
+
+    // Soft drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     drawRoundedRect(ctx, f.x + 5, f.y + 7, f.w, f.h, 10);
     ctx.fill();
 
     if (f.type === 'fireplace') {
-      // Brick fireplace
       ctx.fillStyle = '#78342b';
       drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 6);
       ctx.fill();
       ctx.fillStyle = '#4d271f';
       ctx.fillRect(f.x + 10, f.y + 24, f.w - 20, f.h - 48);
-      // Animated crackling fire
       const fl = Math.sin(time * 12) * 5;
       ctx.fillStyle = '#ff6d1f';
       ctx.beginPath();
@@ -387,7 +454,6 @@
       ctx.beginPath();
       ctx.arc(f.x + f.w - 16, f.y + f.h / 2 + fl * 0.2, 12, 0, Math.PI * 2);
       ctx.fill();
-      // Mantlepiece & tiny stockings
       ctx.fillStyle = '#5c3824';
       ctx.fillRect(f.x + f.w - 12, f.y - 4, 14, f.h + 8);
       ['#d9383a', '#268c53', '#d9383a'].forEach((c, idx) => {
@@ -397,10 +463,8 @@
         ctx.fillRect(f.x + f.w - 8, f.y + 18 + idx * 46, 10, 5);
       });
     } else if (f.type === 'tree') {
-      // Twinkling Christmas Tree + wrapped presents!
       const cx = f.x + f.w / 2;
       const cy = f.y + f.h / 2;
-      // Presents around base
       const gifts = [
         { dx: -44, dy: 28, w: 24, h: 20, c: '#d9383a', r: '#ffd24d' },
         { dx: 24,  dy: 32, w: 26, h: 22, c: '#2e86de', r: '#ff6b6b' },
@@ -413,13 +477,12 @@
         ctx.fillRect(cx + g.dx + g.w / 2 - 2, cy + g.dy, 4, g.h);
         ctx.fillRect(cx + g.dx, cy + g.dy + g.h / 2 - 2, g.w, 4);
       }
-      // Layered pine boughs
-      [54, 42, 30, 18].forEach((rad, i) => {
+      [56, 44, 32, 20].forEach((rad, i) => {
         ctx.fillStyle = i % 2 === 0 ? '#145a32' : '#1e7a46';
         ctx.beginPath();
         for (let a = 0; a < 12; a++) {
           const ang = (a / 12) * Math.PI * 2 + i * 0.25;
-          const rr = a % 2 === 0 ? rad : rad * 0.78;
+          const rr = a % 2 === 0 ? rad : rad * 0.8;
           const px = cx + Math.cos(ang) * rr;
           const py = cy + Math.sin(ang) * rr;
           if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -427,7 +490,6 @@
         ctx.closePath();
         ctx.fill();
       });
-      // Blinking ornaments
       const ornCols = ['#ff4d4d', '#ffd93d', '#54a0ff', '#ff9ff3', '#ffffff'];
       for (let i = 0; i < 10; i++) {
         const ang = i * 0.65 + 0.3;
@@ -440,58 +502,87 @@
         ctx.arc(ox, oy, bright ? 4.8 : 3.6, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Golden star topper
       ctx.fillStyle = '#ffe566';
       ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
       ctx.fill();
     } else if (f.type === 'sofa') {
-      // Cozy Irish emerald tartan sofa
       drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 14);
       ctx.fillStyle = '#1f6142';
       ctx.fill();
       ctx.strokeStyle = '#113a26';
       ctx.lineWidth = 3;
       ctx.stroke();
-      // Backrest & cushions
-      drawRoundedRect(ctx, f.x + 8, f.y + f.h - 22, f.w - 16, 16, 8);
-      ctx.fillStyle = '#15452e';
+      // High backrest along bottom edge (perfect for ducking behind!)
+      drawRoundedRect(ctx, f.x + 6, f.y + f.h - 24, f.w - 12, 20, 8);
+      ctx.fillStyle = '#13402a';
       ctx.fill();
-      // Festive plaid cushion lines
       ctx.strokeStyle = 'rgba(217, 56, 58, 0.45)';
       ctx.lineWidth = 3;
       for (let px = f.x + 30; px < f.x + f.w - 20; px += 44) {
         ctx.beginPath();
         ctx.moveTo(px, f.y + 8);
-        ctx.lineTo(px, f.y + f.h - 24);
+        ctx.lineTo(px, f.y + f.h - 26);
         ctx.stroke();
       }
-      // Cozy throw pillow
       ctx.fillStyle = '#d9383a';
-      drawRoundedRect(ctx, f.x + 18, f.y + 16, 26, 26, 6);
+      drawRoundedRect(ctx, f.x + 18, f.y + 14, 26, 26, 6);
       ctx.fill();
+    } else if (f.type === 'presents') {
+      // Tall colorful stack of wrapped Christmas presents
+      const boxes = [
+        { x: f.x + 4,  y: f.y + 14, w: 50, h: 52, c: '#d9383a', r: '#ffd24d' },
+        { x: f.x + 56, y: f.y + 20, w: 54, h: 48, c: '#2e86de', r: '#ffffff' },
+        { x: f.x + 26, y: f.y + 2,  w: 48, h: 36, c: '#27ae60', r: '#ff6b6b' },
+      ];
+      for (const b of boxes) {
+        drawRoundedRect(ctx, b.x, b.y, b.w, b.h, 6);
+        ctx.fillStyle = b.c;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = b.r;
+        ctx.fillRect(b.x + b.w / 2 - 4, b.y, 8, b.h);
+        ctx.fillRect(b.x, b.y + b.h / 2 - 4, b.w, 8);
+      }
+    } else if (f.type === 'curtain') {
+      // Heavy crimson velvet window curtain with lush folds
+      drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 10);
+      ctx.fillStyle = '#7d1c2b';
+      ctx.fill();
+      ctx.strokeStyle = '#470d16';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      for (let px = f.x + 14; px < f.x + f.w - 10; px += 18) {
+        ctx.fillStyle = 'rgba(255, 190, 190, 0.16)';
+        ctx.fillRect(px, f.y + 6, 6, f.h - 12);
+      }
+      // Gold curtain rod & tieback
+      ctx.fillStyle = '#ffd24d';
+      ctx.fillRect(f.x - 4, f.y + 4, f.w + 8, 6);
     } else if (f.type === 'armchair') {
-      drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 14);
+      drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 16);
       ctx.fillStyle = '#9c3236';
       ctx.fill();
       ctx.strokeStyle = '#5e1a1d';
       ctx.lineWidth = 3;
       ctx.stroke();
-      drawRoundedRect(ctx, f.x + 12, f.y + 12, f.w - 24, f.h - 24, 8);
+      drawRoundedRect(ctx, f.x + 14, f.y + 12, f.w - 28, f.h - 32, 10);
       ctx.fillStyle = '#b84247';
       ctx.fill();
+      drawRoundedRect(ctx, f.x + 8, f.y + f.h - 22, f.w - 16, 18, 8);
+      ctx.fillStyle = '#7a2125';
+      ctx.fill();
     } else if (f.type === 'table') {
-      // Kitchen table with gingerbread cookies & cocoa mugs!
       drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 12);
       ctx.fillStyle = '#a46b3e';
       ctx.fill();
       ctx.strokeStyle = '#633c1e';
       ctx.lineWidth = 3;
       ctx.stroke();
-      // Red festive runner
       ctx.fillStyle = '#b52b2e';
       ctx.fillRect(f.x + 16, f.y + f.h / 2 - 14, f.w - 32, 28);
-      // Plate of gingerbread cookies
       ctx.fillStyle = '#fff8eb';
       ctx.beginPath();
       ctx.arc(f.x + f.w / 2, f.y + f.h / 2, 22, 0, Math.PI * 2);
@@ -502,7 +593,6 @@
         ctx.arc(f.x + f.w / 2 + dx, f.y + f.h / 2 + dy, 5.5, 0, Math.PI * 2);
         ctx.fill();
       });
-      // Two hot cocoa mugs
       [f.x + 36, f.x + f.w - 36].forEach((mx) => {
         ctx.fillStyle = '#27ae60';
         ctx.beginPath();
@@ -513,6 +603,22 @@
         ctx.arc(mx, f.y + f.h / 2, 6, 0, Math.PI * 2);
         ctx.fill();
       });
+    } else if (f.type === 'island' || f.type === 'cupboard') {
+      drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 8);
+      ctx.fillStyle = f.type === 'island' ? '#d9ccb4' : '#7a4b2a';
+      ctx.fill();
+      ctx.strokeStyle = f.type === 'island' ? '#807058' : '#4a2b16';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // Festive breadboard / cookie jar
+      ctx.fillStyle = '#d9383a';
+      ctx.beginPath();
+      ctx.arc(f.x + 34, f.y + f.h / 2, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd24d';
+      ctx.beginPath();
+      ctx.arc(f.x + f.w - 32, f.y + f.h / 2, 10, 0, Math.PI * 2);
+      ctx.fill();
     } else if (f.type === 'counter') {
       drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 6);
       ctx.fillStyle = '#d9ccb4';
@@ -520,18 +626,16 @@
       ctx.strokeStyle = '#807058';
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      // Stove burners
       ctx.fillStyle = '#2d3436';
-      ctx.fillRect(f.x + 24, f.y + 10, 96, 48);
-      [[48, 26], [96, 26], [48, 46], [96, 46]].forEach(([bx, by]) => {
+      ctx.fillRect(f.x + 24, f.y + 10, 96, 46);
+      [[48, 25], [96, 25], [48, 43], [96, 43]].forEach(([bx, by]) => {
         ctx.fillStyle = '#636e72';
         ctx.beginPath();
-        ctx.arc(f.x + bx, f.y + by, 8, 0, Math.PI * 2);
+        ctx.arc(f.x + bx, f.y + by, 7.5, 0, Math.PI * 2);
         ctx.fill();
       });
-      // Sink
       ctx.fillStyle = '#95a5a6';
-      drawRoundedRect(ctx, f.x + 240, f.y + 12, 95, 44, 6);
+      drawRoundedRect(ctx, f.x + 240, f.y + 12, 95, 42, 6);
       ctx.fill();
     } else if (f.type === 'fridge') {
       drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 8);
@@ -541,17 +645,23 @@
       ctx.lineWidth = 2.5;
       ctx.stroke();
     } else if (f.type === 'coatrack') {
+      const cx = f.x + f.w / 2;
+      const cy = f.y + f.h / 2;
       ctx.fillStyle = '#5c3a21';
       ctx.beginPath();
-      ctx.arc(f.x + f.w / 2, f.y + f.h / 2, 24, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 32, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#d9383a';
+      ctx.fillStyle = '#1f5e3b';
       ctx.beginPath();
-      ctx.arc(f.x + f.w / 2 + 8, f.y + f.h / 2 - 4, 11, 0, Math.PI * 2);
+      ctx.arc(cx - 12, cy + 8, 17, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#27ae60';
+      ctx.fillStyle = '#b82e32';
       ctx.beginPath();
-      ctx.arc(f.x + f.w / 2 - 10, f.y + f.h / 2 + 6, 10, 0, Math.PI * 2);
+      ctx.arc(cx + 13, cy - 4, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d4a644';
+      ctx.beginPath();
+      ctx.arc(cx + 2, cy + 12, 13, 0, Math.PI * 2);
       ctx.fill();
     } else if (f.type === 'console' || f.type === 'desk') {
       drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 8);
@@ -560,9 +670,8 @@
       ctx.strokeStyle = '#472813';
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      // Papers & festive candle/lamp
       ctx.fillStyle = '#fff9e6';
-      ctx.fillRect(f.x + 20, f.y + 16, 46, 34);
+      ctx.fillRect(f.x + 20, f.y + 16, 46, 32);
       ctx.fillStyle = '#ffd24d';
       ctx.beginPath();
       ctx.arc(f.x + f.w - 30, f.y + f.h / 2, 12, 0, Math.PI * 2);
@@ -579,7 +688,51 @@
         ctx.fillStyle = bcols[i % bcols.length];
         ctx.fillRect(f.x + 12 + i * 15, f.y + 10, 11, f.h - 20);
       }
+    } else if (f.type === 'boxes') {
+      // Festive ornament storage boxes
+      drawRoundedRect(ctx, f.x + 2, f.y + 14, 62, 60, 6);
+      ctx.fillStyle = '#c48f56';
+      ctx.fill();
+      ctx.strokeStyle = '#7a5126';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#e0b079';
+      ctx.fillRect(f.x + 26, f.y + 14, 14, 60);
+
+      drawRoundedRect(ctx, f.x + 58, f.y + 6, 66, 66, 6);
+      ctx.fillStyle = '#b37d44';
+      ctx.fill();
+      ctx.stroke();
+      // Peeking red/gold ornaments on top
+      ctx.fillStyle = '#d9383a';
+      ctx.beginPath();
+      ctx.arc(f.x + 82, f.y + 34, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd24d';
+      ctx.beginPath();
+      ctx.arc(f.x + 102, f.y + 42, 8, 0, Math.PI * 2);
+      ctx.fill();
     }
+
+    // Small crisp "HIDE" hint pill when Nathaniel is right next to cover!
+    if (isNearby && !isOccupied) {
+      ctx.font = '800 10.5px Nunito, sans-serif';
+      const txt = `${f.icon} HIDE`;
+      const tw = ctx.measureText(txt).width + 12;
+      const hx = f.x + f.w / 2;
+      const hy = f.y - 12;
+      ctx.fillStyle = 'rgba(22, 48, 36, 0.92)';
+      ctx.strokeStyle = '#ffe078';
+      ctx.lineWidth = 1.5;
+      drawRoundedRect(ctx, hx - tw / 2, hy - 9, tw, 18, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fff9de';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, hx, hy + 0.5);
+    }
+
     ctx.restore();
   }
 
@@ -605,14 +758,18 @@
     WORLD_H,
     ROOMS,
     WALLS,
-    FURNITURE,
-    SHADOW_ZONES,
+    STATIC_PROPS,
+    COVER_FURNITURE,
+    ROOM_ACTIVITY_SPOTS,
     LIGHTS,
-    isPointInShadow,
     getRoomAt,
+    getRoomLabel,
+    findNearestCover,
+    getCoverById,
     resolveMovement,
     hasLineOfSight,
-    drawHouseFloorAndProps,
+    drawHouseFloorAndWalls,
+    drawFurnitureItem,
     drawWarmLighting,
     drawRoundedRect,
   };

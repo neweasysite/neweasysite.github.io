@@ -1,11 +1,11 @@
-// Nathaniel the Stalker — Christmas Euro Hunt (Core Engine, AI, Controls & Juice)
+// Nathaniel the Stalker v1.2.0 — 4-Direction Sprites, Strict Back-Only BOO!, Living Multi-Room House
 (function (global) {
   'use strict';
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
 
-  // HUD & UI elements
+  // HUD & UI
   const hudEl = document.getElementById('hud');
   const touchEl = document.getElementById('touch-controls');
   const startScreen = document.getElementById('start-screen');
@@ -33,8 +33,11 @@
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnMenuEnd = document.getElementById('btn-menu-end');
 
-  const btnSneak = document.getElementById('btn-sneak');
-  const sneakSubEl = document.getElementById('sneak-sub');
+  const btnHide = document.getElementById('btn-hide');
+  const hideEmojiEl = document.getElementById('hide-emoji');
+  const hideLabelEl = document.getElementById('hide-label');
+  const hideSubEl = document.getElementById('hide-sub');
+
   const btnPounce = document.getElementById('btn-pounce');
   const pounceLabelEl = document.getElementById('pounce-label');
   const pounceSubEl = document.getElementById('pounce-sub');
@@ -53,15 +56,105 @@
   ];
 
   const DADDY_KURDE_LINES = [
-    { text: 'Oh, kurde!',           voice: 'daddy_kurde1' },
-    { text: 'Kurde, these lights!', voice: 'daddy_kurde2' },
-    { text: 'Ah, kurde, my toe!',   voice: 'daddy_kurde3' },
-    { text: 'Darn it!',             voice: 'daddy_darn' },
+    { text: 'Oh, kurde!',           voice: 'daddy_kurde1', setup: 'Come on, untangle...' },
+    { text: 'Kurde, these lights!', voice: 'daddy_kurde2', setup: 'Why are these tangled...' },
+    { text: 'Ah, kurde, my toe!',   voice: 'daddy_kurde3', setup: 'Whoa, watch the box...' },
+    { text: 'Darn it!',             voice: 'daddy_darn',   setup: 'Hold still, tape...' },
   ];
 
+  // Safe open Room Hubs + 2-sided Doorway Transitions so NPCs NEVER snag on walls or furniture!
+  const ROOM_HUBS = {
+    kitchen: { x: 495, y: 265 },
+    hallway: { x: 965, y: 265 },
+    living:  { x: 495, y: 740 },
+    study:   { x: 1070, y: 720 },
+  };
+
+  const DOOR_TRANSITIONS = {
+    'kitchen-living':  [{ x: 385, y: 440 }, { x: 385, y: 550 }],
+    'living-kitchen':  [{ x: 385, y: 550 }, { x: 385, y: 440 }],
+    'kitchen-hallway': [{ x: 675, y: 265 }, { x: 800, y: 265 }],
+    'hallway-kitchen': [{ x: 800, y: 265 }, { x: 675, y: 265 }],
+    'living-study':    [{ x: 675, y: 740 }, { x: 800, y: 740 }],
+    'study-living':    [{ x: 800, y: 740 }, { x: 675, y: 740 }],
+    'hallway-study':   [{ x: 1070, y: 420 }, { x: 1070, y: 535 }],
+    'study-hallway':   [{ x: 1070, y: 535 }, { x: 1070, y: 420 }],
+  };
+
+  const ROOM_NEIGHBORS = {
+    kitchen: ['living', 'hallway'],
+    living:  ['kitchen', 'study'],
+    hallway: ['kitchen', 'study'],
+    study:   ['living', 'hallway'],
+  };
+
+  // Rich signature multi-room task itineraries for each family member!
+  const CHARACTER_ITINERARIES = {
+    daddy: [
+      { room: 'study',   x: 1105, y: 715, facing: 0,            task: '💡 Fixing lights!' },
+      { room: 'living',  x: 165,  y: 745, facing: Math.PI,      task: '🔥 Tending fire!' },
+      { room: 'living',  x: 505,  y: 615, facing: 0,            task: '🎄 Fixing tree!' },
+      { room: 'hallway', x: 1185, y: 295, facing: 0,            task: '📦 Moving boxes!' },
+      { room: 'kitchen', x: 255,  y: 158, facing: -Math.PI / 2, task: '🍪 Sneaking snack!' },
+    ],
+    anika: [
+      { room: 'kitchen', x: 255,  y: 158, facing: -Math.PI / 2, task: '🍪 Baking cookies!' },
+      { room: 'kitchen', x: 348,  y: 392, facing: -Math.PI / 2, task: '🍽️ Setting table!' },
+      { room: 'living',  x: 505,  y: 640, facing: 0,            task: '🎄 Decorating!' },
+      { room: 'hallway', x: 1065, y: 120, facing: -Math.PI / 2, task: '🎀 Checking wreath!' },
+    ],
+    cioci: [
+      { room: 'hallway', x: 1065, y: 130, facing: -Math.PI / 2, task: '🎁 Wrapping gifts!' },
+      { room: 'living',  x: 505,  y: 625, facing: 0,            task: '🎁 Checking gifts!' },
+      { room: 'kitchen', x: 360,  y: 158, facing: -Math.PI / 2, task: '☕ Making tea!' },
+      { room: 'study',   x: 895,  y: 635, facing: -Math.PI / 2, task: '📖 Reading!' },
+    ],
+    babci: [
+      { room: 'living',  x: 165,  y: 745, facing: Math.PI,      task: '🔥 Warming up!' },
+      { room: 'kitchen', x: 348,  y: 392, facing: -Math.PI / 2, task: '🥧 Making pierogi!' },
+      { room: 'hallway', x: 1065, y: 125, facing: -Math.PI / 2, task: '❄️ Watching snow!' },
+      { room: 'study',   x: 1155, y: 585, facing: 0,            task: '✨ Tidying up!' },
+    ],
+  };
+
+  function buildRouteToStop(fromRoom, stop) {
+    const pts = [];
+    if (fromRoom === stop.room) {
+      pts.push({ x: ROOM_HUBS[fromRoom].x, y: ROOM_HUBS[fromRoom].y });
+      pts.push({ x: stop.x, y: stop.y, finalSpot: stop });
+      return pts;
+    }
+
+    const directKey = `${fromRoom}-${stop.room}`;
+    if (DOOR_TRANSITIONS[directKey]) {
+      pts.push({ x: ROOM_HUBS[fromRoom].x, y: ROOM_HUBS[fromRoom].y });
+      pts.push(...DOOR_TRANSITIONS[directKey]);
+      pts.push({ x: ROOM_HUBS[stop.room].x, y: ROOM_HUBS[stop.room].y });
+      pts.push({ x: stop.x, y: stop.y, finalSpot: stop });
+      return pts;
+    }
+
+    // Diagonal rooms -> route via adjacent neighbor
+    const mid = ROOM_NEIGHBORS[fromRoom][0];
+    pts.push({ x: ROOM_HUBS[fromRoom].x, y: ROOM_HUBS[fromRoom].y });
+    pts.push(...DOOR_TRANSITIONS[`${fromRoom}-${mid}`]);
+    pts.push({ x: ROOM_HUBS[mid].x, y: ROOM_HUBS[mid].y });
+    pts.push(...DOOR_TRANSITIONS[`${mid}-${stop.room}`]);
+    pts.push({ x: ROOM_HUBS[stop.room].x, y: ROOM_HUBS[stop.room].y });
+    pts.push({ x: stop.x, y: stop.y, finalSpot: stop });
+    return pts;
+  }
+
+  function lerpAngle(a, b, t) {
+    let diff = b - a;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * Math.min(1, t);
+  }
+
   // ==================== GAME STATE ====================
-  let selectedDuration = 300; // 5 minutes default
-  let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'ended'
+  let selectedDuration = 300;
+  let gameState = 'menu';
   let elapsed = 0;
   let timeLeft = 300;
   let euros = 0;
@@ -73,23 +166,20 @@
   let stepCooldown = 0;
 
   const earningsByNpc = { daddy: 0, anika: 0, cioci: 0, babci: 0 };
+  const cam = { x: 380, y: 760, zoom: 1 };
 
-  // Camera
-  const cam = { x: 400, y: 740, zoom: 1 };
-
-  // Player — Nathaniel
   const player = {
-    x: 370,
-    y: 910,
-    r: 16,
+    x: 342,
+    y: 856,
+    r: 15,
     facing: -Math.PI / 2,
     walkPhase: 0,
-    sneakToggle: false,
-    inShadow: false,
-    hidden: false,
+    hidingCoverId: null,
+    exitHoldTimer: 0,
+    listeningToNpcId: null,
     hugTimer: 0,
     pounceTimer: 0,
-    pounceDur: 0.34,
+    pounceDur: 0.32,
     pounceStartX: 0,
     pounceStartY: 0,
     pounceTargetX: 0,
@@ -100,139 +190,78 @@
     invulnTimer: 0,
   };
 
-  // Family NPCs
   let npcs = [];
   let particles = [];
   let floatingTexts = [];
 
-  // Input state
   const keys = {};
   const joy = { active: false, pointerId: null, dx: 0, dy: 0, originX: 0, originY: 0 };
 
   function createNpcs() {
-    return [
-      {
-        id: 'daddy',
-        x: 1110, y: 715, r: 19,
-        speed: 82,
-        facing: Math.PI,
-        walkPhase: 0,
-        waypoints: [
-          { x: 1110, y: 715 }, // Study tangled lights
-          { x: 1065, y: 660 },
-          { x: 890,  y: 740 },
-          { x: 640,  y: 760 }, // Living room tree
-          { x: 450,  y: 670 },
-          { x: 1040, y: 310 }, // Hallway
-          { x: 1150, y: 740 },
-        ],
-        wpIdx: 0,
-        pauseTimer: 1.5,
-        visionRange: 185,
-        visionAngle: 0.72,
-        visionColor: '255, 200, 95',
-        canCurse: true,
-        kurdeCooldown: 5.5, // First "Kurde!" arrives quickly so round starts with excitement!
-        kurdeTimer: 0,
-        kurdeMax: 5.8,
-        stalkMeter: 0,
-        pounceCooldown: 0,
-        bubbleText: '',
-        bubbleTimer: 0,
-        bubbleStyle: 'normal',
-      },
-      {
-        id: 'anika',
-        x: 340, y: 375, r: 18,
-        speed: 78,
-        facing: 0,
-        walkPhase: 0,
-        waypoints: [
-          { x: 340, y: 375 }, // Kitchen table
-          { x: 520, y: 200 }, // Kitchen counter
-          { x: 200, y: 170 },
-          { x: 395, y: 450 }, // Doorway to living room
-          { x: 400, y: 640 }, // Living room
-          { x: 210, y: 730 }, // Fireplace
-          { x: 395, y: 400 },
-        ],
-        wpIdx: 0,
-        pauseTimer: 1.2,
-        visionRange: 180,
-        visionAngle: 0.72,
-        visionColor: '255, 190, 145',
-        canCurse: true,
-        kurdeCooldown: 14,
-        kurdeTimer: 0,
-        kurdeMax: 5.8,
-        stalkMeter: 0,
-        pounceCooldown: 0,
-        bubbleText: '',
-        bubbleTimer: 0,
-        bubbleStyle: 'normal',
-      },
-      {
-        id: 'cioci',
-        x: 960, y: 270, r: 18,
-        speed: 92,
-        facing: Math.PI / 2,
-        walkPhase: 0,
-        waypoints: [
-          { x: 960,  y: 270 }, // Hallway
-          { x: 1180, y: 310 },
-          { x: 1060, y: 540 }, // Study entrance
-          { x: 870,  y: 740 },
-          { x: 520,  y: 740 }, // Living room
-          { x: 640,  y: 270 }, // Kitchen doorway
-          { x: 960,  y: 270 },
-        ],
-        wpIdx: 0,
-        pauseTimer: 0.9,
-        visionRange: 215,
-        visionAngle: 0.88,
-        visionColor: '110, 235, 200',
-        canCurse: false, // Cioci NEVER curses!
-        kurdeCooldown: 9999,
-        kurdeTimer: 0,
-        kurdeMax: 0,
-        stalkMeter: 0,
-        pounceCooldown: 0,
-        spotCooldown: 0,
-        bubbleText: '',
-        bubbleTimer: 0,
-        bubbleStyle: 'normal',
-      },
-      {
-        id: 'babci',
-        x: 495, y: 745, r: 18,
-        speed: 62,
-        facing: Math.PI,
-        walkPhase: 0,
-        waypoints: [
-          { x: 495, y: 745 }, // Living room near tree
-          { x: 255, y: 715 }, // Fireplace
-          { x: 395, y: 575 },
-          { x: 395, y: 380 }, // Kitchen
-          { x: 505, y: 280 },
-          { x: 395, y: 560 },
-        ],
-        wpIdx: 0,
-        pauseTimer: 1.8,
-        visionRange: 175,
-        visionAngle: 0.78,
-        visionColor: '255, 160, 210',
-        canCurse: false, // Babci NEVER curses!
-        kurdeCooldown: 9999,
-        kurdeTimer: 0,
-        kurdeMax: 0,
-        stalkMeter: 0,
-        pounceCooldown: 0,
-        spotCooldown: 0,
-        bubbleText: '',
-        bubbleTimer: 0,
-        bubbleStyle: 'normal',
-      },
+    const configs = [
+      { id: 'daddy', speed: 94,  visionRange: 175, visionAngle: 0.72, visionColor: '255, 200, 95',  canCurse: true,  eavesdropThreshold: 2.7 },
+      { id: 'anika', speed: 86,  visionRange: 170, visionAngle: 0.72, visionColor: '255, 190, 145', canCurse: true,  eavesdropThreshold: 3.0 },
+      { id: 'cioci', speed: 96,  visionRange: 215, visionAngle: 0.86, visionColor: '110, 235, 200', canCurse: false, eavesdropThreshold: 999 },
+      { id: 'babci', speed: 70,  visionRange: 170, visionAngle: 0.78, visionColor: '255, 160, 210', canCurse: false, eavesdropThreshold: 999 },
     ];
+
+    return configs.map((cfg) => {
+      const stop0 = CHARACTER_ITINERARIES[cfg.id][0];
+      return {
+        ...cfg,
+        room: stop0.room,
+        x: stop0.x,
+        y: stop0.y,
+        r: cfg.id === 'daddy' ? 19 : 18,
+        facing: stop0.facing,
+        targetFacing: stop0.facing,
+        walkPhase: 0,
+        stopIdx: 0,
+        route: [],
+        busyTimer: 5.5 + Math.random() * 2.5,
+        isWorking: true,
+        taskLabel: stop0.task,
+        stuckTimer: 0,
+        lastX: stop0.x,
+        lastY: stop0.y,
+        eavesdropTime: 0,
+        setupSaid: false,
+        kurdeTimer: 0,
+        kurdeMax: 4.8,
+        pounceCooldown: 0,
+        politeCooldown: 0,
+        spotCooldown: 0,
+        bubbleText: '',
+        bubbleTimer: 0,
+        bubbleStyle: 'normal',
+      };
+    });
+  }
+
+  function advanceNpcItinerary(npc, mustChangeRoom = false) {
+    const list = CHARACTER_ITINERARIES[npc.id];
+    const curRoom = global.GameMap.getRoomAt(npc.x, npc.y);
+
+    let nextIdx = (npc.stopIdx + 1) % list.length;
+    if (mustChangeRoom) {
+      // Find next stop in itinerary that is in a DIFFERENT room!
+      for (let i = 1; i <= list.length; i++) {
+        const idx = (npc.stopIdx + i) % list.length;
+        if (list[idx].room !== curRoom) {
+          nextIdx = idx;
+          break;
+        }
+      }
+    }
+
+    npc.stopIdx = nextIdx;
+    const stop = list[nextIdx];
+    npc.room = stop.room;
+    npc.route = buildRouteToStop(curRoom, stop);
+    npc.busyTimer = 0;
+    npc.isWorking = false;
+    npc.taskLabel = '';
+    npc.stuckTimer = 0;
   }
 
   function resetRound() {
@@ -247,15 +276,18 @@
     earningsByNpc.cioci = 0;
     earningsByNpc.babci = 0;
 
-    player.x = 370;
-    player.y = 915; // Starts cozy & hidden behind the living room sofa!
+    const startCover = global.GameMap.getCoverById('sofa');
+    player.x = startCover.hideX;
+    player.y = startCover.hideY;
+    player.hidingCoverId = startCover.id;
+    player.exitHoldTimer = 0;
+    player.listeningToNpcId = null;
     player.facing = -Math.PI / 2;
     player.walkPhase = 0;
-    player.sneakToggle = false;
     player.hugTimer = 0;
     player.pounceTimer = 0;
     player.bubbleText = 'Shhh, sneaky time!';
-    player.bubbleTimer = 2.6;
+    player.bubbleTimer = 2.4;
     player.bubbleStyle = 'normal';
     player.invulnTimer = 2.0;
 
@@ -263,10 +295,259 @@
     particles = [];
     floatingTexts = [];
     cam.x = player.x;
-    cam.y = player.y - 80;
+    cam.y = player.y - 60;
 
-    updateSneakButtonUI();
     updateHudUI();
+  }
+
+  // ==================== COVER HELPERS ====================
+  function enterCover(cover) {
+    if (!cover) return;
+    player.hidingCoverId = cover.id;
+    player.x = cover.hideX;
+    player.y = cover.hideY;
+    player.exitHoldTimer = 0;
+    audio.sfxStep(true);
+  }
+
+  function exitCover() {
+    if (!player.hidingCoverId) return;
+    const cover = global.GameMap.getCoverById(player.hidingCoverId);
+    player.hidingCoverId = null;
+    player.exitHoldTimer = 0;
+    player.listeningToNpcId = null;
+    if (cover) {
+      player.x = cover.exitX;
+      player.y = cover.exitY;
+    }
+  }
+
+  function toggleCoverAction() {
+    if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return;
+    audio.unlock();
+    if (player.hidingCoverId) {
+      exitCover();
+    } else {
+      const near = global.GameMap.findNearestCover(player.x, player.y, 102);
+      if (near) {
+        enterCover(near);
+        audio.speak('nath_sneaky', false);
+      }
+    }
+  }
+
+  // ==================== STRICT DIRECTIONAL STEALTH CHECKS ====================
+  function angleDiff(a, b) {
+    let d = a - b;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return Math.abs(d);
+  }
+
+  // STRICT dot-product check: returns true ONLY when Nathaniel is behind the NPC's back (dot < -0.25)!
+  function isStrictlyBehindNpc(npc, px, py) {
+    const dx = px - npc.x;
+    const dy = py - npc.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return false;
+    const fx = Math.cos(npc.facing);
+    const fy = Math.sin(npc.facing);
+    const dot = (fx * (dx / dist)) + (fy * (dy / dist));
+    return dot < -0.25;
+  }
+
+  function canNpcSeePlayer(npc) {
+    if (player.hidingCoverId) return false;
+    const dist = Math.hypot(player.x - npc.x, player.y - npc.y);
+    if (dist > npc.visionRange) return false;
+    if (!global.GameMap.hasLineOfSight(npc.x, npc.y, player.x, player.y)) return false;
+    const angToPlayer = Math.atan2(player.y - npc.y, player.x - npc.x);
+    return angleDiff(angToPlayer, npc.facing) < npc.visionAngle * 0.55;
+  }
+
+  function canBooNpc(npc) {
+    if (!npc || npc.canCurse || npc.pounceCooldown > 0) return false;
+    if (player.hidingCoverId) return false;
+    const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
+    if (dist > 130) return false;
+    if (!isStrictlyBehindNpc(npc, player.x, player.y)) return false;
+    if (canNpcSeePlayer(npc)) return false;
+    return global.GameMap.hasLineOfSight(player.x, player.y, npc.x, npc.y);
+  }
+
+  // ==================== POUNCE / BOO LOGIC ====================
+  function findPounceTarget() {
+    let best = null;
+    let bestScore = -1;
+
+    for (const npc of npcs) {
+      if (npc.pounceCooldown > 0) continue;
+      const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
+
+      // 1. Daddy / Anika during active "! KURDE !" window!
+      if (npc.kurdeTimer > 0 && dist <= 225 && global.GameMap.hasLineOfSight(player.x, player.y, npc.x, npc.y)) {
+        const score = 300 - dist * 0.3;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { npc, mode: 'kurde' };
+        }
+        continue;
+      }
+
+      // 2. STRICT Back-Only BOO! for Cioci & Babci!
+      if (canBooNpc(npc)) {
+        const score = 200 - dist * 0.3;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { npc, mode: 'boo' };
+        }
+      }
+    }
+    return best;
+  }
+
+  function triggerPounce() {
+    if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return;
+    audio.unlock();
+
+    const target = findPounceTarget();
+    if (!target) {
+      if (player.hidingCoverId) exitCover();
+      audio.sfxPounce();
+      player.pounceTimer = 0.2;
+      player.pounceDur = 0.2;
+      player.pounceStartX = player.x;
+      player.pounceStartY = player.y;
+      player.pounceTargetX = player.x + Math.cos(player.facing) * 26;
+      player.pounceTargetY = player.y + Math.sin(player.facing) * 26;
+      return;
+    }
+
+    const { npc, mode } = target;
+    const wasHidden = !!player.hidingCoverId;
+    if (player.hidingCoverId) exitCover();
+
+    const fastBonus = mode === 'kurde' && (npc.kurdeMax - npc.kurdeTimer) <= 2.3;
+    const reward = fastBonus ? 2 : 1;
+
+    const angle = Math.atan2(npc.y - player.y, npc.x - player.x);
+    player.facing = angle;
+    player.pounceTimer = player.pounceDur;
+    player.pounceStartX = player.x;
+    player.pounceStartY = player.y;
+    const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
+    const hopDist = Math.max(0, dist - 42);
+    player.pounceTargetX = player.x + Math.cos(angle) * hopDist;
+    player.pounceTargetY = player.y + Math.sin(angle) * hopDist;
+    player.invulnTimer = 2.8;
+
+    euros += reward;
+    combo += 1;
+    if (combo > bestCombo) bestCombo = combo;
+    totalPounces += 1;
+    earningsByNpc[npc.id] += reward;
+
+    for (let i = unlockedGoalIdx + 1; i < GOALS.length; i++) {
+      if (euros >= GOALS[i].euros) {
+        unlockedGoalIdx = i;
+        showToast(`${GOALS[i].icon} €${GOALS[i].euros} Goal: ${GOALS[i].label}!`);
+      }
+    }
+
+    npc.kurdeTimer = 0;
+    npc.eavesdropTime = 0;
+    npc.setupSaid = false;
+    npc.pounceCooldown = 19;
+    npc.facing = angle + Math.PI;
+    npc.targetFacing = angle + Math.PI;
+    npc.isWorking = false;
+    npc.busyTimer = 1.6;
+    npc.taskLabel = '😄 Paid €' + reward + '!';
+    setTimeout(() => {
+      if (gameState === 'playing') advanceNpcItinerary(npc, true);
+    }, 1500);
+
+    if (npc.id === 'cioci') {
+      player.bubbleText = 'Boo! Give me one euro!';
+      audio.speak('nath_boo', true);
+    } else if (npc.id === 'babci') {
+      player.bubbleText = 'Babci! Give me one euro!';
+      audio.speak('nath_babci', true);
+    } else {
+      player.bubbleText = 'Give me one euro!';
+      audio.speak('nath_euro', true);
+    }
+    player.bubbleTimer = 2.5;
+    player.bubbleStyle = 'euro';
+
+    const replies = {
+      daddy: { text: "Alright, alright, here's one euro!", voice: 'daddy_pay' },
+      anika: { text: "Okay, sneaky boy, here's one euro!", voice: 'anika_pay' },
+      cioci: { text: "Haha, okay, here's one euro!", voice: 'cioci_pay' },
+      babci: { text: "Oh my little rascal, don't tell Daddy!", voice: 'babci_pay' },
+    };
+    const rep = replies[npc.id];
+    npc.bubbleText = rep.text;
+    npc.bubbleTimer = 3.2;
+    npc.bubbleStyle = 'normal';
+    setTimeout(() => {
+      if (gameState === 'playing') audio.speak(rep.voice, false);
+    }, 900);
+
+    audio.sfxPounce();
+    setTimeout(() => audio.sfxCoin(fastBonus), 120);
+
+    euroPillEl.classList.remove('pop');
+    void euroPillEl.offsetWidth;
+    euroPillEl.classList.add('pop');
+
+    floatingTexts.push({
+      x: npc.x,
+      y: npc.y - 36,
+      text: fastBonus ? '+€2 FAST BONUS!' : (wasHidden ? '+€1 AMBUSH!' : '+€1 BOO!'),
+      color: fastBonus ? '#ffe866' : '#ffd24d',
+      life: 1.5,
+      maxLife: 1.5,
+    });
+
+    for (let i = 0; i < (fastBonus ? 18 : 12); i++) {
+      const a = (i / (fastBonus ? 18 : 12)) * Math.PI * 2;
+      const spd = 65 + Math.random() * 85;
+      particles.push({
+        type: i < reward * 2 ? 'coin' : 'spark',
+        x: npc.x,
+        y: npc.y - 10,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 45,
+        color: i % 2 === 0 ? '#ffe46b' : '#fff9db',
+        life: 0.9 + Math.random() * 0.4,
+        maxLife: 1.3,
+        size: i < reward * 2 ? 9 : 4.5,
+      });
+    }
+
+    updateHudUI();
+  }
+
+  function triggerKurdeEvent(npc, forcedLineIdx) {
+    const line = npc.id === 'anika'
+      ? { text: 'Oh, kurde, the cookies!', voice: 'anika_kurde' }
+      : DADDY_KURDE_LINES[
+          typeof forcedLineIdx === 'number'
+            ? forcedLineIdx % DADDY_KURDE_LINES.length
+            : Math.floor(Math.random() * DADDY_KURDE_LINES.length)
+        ];
+
+    npc.kurdeTimer = npc.kurdeMax;
+    npc.busyTimer = npc.kurdeMax;
+    npc.eavesdropTime = 0;
+    npc.setupSaid = false;
+    npc.bubbleText = line.text;
+    npc.bubbleTimer = npc.kurdeMax;
+    npc.bubbleStyle = 'kurde';
+
+    audio.sfxKurdeAlert();
+    audio.speak(line.voice, false);
   }
 
   // ==================== UI HELPERS ====================
@@ -274,12 +555,6 @@
     toastEl.textContent = msg;
     toastEl.classList.remove('hidden');
     toastTimer = 2.8;
-  }
-
-  function updateSneakButtonUI() {
-    btnSneak.classList.toggle('active', player.sneakToggle);
-    btnSneak.setAttribute('aria-pressed', String(player.sneakToggle));
-    sneakSubEl.textContent = player.sneakToggle ? 'ON' : 'OFF';
   }
 
   function updateHudUI() {
@@ -291,7 +566,6 @@
       comboBadgeEl.classList.add('hidden');
     }
 
-    // Goal progress bar
     const nextGoal = GOALS.find((g) => euros < g.euros) || GOALS[GOALS.length - 1];
     const prevThreshold = GOALS.filter((g) => g.euros < nextGoal.euros).pop()?.euros || 0;
     const pct = euros >= GOALS[GOALS.length - 1].euros
@@ -302,27 +576,48 @@
       : `Next: €${nextGoal.euros} ${nextGoal.icon}`;
     goalFillEl.style.width = `${pct}%`;
 
-    // Timer
     const sec = Math.max(0, Math.ceil(timeLeft));
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     timerTextEl.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
     timerPillEl.classList.toggle('urgent', sec <= 30 && gameState === 'playing');
 
-    // Stealth status pill
     stealthPillEl.classList.remove('hidden-state', 'visible', 'hugged');
     if (player.hugTimer > 0) {
       stealthPillEl.classList.add('hugged');
       stealthIconEl.textContent = '🤗';
       stealthTextEl.textContent = 'HUGGED!';
-    } else if (player.hidden) {
+    } else if (player.listeningToNpcId) {
       stealthPillEl.classList.add('hidden-state');
-      stealthIconEl.textContent = '🌙';
-      stealthTextEl.textContent = 'HIDDEN';
+      stealthIconEl.textContent = '👂';
+      stealthTextEl.textContent = 'LISTENING...';
+    } else if (player.hidingCoverId) {
+      const cov = global.GameMap.getCoverById(player.hidingCoverId);
+      stealthPillEl.classList.add('hidden-state');
+      stealthIconEl.textContent = cov ? cov.icon : '🛋️';
+      stealthTextEl.textContent = cov ? cov.label.toUpperCase() : 'HIDING';
     } else {
       stealthPillEl.classList.add('visible');
       stealthIconEl.textContent = '👀';
-      stealthTextEl.textContent = 'VISIBLE';
+      stealthTextEl.textContent = 'IN THE OPEN';
+    }
+
+    const nearCover = !player.hidingCoverId ? global.GameMap.findNearestCover(player.x, player.y, 102) : null;
+    if (player.hidingCoverId) {
+      btnHide.classList.add('active');
+      hideEmojiEl.textContent = '👀';
+      hideLabelEl.textContent = 'PEEKING';
+      hideSubEl.textContent = 'TAP EXIT';
+    } else if (nearCover) {
+      btnHide.classList.add('active');
+      hideEmojiEl.textContent = nearCover.icon;
+      hideLabelEl.textContent = 'HIDE!';
+      hideSubEl.textContent = 'COVER';
+    } else {
+      btnHide.classList.remove('active');
+      hideEmojiEl.textContent = '🛋️';
+      hideLabelEl.textContent = 'HIDE';
+      hideSubEl.textContent = 'COVER';
     }
   }
 
@@ -339,7 +634,6 @@
     setScreen('ended');
     audio.sfxFanfare();
 
-    // Stars & rank
     let stars = 1;
     let rank = 'Sneaky Sprout!';
     if (euros >= 25) { stars = 5; rank = 'Christmas Euro Legend!'; }
@@ -366,7 +660,6 @@
     document.getElementById('bd-cioci').textContent = `€${earningsByNpc.cioci}`;
     document.getElementById('bd-babci').textContent = `€${earningsByNpc.babci}`;
 
-    // Celebration confetti!
     for (let i = 0; i < 50; i++) {
       particles.push({
         type: 'confetti',
@@ -382,171 +675,7 @@
     }
   }
 
-  // ==================== POUNCE LOGIC ====================
-  function findPounceTarget() {
-    let best = null;
-    let bestScore = -1;
-    const maxDist = 175;
-
-    for (const npc of npcs) {
-      if (npc.pounceCooldown > 0) continue;
-      const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
-      if (dist > maxDist) continue;
-      if (!global.GameMap.hasLineOfSight(player.x, player.y, npc.x, npc.y)) continue;
-
-      const isKurde = npc.kurdeTimer > 0;
-      const isStalkReady = npc.stalkMeter >= 0.99;
-      if (!isKurde && !isStalkReady) continue;
-
-      const score = (isKurde ? 200 : 100) - dist * 0.2;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { npc, isKurde };
-      }
-    }
-    return best;
-  }
-
-  function triggerPounce() {
-    if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return;
-    audio.unlock();
-
-    const target = findPounceTarget();
-    if (!target) {
-      // Tiny playful hop even if nobody is in range
-      audio.sfxPounce();
-      player.pounceTimer = 0.22;
-      player.pounceDur = 0.22;
-      player.pounceStartX = player.x;
-      player.pounceStartY = player.y;
-      player.pounceTargetX = player.x + Math.cos(player.facing) * 28;
-      player.pounceTargetY = player.y + Math.sin(player.facing) * 28;
-      return;
-    }
-
-    const { npc, isKurde } = target;
-    const fastBonus = isKurde && (npc.kurdeMax - npc.kurdeTimer) <= 2.6;
-    const reward = fastBonus ? 2 : 1;
-
-    // Leap toward the target!
-    const angle = Math.atan2(npc.y - player.y, npc.x - player.x);
-    player.facing = angle;
-    player.pounceTimer = player.pounceDur;
-    player.pounceStartX = player.x;
-    player.pounceStartY = player.y;
-    const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
-    const hopDist = Math.max(0, dist - 42);
-    player.pounceTargetX = player.x + Math.cos(angle) * hopDist;
-    player.pounceTargetY = player.y + Math.sin(angle) * hopDist;
-    player.invulnTimer = 2.6;
-
-    // Update stats
-    euros += reward;
-    combo += 1;
-    if (combo > bestCombo) bestCombo = combo;
-    totalPounces += 1;
-    earningsByNpc[npc.id] += reward;
-
-    // Check goal milestones
-    for (let i = unlockedGoalIdx + 1; i < GOALS.length; i++) {
-      if (euros >= GOALS[i].euros) {
-        unlockedGoalIdx = i;
-        showToast(`${GOALS[i].icon} €${GOALS[i].euros} Goal: ${GOALS[i].label}!`);
-      }
-    }
-
-    // Reset NPC window & give cooldown
-    npc.kurdeTimer = 0;
-    npc.stalkMeter = 0;
-    npc.pounceCooldown = 6.5;
-    npc.pauseTimer = 2.2;
-    npc.facing = angle + Math.PI; // Turn toward Nathaniel laughing!
-
-    // Nathaniel shouts!
-    if (npc.id === 'cioci') {
-      player.bubbleText = 'Boo! Give me one euro!';
-      audio.speak('nath_boo', true);
-    } else if (npc.id === 'babci') {
-      player.bubbleText = 'Babci! Give me one euro!';
-      audio.speak('nath_babci', true);
-    } else {
-      player.bubbleText = 'Give me one euro!';
-      audio.speak('nath_euro', true);
-    }
-    player.bubbleTimer = 2.6;
-    player.bubbleStyle = 'euro';
-
-    // Family member laughs and pays!
-    const replies = {
-      daddy: { text: "Alright, alright, here's one euro!", voice: 'daddy_pay' },
-      anika: { text: "Okay, sneaky boy, here's one euro!", voice: 'anika_pay' },
-      cioci: { text: "Haha, okay, here's one euro!", voice: 'cioci_pay' },
-      babci: { text: "Oh my little rascal, don't tell Daddy!", voice: 'babci_pay' },
-    };
-    const rep = replies[npc.id];
-    npc.bubbleText = rep.text;
-    npc.bubbleTimer = 3.2;
-    npc.bubbleStyle = 'normal';
-    setTimeout(() => {
-      if (gameState === 'playing') audio.speak(rep.voice, false);
-    }, 950);
-
-    // Juice: SFX, golden coin burst, floating text, HUD pop
-    audio.sfxPounce();
-    setTimeout(() => audio.sfxCoin(fastBonus), 120);
-
-    euroPillEl.classList.remove('pop');
-    void euroPillEl.offsetWidth;
-    euroPillEl.classList.add('pop');
-
-    floatingTexts.push({
-      x: npc.x,
-      y: npc.y - 36,
-      text: fastBonus ? '+€2 FAST BONUS!' : '+€1',
-      color: fastBonus ? '#ffe866' : '#ffd24d',
-      life: 1.5,
-      maxLife: 1.5,
-    });
-
-    for (let i = 0; i < (fastBonus ? 18 : 12); i++) {
-      const a = (i / (fastBonus ? 18 : 12)) * Math.PI * 2;
-      const spd = 65 + Math.random() * 85;
-      particles.push({
-        type: i < reward * 2 ? 'coin' : 'spark',
-        x: npc.x,
-        y: npc.y - 10,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 45,
-        color: i % 2 === 0 ? '#ffe46b' : '#fff9db',
-        life: 0.9 + Math.random() * 0.4,
-        maxLife: 1.3,
-        size: i < reward * 2 ? 9 : 4.5,
-      });
-    }
-
-    updateHudUI();
-  }
-
-  function triggerKurdeEvent(npc, forcedLineIndex) {
-    const line = npc.id === 'anika'
-      ? { text: 'Oh, kurde, the cookies!', voice: 'anika_kurde' }
-      : DADDY_KURDE_LINES[
-          typeof forcedLineIndex === 'number'
-            ? forcedLineIndex % DADDY_KURDE_LINES.length
-            : Math.floor(Math.random() * DADDY_KURDE_LINES.length)
-        ];
-
-    npc.kurdeTimer = npc.kurdeMax;
-    npc.pauseTimer = npc.kurdeMax;
-    npc.bubbleText = line.text;
-    npc.bubbleTimer = npc.kurdeMax;
-    npc.bubbleStyle = 'kurde';
-
-    audio.sfxKurdeAlert();
-    audio.speak(line.voice, false);
-  }
-
-  // ==================== UPDATE LOOP ====================
+  // ==================== MAIN UPDATE LOOP ====================
   function update(dt) {
     elapsed += dt;
 
@@ -555,7 +684,6 @@
       if (toastTimer <= 0) toastEl.classList.add('hidden');
     }
 
-    // Even in menu, keep NPCs strolling & lights twinkling for a living background!
     if (gameState === 'paused') return;
 
     if (gameState === 'playing') {
@@ -568,7 +696,7 @@
       }
     }
 
-    // Update Player
+    // 1. Update Player
     if (gameState === 'playing') {
       if (player.bubbleTimer > 0) player.bubbleTimer -= dt;
       if (player.invulnTimer > 0) player.invulnTimer -= dt;
@@ -579,174 +707,218 @@
         const t = 1 - (player.pounceTimer / player.pounceDur);
         const nx = player.pounceStartX + (player.pounceTargetX - player.pounceStartX) * t;
         const ny = player.pounceStartY + (player.pounceTargetY - player.pounceStartY) * t;
-        const resolved = global.GameMap.resolveMovement(player.x, player.y, nx - player.x, ny - player.y, player.r);
-        player.x = resolved.x;
-        player.y = resolved.y;
+        const res = global.GameMap.resolveMovement(player.x, player.y, nx - player.x, ny - player.y, player.r);
+        player.x = res.x;
+        player.y = res.y;
       } else {
-        // Movement input (Keyboard + Virtual Joystick)
         let mx = 0;
         let my = 0;
         if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
         if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
         if (keys['ArrowUp'] || keys['KeyW']) my -= 1;
         if (keys['ArrowDown'] || keys['KeyS']) my += 1;
-
-        if (joy.active) {
-          mx = joy.dx;
-          my = joy.dy;
-        }
+        if (joy.active) { mx = joy.dx; my = joy.dy; }
 
         const mag = Math.hypot(mx, my);
-        const sneaking = player.sneakToggle || !!keys['ShiftLeft'] || !!keys['ShiftRight'];
 
-        if (mag > 0.08) {
+        if (player.hidingCoverId) {
+          if (mag > 0.35) {
+            player.exitHoldTimer += dt;
+            if (player.exitHoldTimer >= 0.14) exitCover();
+          } else {
+            player.exitHoldTimer = 0;
+          }
+        } else if (mag > 0.08) {
           const normX = mx / Math.max(1, mag);
           const normY = my / Math.max(1, mag);
-          const baseSpeed = player.hugTimer > 0 ? 75 : (sneaking ? 132 : 205);
+          const speed = player.hugTimer > 0 ? 75 : 210;
           const res = global.GameMap.resolveMovement(
             player.x, player.y,
-            normX * baseSpeed * dt,
-            normY * baseSpeed * dt,
+            normX * speed * dt,
+            normY * speed * dt,
             player.r
           );
           player.x = res.x;
           player.y = res.y;
           player.facing = Math.atan2(normY, normX);
-          player.walkPhase += dt * (sneaking ? 8 : 13);
+          player.walkPhase += dt * 13;
 
           stepCooldown -= dt;
           if (stepCooldown <= 0) {
-            audio.sfxStep(sneaking);
-            stepCooldown = sneaking ? 0.38 : 0.26;
+            audio.sfxStep(false);
+            stepCooldown = 0.25;
           }
         }
       }
-
-      // Shadow & stealth state
-      const sneaking = player.sneakToggle || !!keys['ShiftLeft'] || !!keys['ShiftRight'];
-      player.inShadow = global.GameMap.isPointInShadow(player.x, player.y);
-      player.hidden = (player.inShadow || sneaking) && player.pounceTimer <= 0 && player.hugTimer <= 0;
     }
 
-    // Update NPCs
+    // 2. Update Family NPCs (Living House Multi-Room Itineraries!)
+    player.listeningToNpcId = null;
+
     for (const npc of npcs) {
       if (npc.bubbleTimer > 0) npc.bubbleTimer -= dt;
       if (npc.pounceCooldown > 0) npc.pounceCooldown -= dt;
+      if (npc.politeCooldown > 0) npc.politeCooldown -= dt;
       if (npc.spotCooldown > 0) npc.spotCooldown -= dt;
 
-      // Active Kurde timer
       if (npc.kurdeTimer > 0) {
         npc.kurdeTimer -= dt;
         if (npc.kurdeTimer <= 0) {
           npc.kurdeTimer = 0;
-          npc.kurdeCooldown = npc.id === 'daddy' ? (9 + Math.random() * 5) : (16 + Math.random() * 7);
-        }
-      } else if (gameState === 'playing' && npc.canCurse && npc.pounceCooldown <= 0) {
-        npc.kurdeCooldown -= dt;
-        if (npc.kurdeCooldown <= 0) {
-          triggerKurdeEvent(npc);
+          npc.pounceCooldown = 6;
+          advanceNpcItinerary(npc, false);
         }
       }
 
-      // Patrol movement
-      if (npc.pauseTimer > 0) {
-        npc.pauseTimer -= dt;
-      } else {
-        const wp = npc.waypoints[npc.wpIdx];
+      if (npc.busyTimer > 0) {
+        npc.busyTimer -= dt;
+        npc.facing = lerpAngle(npc.facing, npc.targetFacing, dt * 6);
+        if (npc.busyTimer <= 0 && npc.kurdeTimer <= 0) {
+          advanceNpcItinerary(npc, false);
+        }
+      } else if (npc.route.length > 0) {
+        npc.isWorking = false;
+        const wp = npc.route[0];
         const dx = wp.x - npc.x;
         const dy = wp.y - npc.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 14) {
-          npc.wpIdx = (npc.wpIdx + 1) % npc.waypoints.length;
-          npc.pauseTimer = 0.9 + Math.random() * 1.4;
+        if (dist < 16) {
+          npc.route.shift();
+          if (npc.route.length === 0) {
+            npc.busyTimer = 6.0 + Math.random() * 2.5;
+            npc.isWorking = true;
+            if (wp.finalSpot) {
+              npc.targetFacing = wp.finalSpot.facing;
+              npc.taskLabel = wp.finalSpot.task;
+            }
+          }
         } else {
           const vx = (dx / dist) * npc.speed * dt;
           const vy = (dy / dist) * npc.speed * dt;
           const res = global.GameMap.resolveMovement(npc.x, npc.y, vx, vy, npc.r);
+          const moved = Math.hypot(res.x - npc.x, res.y - npc.y);
           npc.x = res.x;
           npc.y = res.y;
-          npc.facing = Math.atan2(dy, dx);
-          npc.walkPhase += dt * 7.5;
+          npc.targetFacing = Math.atan2(dy, dx);
+          npc.facing = lerpAngle(npc.facing, npc.targetFacing, dt * 8);
+          npc.walkPhase += dt * 8;
+
+          // Unstuck safeguard: if blocked on a corner for >0.5s, skip intermediate hub or slide directly!
+          if (moved < 0.25) {
+            npc.stuckTimer += dt;
+            if (npc.stuckTimer > 0.5) {
+              npc.x += vx * 1.4;
+              npc.y += vy * 1.4;
+              npc.stuckTimer = 0;
+            }
+          } else {
+            npc.stuckTimer = 0;
+          }
         }
+      } else {
+        advanceNpcItinerary(npc, false);
       }
 
       if (gameState !== 'playing') continue;
 
-      // Stalk Meter buildup when Nathaniel is HIDDEN nearby!
       const distToPlayer = Math.hypot(player.x - npc.x, player.y - npc.y);
       const hasLOS = global.GameMap.hasLineOfSight(npc.x, npc.y, player.x, player.y);
 
-      if (npc.pounceCooldown <= 0 && player.hidden && distToPlayer < 235 && hasLOS) {
-        const rate = npc.id === 'babci' ? 0.52 : 0.45;
-        npc.stalkMeter = Math.min(1, npc.stalkMeter + dt * rate);
-      } else if (npc.stalkMeter > 0 && distToPlayer > 270) {
-        npc.stalkMeter = Math.max(0, npc.stalkMeter - dt * 0.25);
+      // === EAVESDROPPING FOR DADDY & ANIKA ===
+      if (npc.canCurse && npc.kurdeTimer <= 0 && npc.pounceCooldown <= 0) {
+        const sneakyBehind = !player.hidingCoverId && isStrictlyBehindNpc(npc, player.x, player.y) && npc.isWorking;
+        if (!player.hidingCoverId && !sneakyBehind) {
+          // HARD RULE: Standing in front / in plain sight -> NEVER curse!
+          npc.eavesdropTime = 0;
+          npc.setupSaid = false;
+          if (distToPlayer < 135 && hasLOS && npc.politeCooldown <= 0 && npc.bubbleTimer <= 0) {
+            npc.politeCooldown = 8;
+            npc.bubbleText = npc.id === 'daddy' ? 'Be a good boy, Nathaniel!' : 'No peeking at cookies!';
+            npc.bubbleTimer = 2.4;
+            npc.bubbleStyle = 'normal';
+          }
+        } else {
+          const sameRoom = global.GameMap.getRoomAt(player.x, player.y) === global.GameMap.getRoomAt(npc.x, npc.y);
+          if ((sameRoom && distToPlayer < 330) || distToPlayer < 245) {
+            player.listeningToNpcId = npc.id;
+            npc.eavesdropTime += dt;
+
+            if (!npc.setupSaid && npc.eavesdropTime >= npc.eavesdropThreshold - 1.1) {
+              npc.setupSaid = true;
+              const setupTxt = npc.id === 'anika'
+                ? 'Careful with the hot tray...'
+                : DADDY_KURDE_LINES[Math.floor(Math.random() * DADDY_KURDE_LINES.length)].setup;
+              npc.bubbleText = setupTxt;
+              npc.bubbleTimer = 1.2;
+              npc.bubbleStyle = 'normal';
+            }
+
+            if (npc.eavesdropTime >= npc.eavesdropThreshold) {
+              triggerKurdeEvent(npc);
+            }
+          } else {
+            npc.eavesdropTime = Math.max(0, npc.eavesdropTime - dt * 0.5);
+          }
+        }
       }
 
-      // Vision cone spotting for Cioci & Babci when Nathaniel is VISIBLE in the light!
-      if ((npc.id === 'cioci' || npc.id === 'babci') && !player.hidden && player.invulnTimer <= 0 && npc.spotCooldown <= 0) {
-        if (distToPlayer < npc.visionRange && hasLOS) {
+      // === VISION CONE SPOTTING FOR CIOCI & BABCI ===
+      if (!npc.canCurse && !player.hidingCoverId && player.invulnTimer <= 0 && npc.spotCooldown <= 0) {
+        if (canNpcSeePlayer(npc)) {
+          npc.spotCooldown = 4.5;
+          npc.busyTimer = 1.6;
+          npc.isWorking = false;
           const angToPlayer = Math.atan2(player.y - npc.y, player.x - npc.x);
-          let diff = angToPlayer - npc.facing;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
+          npc.facing = angToPlayer;
+          npc.targetFacing = angToPlayer;
+          player.invulnTimer = 3.0;
 
-          if (Math.abs(diff) < npc.visionAngle * 0.55) {
-            npc.spotCooldown = 4.5;
-            npc.pauseTimer = 1.6;
-            npc.facing = angToPlayer;
-            player.invulnTimer = 3.0;
-
-            if (npc.id === 'cioci') {
-              // Cioci playfully catches Nathaniel!
-              combo = 0;
-              npc.bubbleText = 'Aha! Caught you, little stalker!';
-              npc.bubbleTimer = 3.0;
-              npc.bubbleStyle = 'normal';
-              audio.sfxCaught();
-              audio.speak('cioci_caught', false);
-              // Gentle funny nudge back
-              const nudge = global.GameMap.resolveMovement(
-                player.x, player.y,
-                Math.cos(angToPlayer) * 58,
-                Math.sin(angToPlayer) * 58,
-                player.r
-              );
-              player.x = nudge.x;
-              player.y = nudge.y;
-              floatingTexts.push({
-                x: player.x, y: player.y - 34,
-                text: 'Caught! Combo Reset',
-                color: '#9bf6df', life: 1.5, maxLife: 1.5,
+          if (npc.id === 'cioci') {
+            combo = 0;
+            npc.bubbleText = 'Aha! Caught you, little stalker!';
+            npc.bubbleTimer = 3.0;
+            npc.bubbleStyle = 'normal';
+            audio.sfxCaught();
+            audio.speak('cioci_caught', false);
+            const nudge = global.GameMap.resolveMovement(
+              player.x, player.y,
+              Math.cos(angToPlayer) * 64,
+              Math.sin(angToPlayer) * 64,
+              player.r
+            );
+            player.x = nudge.x;
+            player.y = nudge.y;
+            floatingTexts.push({
+              x: player.x, y: player.y - 34,
+              text: 'Caught! Combo Reset',
+              color: '#9bf6df', life: 1.5, maxLife: 1.5,
+            });
+          } else if (npc.id === 'babci') {
+            player.hugTimer = 2.1;
+            npc.bubbleText = 'Come give Babci a big hug!';
+            npc.bubbleTimer = 3.0;
+            npc.bubbleStyle = 'normal';
+            audio.sfxHug();
+            audio.speak('babci_hug', false);
+            for (let i = 0; i < 8; i++) {
+              particles.push({
+                type: 'heart',
+                x: player.x + (Math.random() - 0.5) * 32,
+                y: player.y - 10,
+                vx: (Math.random() - 0.5) * 30,
+                vy: -40 - Math.random() * 40,
+                color: '#ff7eb6',
+                life: 1.4,
+                maxLife: 1.4,
+                size: 13,
               });
-            } else if (npc.id === 'babci') {
-              // Babci gives a warm slowing hug & cookies!
-              player.hugTimer = 2.1;
-              npc.bubbleText = 'Come give Babci a big hug!';
-              npc.bubbleTimer = 3.0;
-              npc.bubbleStyle = 'normal';
-              audio.sfxHug();
-              audio.speak('babci_hug', false);
-              for (let i = 0; i < 8; i++) {
-                particles.push({
-                  type: 'heart',
-                  x: player.x + (Math.random() - 0.5) * 32,
-                  y: player.y - 10,
-                  vx: (Math.random() - 0.5) * 30,
-                  vy: -40 - Math.random() * 40,
-                  color: '#ff7eb6',
-                  life: 1.4,
-                  maxLife: 1.4,
-                  size: 13,
-                });
-              }
             }
           }
         }
       }
     }
 
-    // Update Particles & Floating Texts
+    // 3. Particles & Floating Texts
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life -= dt;
@@ -763,14 +935,19 @@
       if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
-    // Update Pounce Button Readiness
+    // 4. Update Pounce / Boo Button
     if (gameState === 'playing') {
       const target = findPounceTarget();
       if (target) {
-        const fastBonus = target.isKurde && (target.npc.kurdeMax - target.npc.kurdeTimer) <= 2.6;
         btnPounce.classList.add('ready');
-        pounceLabelEl.textContent = 'POUNCE!';
-        pounceSubEl.textContent = fastBonus ? 'BONUS €2!' : '€1';
+        if (target.mode === 'boo') {
+          pounceLabelEl.textContent = 'BOO!';
+          pounceSubEl.textContent = '€1';
+        } else {
+          const fastBonus = (target.npc.kurdeMax - target.npc.kurdeTimer) <= 2.3;
+          pounceLabelEl.textContent = 'POUNCE!';
+          pounceSubEl.textContent = fastBonus ? 'BONUS €2!' : '€1';
+        }
       } else {
         btnPounce.classList.remove('ready');
         pounceLabelEl.textContent = 'POUNCE!';
@@ -779,9 +956,8 @@
       updateHudUI();
     }
 
-    // Smooth camera tracking
-    const targetCamX = gameState === 'menu' ? 560 + Math.sin(elapsed * 0.25) * 140 : player.x;
-    const targetCamY = gameState === 'menu' ? 620 + Math.cos(elapsed * 0.2) * 80 : player.y;
+    const targetCamX = gameState === 'menu' ? 740 + Math.sin(elapsed * 0.25) * 180 : player.x;
+    const targetCamY = gameState === 'menu' ? 520 + Math.cos(elapsed * 0.2) * 120 : player.y;
     cam.x += (targetCamX - cam.x) * Math.min(1, dt * 6);
     cam.y += (targetCamY - cam.y) * Math.min(1, dt * 6);
   }
@@ -795,11 +971,10 @@
     canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Responsive zoom: portrait phone sees ~480px wide world; desktop sees ~1050px wide world
     if (w < 600) {
       cam.zoom = Math.max(0.76, Math.min(0.95, w / 460));
     } else {
-      cam.zoom = Math.max(0.92, Math.min(1.12, w / 1180));
+      cam.zoom = Math.max(0.84, Math.min(1.06, w / 1280));
     }
   }
 
@@ -808,7 +983,6 @@
     const vh = window.innerHeight;
     ctx.clearRect(0, 0, vw, vh);
 
-    // Clamp camera to world bounds
     const halfW = (vw / cam.zoom) / 2;
     const halfH = (vh / cam.zoom) / 2;
     const cx = Math.max(halfW, Math.min(global.GameMap.WORLD_W - halfW, cam.x));
@@ -819,64 +993,95 @@
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cx, -cy);
 
-    // 1. House floor, shadow zones, walls & furniture
-    global.GameMap.drawHouseFloorAndProps(ctx, elapsed, dt);
+    global.GameMap.drawHouseFloorAndWalls(ctx, elapsed, dt);
 
-    // 2. NPC Vision Cones on the floor
     for (const npc of npcs) {
       drawVisionCone(ctx, npc);
     }
 
-    // 3. Stalk Meter Rings & Kurde Countdown Rings under NPCs
     const readyTarget = gameState === 'playing' ? findPounceTarget() : null;
     for (const npc of npcs) {
-      drawNpcRings(ctx, npc, readyTarget && readyTarget.npc === npc);
+      drawNpcActionRings(ctx, npc, readyTarget && readyTarget.npc === npc);
     }
 
-    // 4. Depth-sorted characters (Nathaniel + Family)
-    const entities = [
-      { kind: 'player', y: player.y },
-      ...npcs.map((n) => ({ kind: 'npc', npc: n, y: n.y })),
-    ].sort((a, b) => a.y - b.y);
+    const nearCover = (!player.hidingCoverId && gameState === 'playing')
+      ? global.GameMap.findNearestCover(player.x, player.y, 102)
+      : null;
 
-    for (const ent of entities) {
-      if (ent.kind === 'player') {
+    const drawList = [];
+    for (const cov of global.GameMap.COVER_FURNITURE) {
+      drawList.push({ kind: 'cover', cov, y: cov.y + cov.h });
+    }
+    for (const n of npcs) {
+      drawList.push({ kind: 'npc', npc: n, y: n.y + 18 });
+    }
+    if (!player.hidingCoverId) {
+      drawList.push({ kind: 'player', y: player.y + 16 });
+    }
+
+    drawList.sort((a, b) => a.y - b.y);
+
+    for (const item of drawList) {
+      if (item.kind === 'cover') {
+        const c = item.cov;
+        const isOccupied = player.hidingCoverId === c.id;
+        const isNearby = nearCover && nearCover.id === c.id;
+        global.GameMap.drawFurnitureItem(ctx, c, elapsed, isNearby, isOccupied);
+
+        if (isOccupied) {
+          let nearestNpc = npcs[0];
+          let minD = 99999;
+          for (const n of npcs) {
+            const d = Math.hypot(n.x - c.peekX, n.y - c.peekY);
+            if (d < minD) { minD = d; nearestNpc = n; }
+          }
+          const lookAng = nearestNpc ? Math.atan2(nearestNpc.y - c.peekY, nearestNpc.x - c.peekX) : -Math.PI / 2;
+          global.Characters.drawPeekingNathaniel(ctx, c.peekX, c.peekY, lookAng, elapsed);
+
+          const badgeTxt = player.listeningToNpcId ? '👂 LISTENING...' : `${c.icon} HIDING`;
+          drawPeekingBadge(ctx, c.peekX, c.peekY + 26, badgeTxt, !!player.listeningToNpcId);
+        }
+      } else if (item.kind === 'player') {
         const pounceArc = player.pounceTimer > 0 ? 1 - (player.pounceTimer / player.pounceDur) : 0;
-        const sneaking = player.sneakToggle || !!keys['ShiftLeft'] || !!keys['ShiftRight'];
         global.Characters.drawCharacterSprite(ctx, 'nathaniel', player.x, player.y, {
           facing: player.facing,
           walkPhase: player.walkPhase,
-          hidden: player.hidden,
-          sneaking,
           pouncing: player.pounceTimer > 0,
           pounceArc,
           time: elapsed,
         });
-        const badge = player.hidden
-          ? { text: '🌙 HIDDEN', bg: 'rgba(26, 56, 118, 0.92)', border: '#8ec0ff' }
-          : null;
-        global.Characters.drawNameTag(ctx, 'nathaniel', player.x, player.y, badge);
-      } else {
-        const n = ent.npc;
+        global.Characters.drawNameTag(ctx, 'nathaniel', player.x, player.y, null);
+      } else if (item.kind === 'npc') {
+        const n = item.npc;
         global.Characters.drawCharacterSprite(ctx, n.id, n.x, n.y, {
           facing: n.facing,
           walkPhase: n.walkPhase,
           kurdeActive: n.kurdeTimer > 0,
+          working: n.isWorking,
           time: elapsed,
         });
-        const extra = n.kurdeTimer > 0
-          ? { text: '! KURDE !', bg: '#d9383a', border: '#ffe566' }
-          : n.stalkMeter >= 0.99
-            ? { text: '💶 POUNCE!', bg: '#d98a00', border: '#fff2a6' }
-            : null;
+        let extra = null;
+        if (n.kurdeTimer > 0) {
+          extra = { text: '! KURDE !', bg: '#d9383a', border: '#ffe566' };
+        } else if (readyTarget && readyTarget.npc === n && readyTarget.mode === 'boo') {
+          extra = { text: '💶 BOO!', bg: '#d98a00', border: '#fff2a6' };
+        } else if (n.busyTimer > 0 && n.taskLabel) {
+          extra = { text: n.taskLabel, bg: 'rgba(20, 42, 34, 0.88)', border: 'rgba(255, 224, 130, 0.5)' };
+        }
         global.Characters.drawNameTag(ctx, n.id, n.x, n.y, extra);
       }
     }
 
-    // 5. Warm glowing fireplace / tree / lamp lighting
+    if (player.listeningToNpcId && player.hidingCoverId) {
+      const targetNpc = npcs.find((n) => n.id === player.listeningToNpcId);
+      const cov = global.GameMap.getCoverById(player.hidingCoverId);
+      if (targetNpc && cov) {
+        drawEavesdropWaves(ctx, targetNpc.x, targetNpc.y - 16, cov.peekX, cov.peekY, elapsed);
+      }
+    }
+
     global.GameMap.drawWarmLighting(ctx, elapsed);
 
-    // 6. Particles (flying coins, sparks, hearts, confetti)
     for (const p of particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife));
@@ -909,9 +1114,11 @@
       ctx.restore();
     }
 
-    // 7. Comic Speech Bubbles (always on top of lighting!)
     if (player.bubbleTimer > 0 && gameState === 'playing') {
-      global.Characters.drawSpeechBubble(ctx, player.bubbleText, player.x, player.y, player.bubbleStyle);
+      const cov = player.hidingCoverId ? global.GameMap.getCoverById(player.hidingCoverId) : null;
+      const bx = cov ? cov.peekX : player.x;
+      const by = cov ? cov.peekY + 24 : player.y;
+      global.Characters.drawSpeechBubble(ctx, player.bubbleText, bx, by, player.bubbleStyle);
     }
     for (const n of npcs) {
       if (n.bubbleTimer > 0) {
@@ -919,7 +1126,6 @@
       }
     }
 
-    // 8. Floating "+€1" / "+€2 FAST BONUS!" popups
     for (const ft of floatingTexts) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
@@ -935,10 +1141,45 @@
 
     ctx.restore();
 
-    // 9. Screen-space Off-screen "! KURDE !" Directional Arrow
     if (gameState === 'playing') {
       drawOffscreenKurdeIndicators(ctx, cx, cy, vw, vh);
     }
+  }
+
+  function drawPeekingBadge(ctx, x, y, text, listening) {
+    ctx.save();
+    ctx.font = '800 10.5px Nunito, sans-serif';
+    const w = ctx.measureText(text).width + 14;
+    ctx.fillStyle = listening ? 'rgba(26, 76, 130, 0.95)' : 'rgba(22, 48, 88, 0.92)';
+    ctx.strokeStyle = listening ? '#ffe566' : '#8ec0ff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 9, w, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 0.5);
+    ctx.restore();
+  }
+
+  function drawEavesdropWaves(ctx, x1, y1, x2, y2, time) {
+    ctx.save();
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    for (let i = 0; i < 3; i++) {
+      const t = ((time * 0.9 + i * 0.33) % 1);
+      const px = x1 + Math.cos(ang) * (28 + t * (dist - 50));
+      const py = y1 + Math.sin(ang) * (28 + t * (dist - 50));
+      const alpha = Math.sin(t * Math.PI) * 0.78;
+      ctx.strokeStyle = `rgba(255, 224, 110, ${alpha})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(px, py, 9 + t * 8, ang - 0.65, ang + 0.65);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawVisionCone(ctx, npc) {
@@ -948,22 +1189,19 @@
     const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, npc.visionRange);
     grad.addColorStop(0, `rgba(${npc.visionColor}, 0.28)`);
     grad.addColorStop(1, `rgba(${npc.visionColor}, 0.02)`);
-
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, npc.visionRange, npc.facing - halfAng, npc.facing + halfAng);
     ctx.closePath();
     ctx.fill();
-
     ctx.strokeStyle = `rgba(${npc.visionColor}, 0.34)`;
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawNpcRings(ctx, npc, isPounceReady) {
-    // Active Kurde countdown ring
+  function drawNpcActionRings(ctx, npc, isReady) {
     if (npc.kurdeTimer > 0) {
       const frac = Math.max(0, npc.kurdeTimer / npc.kurdeMax);
       ctx.save();
@@ -979,24 +1217,8 @@
       ctx.arc(npc.x, npc.y + 12, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
       ctx.stroke();
       ctx.restore();
-    } else if (npc.stalkMeter > 0.02) {
-      // Stalk buildup ring
-      ctx.save();
-      ctx.strokeStyle = 'rgba(130, 188, 255, 0.28)';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(npc.x, npc.y + 12, 30, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = npc.stalkMeter >= 0.99 ? '#ffe052' : '#69b3ff';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(npc.x, npc.y + 12, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * npc.stalkMeter);
-      ctx.stroke();
-      ctx.restore();
     }
-
-    if (isPounceReady) {
+    if (isReady) {
       const pulse = 38 + Math.sin(elapsed * 10) * 5;
       ctx.save();
       ctx.strokeStyle = '#ffe866';
@@ -1014,33 +1236,31 @@
       if (npc.kurdeTimer <= 0) continue;
       const sx = (npc.x - cx) * cam.zoom + vw / 2;
       const sy = (npc.y - cy) * cam.zoom + vh / 2;
-
       const margin = 48;
       if (sx > margin && sx < vw - margin && sy > 90 && sy < vh - 140) continue;
 
       const ang = Math.atan2(sy - vh / 2, sx - vw / 2);
-      const ix = Math.max(76, Math.min(vw - 76, vw / 2 + Math.cos(ang) * (vw / 2 - 68)));
+      const ix = Math.max(82, Math.min(vw - 82, vw / 2 + Math.cos(ang) * (vw / 2 - 72)));
       const iy = Math.max(108, Math.min(vh - 160, vh / 2 + Math.sin(ang) * (vh / 2 - 110)));
+      const meters = Math.max(1, Math.round(Math.hypot(npc.x - player.x, npc.y - player.y) / 45));
 
       ctx.save();
       const pulse = 1 + Math.sin(elapsed * 12) * 0.06;
       ctx.translate(ix, iy);
       ctx.scale(pulse, pulse);
-
       ctx.fillStyle = '#d9383a';
       ctx.strokeStyle = '#ffe566';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.roundRect(-64, -18, 128, 36, 18);
+      ctx.roundRect(-74, -18, 148, 36, 18);
       ctx.fill();
       ctx.stroke();
-
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 13px Fredoka, Nunito, sans-serif';
+      ctx.font = '800 12.5px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const label = npc.id === 'daddy' ? '! KURDE ! Daddy' : '! KURDE ! Anika';
-      ctx.fillText(label, 0, 0.5);
+      const who = npc.id === 'daddy' ? 'Daddy' : 'Anika';
+      ctx.fillText(`! KURDE ! ${who} • ${meters}m`, 0, 0.5);
       ctx.restore();
     }
   }
@@ -1052,6 +1272,9 @@
       if (e.code === 'Space' || e.code === 'KeyE') {
         e.preventDefault();
         triggerPounce();
+      } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyH') {
+        e.preventDefault();
+        toggleCoverAction();
       } else if (e.code === 'Escape' || e.code === 'KeyP') {
         setScreen('paused');
       }
@@ -1064,7 +1287,6 @@
     keys[e.code] = false;
   });
 
-  // Virtual Joystick (multi-touch safe Pointer Events)
   const MAX_JOY_RADIUS = 38;
   joystickZone.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -1108,13 +1330,9 @@
     joy.dy = dist > 6 ? (ky / MAX_JOY_RADIUS) : 0;
   }
 
-  // Touch Action Buttons
-  btnSneak.addEventListener('pointerdown', (e) => {
+  btnHide.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    audio.unlock();
-    player.sneakToggle = !player.sneakToggle;
-    updateSneakButtonUI();
-    if (player.sneakToggle) audio.speak('nath_sneaky', false);
+    toggleCoverAction();
   });
 
   btnPounce.addEventListener('pointerdown', (e) => {
@@ -1122,7 +1340,6 @@
     triggerPounce();
   });
 
-  // UI Buttons
   document.querySelectorAll('.dur-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.dur-btn').forEach((b) => b.classList.remove('active'));
@@ -1177,7 +1394,6 @@
     setScreen('menu');
   });
 
-  // ==================== MAIN LOOP & DEBUG HOOK ====================
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
   npcs = createNpcs();
@@ -1192,7 +1408,7 @@
   }
   requestAnimationFrame(frame);
 
-  // Clean debug/verification hook for automated QA
+  // Clean QA & Audit Hook
   global.__NATHANIEL_DEBUG__ = {
     getState: () => ({
       gameState,
@@ -1200,25 +1416,70 @@
       timeLeft,
       combo,
       totalPounces,
-      player: { x: player.x, y: player.y, hidden: player.hidden, inShadow: player.inShadow },
+      player: {
+        x: Math.round(player.x),
+        y: Math.round(player.y),
+        dir: global.Characters.angleToDir(player.facing),
+        hidingCoverId: player.hidingCoverId,
+        listeningToNpcId: player.listeningToNpcId,
+        room: global.GameMap.getRoomAt(player.x, player.y),
+      },
       npcs: npcs.map((n) => ({
-        id: n.id, x: n.x, y: n.y, kurdeTimer: n.kurdeTimer, stalkMeter: n.stalkMeter, bubbleText: n.bubbleText
+        id: n.id,
+        room: n.room,
+        actualRoom: global.GameMap.getRoomAt(n.x, n.y),
+        x: Math.round(n.x),
+        y: Math.round(n.y),
+        dir: global.Characters.angleToDir(n.facing),
+        isWorking: n.isWorking,
+        kurdeTimer: Number(n.kurdeTimer.toFixed(2)),
+        eavesdropTime: Number(n.eavesdropTime.toFixed(2)),
+        pounceCooldown: Number(n.pounceCooldown.toFixed(1)),
+        bubbleText: n.bubbleText,
       })),
       earningsByNpc: { ...earningsByNpc },
     }),
-    movePlayer: (x, y) => {
+    canBoo: (id) => {
+      const n = npcs.find((it) => it.id === id);
+      return canBooNpc(n);
+    },
+    stepSim: (seconds) => {
+      const steps = Math.ceil(seconds / 0.04);
+      for (let i = 0; i < steps; i++) update(0.04);
+    },
+    movePlayerOpen: (x, y, facing = -Math.PI / 2) => {
+      player.hidingCoverId = null;
       player.x = x;
       player.y = y;
+      player.facing = facing;
       cam.x = x;
       cam.y = y;
     },
-    positionNpc: (id, x, y) => {
-      const n = npcs.find((it) => it.id === id);
-      if (n) { n.x = x; n.y = y; n.pauseTimer = 5; }
+    hideBehind: (coverId) => {
+      const cov = global.GameMap.getCoverById(coverId);
+      if (cov) {
+        enterCover(cov);
+        cam.x = cov.peekX;
+        cam.y = cov.peekY;
+      }
     },
-    triggerDaddyKurde: (lineIdx = 1) => {
-      const d = npcs.find((it) => it.id === 'daddy');
-      if (d) triggerKurdeEvent(d, lineIdx);
+    positionNpc: (id, x, y, facing = 0, task = '') => {
+      const n = npcs.find((it) => it.id === id);
+      if (n) {
+        n.x = x;
+        n.y = y;
+        n.facing = facing;
+        n.targetFacing = facing;
+        n.room = global.GameMap.getRoomAt(x, y);
+        n.route = [];
+        n.busyTimer = 8;
+        n.isWorking = true;
+        n.pounceCooldown = 0;
+        n.kurdeTimer = 0;
+        n.eavesdropTime = 0;
+        n.setupSaid = false;
+        if (task) n.taskLabel = task;
+      }
     },
     triggerPounce,
     finishRoundNow: () => {
