@@ -164,6 +164,9 @@
   let unlockedGoalIdx = -1;
   let toastTimer = 0;
   let stepCooldown = 0;
+  let sneakyCooldown = 0;
+  const SNEAKY_COOLDOWN_SEC = 24;
+  const SNEAKY_CHANCE = 0.28;
 
   const earningsByNpc = { daddy: 0, anika: 0, cioci: 0, babci: 0 };
   const cam = { x: 380, y: 760, zoom: 1 };
@@ -286,8 +289,9 @@
     player.walkPhase = 0;
     player.hugTimer = 0;
     player.pounceTimer = 0;
-    player.bubbleText = 'Shhh, sneaky time!';
-    player.bubbleTimer = 2.4;
+    player.bubbleText = '';
+    player.bubbleTimer = 0;
+    sneakyCooldown = 0;
     player.bubbleStyle = 'normal';
     player.invulnTimer = 2.0;
 
@@ -310,12 +314,32 @@
     audio.sfxStep(true);
   }
 
+  function maybePlaySneakyLine(force = false) {
+    if (!player.hidingCoverId) return false;
+    if (!force) {
+      if (sneakyCooldown > 0) return false;
+      if (Math.random() >= SNEAKY_CHANCE) return false;
+    }
+    sneakyCooldown = SNEAKY_COOLDOWN_SEC;
+    player.bubbleText = 'Shhh, sneaky time!';
+    player.bubbleTimer = 2.0;
+    player.bubbleStyle = 'normal';
+    audio.speak('nath_sneaky', false, () => !!player.hidingCoverId);
+    return true;
+  }
+
   function exitCover() {
     if (!player.hidingCoverId) return;
     const cover = global.GameMap.getCoverById(player.hidingCoverId);
     player.hidingCoverId = null;
     player.exitHoldTimer = 0;
     player.listeningToNpcId = null;
+    // Immediately stop "Shhh, sneaky time!" voice & clear its bubble if Nathaniel leaves cover!
+    audio.stopVoice('nath_sneaky');
+    if (player.bubbleText === 'Shhh, sneaky time!') {
+      player.bubbleText = '';
+      player.bubbleTimer = 0;
+    }
     if (cover) {
       player.x = cover.exitX;
       player.y = cover.exitY;
@@ -358,7 +382,7 @@
       exitCover();
     } else if (status.mode === 'can_hide' && status.cover) {
       enterCover(status.cover);
-      audio.speak('nath_sneaky', false);
+      maybePlaySneakyLine(false);
     }
   }
 
@@ -730,6 +754,7 @@
     // 1. Update Player
     if (gameState === 'playing') {
       if (player.bubbleTimer > 0) player.bubbleTimer -= dt;
+      if (sneakyCooldown > 0) sneakyCooldown = Math.max(0, sneakyCooldown - dt);
       if (player.invulnTimer > 0) player.invulnTimer -= dt;
       if (player.hugTimer > 0) player.hugTimer -= dt;
 
@@ -1383,7 +1408,6 @@
     resetRound();
     setScreen('playing');
     audio.startMusic();
-    audio.speak('nath_sneaky', false);
   });
 
   btnMute.addEventListener('click', () => {
@@ -1469,6 +1493,15 @@
       })),
       earningsByNpc: { ...earningsByNpc },
     }),
+    getAudioState: () => ({
+      activeVoiceKey: audio.activeVoiceKey,
+      sneakyActiveOrQueued: audio.isVoicePlaying('nath_sneaky'),
+      sneakyCooldown: Number(sneakyCooldown.toFixed(2)),
+      playerBubble: player.bubbleText,
+      playerHiding: !!player.hidingCoverId,
+    }),
+    triggerSneakyLineNow: () => maybePlaySneakyLine(true),
+    exitCoverNow: () => exitCover(),
     getHideStatus: () => {
       const s = getHideStatus();
       return { canAct: s.canAct, mode: s.mode, coverId: s.cover ? s.cover.id : null, seenBy: s.seenBy ? s.seenBy.id : null };

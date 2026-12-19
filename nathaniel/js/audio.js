@@ -39,6 +39,7 @@
 
       this.voiceElements = {};
       this.activeVoice = null;
+      this.activeVoiceKey = null;
       this.voiceQueue = [];
       this.voiceBusy = false;
 
@@ -223,37 +224,82 @@
     }
 
     // ==================== SPOKEN VOICE LINES ====================
-    speak(key, priority = false) {
+    speak(key, priority = false, guardFn = null) {
       if (this.muted || !VOICE_FILES[key]) return;
+      if (guardFn && !guardFn()) return;
+      const entry = { key, guardFn };
       if (priority) {
-        this.voiceQueue = [key];
+        this.voiceQueue = [entry];
         if (this.activeVoice) {
           try {
+            this.activeVoice.onended = null;
+            this.activeVoice.onerror = null;
+            this.activeVoice.pause();
+            this.activeVoice.currentTime = 0;
+          } catch (_) {}
+          this.activeVoice = null;
+          this.activeVoiceKey = null;
+        }
+        this.voiceBusy = false;
+      } else {
+        if (this.voiceQueue.length >= 2) this.voiceQueue.shift();
+        this.voiceQueue.push(entry);
+      }
+      this._drainVoiceQueue();
+    }
+
+    stopVoice(key) {
+      // Remove any queued instances of this specific voice clip
+      this.voiceQueue = this.voiceQueue.filter((item) => item.key !== key);
+      // If currently playing this exact clip, stop immediately without touching other lines!
+      if (this.activeVoiceKey === key) {
+        if (this.activeVoice) {
+          try {
+            this.activeVoice.onended = null;
+            this.activeVoice.onerror = null;
             this.activeVoice.pause();
             this.activeVoice.currentTime = 0;
           } catch (_) {}
           this.activeVoice = null;
         }
+        this.activeVoiceKey = null;
         this.voiceBusy = false;
-      } else {
-        if (this.voiceQueue.length >= 2) this.voiceQueue.shift();
-        this.voiceQueue.push(key);
+        if (global.speechSynthesis) {
+          try { global.speechSynthesis.cancel(); } catch (_) {}
+        }
+        if (this.voiceQueue.length > 0) {
+          setTimeout(() => this._drainVoiceQueue(), 40);
+        }
       }
-      this._drainVoiceQueue();
+    }
+
+    isVoicePlaying(key) {
+      return this.activeVoiceKey === key || this.voiceQueue.some((item) => item.key === key);
     }
 
     _drainVoiceQueue() {
       if (this.voiceBusy || this.voiceQueue.length === 0 || this.muted) return;
-      const key = this.voiceQueue.shift();
+      const entry = this.voiceQueue.shift();
+      if (!entry) return;
+      if (entry.guardFn && !entry.guardFn()) {
+        // Guard no longer holds (e.g. Nathaniel already left cover) — skip!
+        this._drainVoiceQueue();
+        return;
+      }
+      const key = entry.key;
       const info = VOICE_FILES[key];
       if (!info) return;
 
       this.voiceBusy = true;
+      this.activeVoiceKey = key;
       const el = this.voiceElements[key];
 
       const finish = () => {
-        this.voiceBusy = false;
-        this.activeVoice = null;
+        if (this.activeVoiceKey === key) {
+          this.voiceBusy = false;
+          this.activeVoice = null;
+          this.activeVoiceKey = null;
+        }
         if (this.voiceQueue.length > 0) {
           setTimeout(() => this._drainVoiceQueue(), 90);
         }
@@ -266,11 +312,15 @@
           this.activeVoice = el;
           el.onended = finish;
           el.onerror = () => {
+            if (entry.guardFn && !entry.guardFn()) { finish(); return; }
             this._speakFallback(info, finish);
           };
           const p = el.play();
           if (p && typeof p.catch === 'function') {
-            p.catch(() => this._speakFallback(info, finish));
+            p.catch(() => {
+              if (entry.guardFn && !entry.guardFn()) { finish(); return; }
+              this._speakFallback(info, finish);
+            });
           }
           return;
         } catch (_) {
