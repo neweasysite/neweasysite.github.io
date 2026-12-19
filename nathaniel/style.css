@@ -365,6 +365,22 @@ html, body {
   box-shadow: 0 0 18px rgba(102, 166, 255, 0.75), 0 6px 16px rgba(0,0,0,0.45);
 }
 
+.sneak-btn.locked,
+.sneak-btn:disabled {
+  background: radial-gradient(circle at 30% 25%, #555c60, #2e3336);
+  border-color: rgba(205, 214, 220, 0.28);
+  color: rgba(220, 226, 230, 0.72);
+  opacity: 0.56;
+  filter: grayscale(0.88);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  cursor: not-allowed;
+}
+
+.sneak-btn.locked:active,
+.sneak-btn:disabled:active {
+  transform: none;
+}
+
 .sneak-btn .btn-emoji { font-size: 20px; line-height: 1; }
 .sneak-btn .btn-label { font-size: 11px; font-weight: 700; margin-top: 2px; }
 .sneak-btn .btn-sub { font-size: 9.5px; opacity: 0.85; font-weight: 800; }

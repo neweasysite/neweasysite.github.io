@@ -322,17 +322,43 @@
     }
   }
 
+  function getPlayerSpottedBy() {
+    for (const npc of npcs) {
+      if (canNpcSeePlayer(npc)) return npc;
+    }
+    return null;
+  }
+
+  function getHideStatus() {
+    if (player.hidingCoverId) {
+      return {
+        canAct: true,
+        mode: 'exit',
+        cover: global.GameMap.getCoverById(player.hidingCoverId),
+        seenBy: null,
+      };
+    }
+    const nearCover = global.GameMap.findNearestCover(player.x, player.y, 102);
+    const seenBy = getPlayerSpottedBy();
+    if (!nearCover) {
+      return { canAct: false, mode: 'no_cover', cover: null, seenBy };
+    }
+    if (seenBy) {
+      return { canAct: false, mode: 'seen', cover: nearCover, seenBy };
+    }
+    return { canAct: true, mode: 'can_hide', cover: nearCover, seenBy: null };
+  }
+
   function toggleCoverAction() {
     if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return;
     audio.unlock();
-    if (player.hidingCoverId) {
+    const status = getHideStatus();
+    if (!status.canAct) return; // Strictly blocked when no cover or seen by any adult!
+    if (status.mode === 'exit') {
       exitCover();
-    } else {
-      const near = global.GameMap.findNearestCover(player.x, player.y, 102);
-      if (near) {
-        enterCover(near);
-        audio.speak('nath_sneaky', false);
-      }
+    } else if (status.mode === 'can_hide' && status.cover) {
+      enterCover(status.cover);
+      audio.speak('nath_sneaky', false);
     }
   }
 
@@ -602,22 +628,27 @@
       stealthTextEl.textContent = 'IN THE OPEN';
     }
 
-    const nearCover = !player.hidingCoverId ? global.GameMap.findNearestCover(player.x, player.y, 102) : null;
-    if (player.hidingCoverId) {
-      btnHide.classList.add('active');
+    const hideStatus = getHideStatus();
+    btnHide.disabled = !hideStatus.canAct;
+    btnHide.classList.toggle('locked', !hideStatus.canAct);
+    btnHide.classList.toggle('active', hideStatus.canAct);
+    btnHide.setAttribute('aria-pressed', String(hideStatus.mode === 'exit'));
+    if (hideStatus.mode === 'exit') {
       hideEmojiEl.textContent = '👀';
       hideLabelEl.textContent = 'PEEKING';
       hideSubEl.textContent = 'TAP EXIT';
-    } else if (nearCover) {
-      btnHide.classList.add('active');
-      hideEmojiEl.textContent = nearCover.icon;
+    } else if (hideStatus.mode === 'can_hide' && hideStatus.cover) {
+      hideEmojiEl.textContent = hideStatus.cover.icon;
       hideLabelEl.textContent = 'HIDE!';
       hideSubEl.textContent = 'COVER';
+    } else if (hideStatus.mode === 'seen') {
+      hideEmojiEl.textContent = '👀';
+      hideLabelEl.textContent = 'SEEN!';
+      hideSubEl.textContent = "CAN'T HIDE";
     } else {
-      btnHide.classList.remove('active');
       hideEmojiEl.textContent = '🛋️';
       hideLabelEl.textContent = 'HIDE';
-      hideSubEl.textContent = 'COVER';
+      hideSubEl.textContent = 'NO COVER';
     }
   }
 
@@ -1004,9 +1035,8 @@
       drawNpcActionRings(ctx, npc, readyTarget && readyTarget.npc === npc);
     }
 
-    const nearCover = (!player.hidingCoverId && gameState === 'playing')
-      ? global.GameMap.findNearestCover(player.x, player.y, 102)
-      : null;
+    const hideStatusNow = gameState === 'playing' ? getHideStatus() : null;
+    const nearCover = (hideStatusNow && hideStatusNow.mode === 'can_hide') ? hideStatusNow.cover : null;
 
     const drawList = [];
     for (const cov of global.GameMap.COVER_FURNITURE) {
@@ -1439,6 +1469,10 @@
       })),
       earningsByNpc: { ...earningsByNpc },
     }),
+    getHideStatus: () => {
+      const s = getHideStatus();
+      return { canAct: s.canAct, mode: s.mode, coverId: s.cover ? s.cover.id : null, seenBy: s.seenBy ? s.seenBy.id : null };
+    },
     canBoo: (id) => {
       const n = npcs.find((it) => it.id === id);
       return canBooNpc(n);
