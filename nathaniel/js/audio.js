@@ -1,0 +1,425 @@
+// AudioManager — Christmas Stealth Soundtrack, SFX & Spoken Voice Lines (.mp3 + speechSynthesis fallback)
+(function (global) {
+  'use strict';
+
+  const VOICE_FILES = {
+    nath_euro:    { src: 'audio/nath_euro.mp3',    text: 'Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_boo:     { src: 'audio/nath_boo.mp3',     text: 'Boo! Give me one euro!', pitch: 1.4, rate: 1.08 },
+    nath_babci:   { src: 'audio/nath_babci.mp3',   text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_gotcha:  { src: 'audio/nath_gotcha.mp3',  text: 'Haha, gotcha!', pitch: 1.4, rate: 1.1 },
+    nath_sneaky:  { src: 'audio/nath_sneaky.mp3',  text: 'Shhh, sneaky time!', pitch: 1.3, rate: 1.0 },
+
+    daddy_kurde1: { src: 'audio/daddy_kurde1.mp3', text: 'Oh, kurde!', pitch: 0.85, rate: 1.0 },
+    daddy_kurde2: { src: 'audio/daddy_kurde2.mp3', text: 'Kurde, these lights!', pitch: 0.85, rate: 1.0 },
+    daddy_kurde3: { src: 'audio/daddy_kurde3.mp3', text: 'Ah, kurde, my toe!', pitch: 0.88, rate: 1.05 },
+    daddy_darn:   { src: 'audio/daddy_darn.mp3',   text: 'Darn it!', pitch: 0.85, rate: 1.0 },
+    daddy_pay:    { src: 'audio/daddy_pay.mp3',    text: "Alright, alright, here's one euro!", pitch: 0.88, rate: 1.0 },
+
+    anika_kurde:  { src: 'audio/anika_kurde.mp3',  text: 'Oh, kurde, the cookies!', pitch: 1.08, rate: 1.02 },
+    anika_pay:    { src: 'audio/anika_pay.mp3',    text: "Okay, sneaky boy, here's one euro!", pitch: 1.08, rate: 1.0 },
+
+    cioci_caught: { src: 'audio/cioci_caught.mp3', text: 'Aha! Caught you, little stalker!', pitch: 1.15, rate: 1.05 },
+    cioci_pay:    { src: 'audio/cioci_pay.mp3',    text: "Haha, okay, here's one euro!", pitch: 1.15, rate: 1.04 },
+
+    babci_hug:    { src: 'audio/babci_hug.mp3',    text: 'Come give Babci a big hug!', pitch: 0.92, rate: 0.9 },
+    babci_pay:    { src: 'audio/babci_pay.mp3',    text: "Oh my little rascal, don't tell Daddy, here's one euro!", pitch: 0.92, rate: 0.92 },
+  };
+
+  class AudioManager {
+    constructor() {
+      this.ctx = null;
+      this.masterGain = null;
+      this.musicGain = null;
+      this.sfxGain = null;
+      this.muted = false;
+      this.unlocked = false;
+      this.musicPlaying = false;
+      this.musicTimer = null;
+      this.stepIndex = 0;
+
+      this.voiceElements = {};
+      this.activeVoice = null;
+      this.voiceQueue = [];
+      this.voiceBusy = false;
+
+      this._preloadVoices();
+    }
+
+    _preloadVoices() {
+      for (const [key, info] of Object.entries(VOICE_FILES)) {
+        const el = new Audio();
+        el.preload = 'auto';
+        el.src = info.src;
+        el.volume = 0.95;
+        this.voiceElements[key] = el;
+      }
+    }
+
+    unlock() {
+      if (!this.ctx) {
+        const AudioCtx = global.AudioContext || global.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.muted ? 0 : 0.85;
+          this.masterGain.connect(this.ctx.destination);
+
+          this.musicGain = this.ctx.createGain();
+          this.musicGain.gain.value = 0.24;
+          this.musicGain.connect(this.masterGain);
+
+          this.sfxGain = this.ctx.createGain();
+          this.sfxGain.gain.value = 0.55;
+          this.sfxGain.connect(this.masterGain);
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this.unlocked = true;
+    }
+
+    setMuted(muted) {
+      this.muted = !!muted;
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime, 0.04);
+      }
+      if (this.muted && this.activeVoice) {
+        try { this.activeVoice.pause(); } catch (_) {}
+      }
+      if (this.muted && global.speechSynthesis) {
+        try { global.speechSynthesis.cancel(); } catch (_) {}
+      }
+    }
+
+    toggleMute() {
+      this.setMuted(!this.muted);
+      return this.muted;
+    }
+
+    // ==================== CHRISTMAS STEALTH MUSIC ====================
+    startMusic() {
+      this.unlock();
+      if (this.musicPlaying) return;
+      this.musicPlaying = true;
+      this.stepIndex = 0;
+
+      // Jaunty playful Christmas-stealth loop (16th-note grid at ~118 BPM)
+      // D minor / F major festive caper (pizzicato bass + celesta bells + sleigh shimmer)
+      const bassNotes = [
+        146.83, 0, 174.61, 0, 220.00, 0, 174.61, 0,
+        130.81, 0, 164.81, 0, 196.00, 0, 164.81, 0,
+        116.54, 0, 146.83, 0, 174.61, 0, 146.83, 0,
+        110.00, 0, 138.59, 0, 164.81, 0, 138.59, 0,
+      ];
+      const bellNotes = [
+        587.33, 0, 659.25, 698.46, 880.00, 0, 698.46, 0,
+        523.25, 0, 587.33, 659.25, 783.99, 0, 0,      0,
+        587.33, 0, 698.46, 880.00, 932.33, 0, 880.00, 698.46,
+        659.25, 0, 587.33, 554.37, 587.33, 0, 0,      0,
+      ];
+
+      const tickMs = 245;
+      const playStep = () => {
+        if (!this.musicPlaying) return;
+        if (this.ctx && !this.muted && this.ctx.state === 'running') {
+          const now = this.ctx.currentTime;
+          const idx = this.stepIndex % bassNotes.length;
+
+          // Pizzicato stealth bass
+          const bFreq = bassNotes[idx];
+          if (bFreq > 0) {
+            this._playPizz(bFreq, now, 0.16, 0.35);
+          }
+
+          // Festive music-box bell melody
+          const mFreq = bellNotes[idx];
+          if (mFreq > 0) {
+            this._playBell(mFreq, now, 0.34, 0.22);
+          }
+
+          // Soft sleigh-bell shimmer on off-beats
+          if (idx % 4 === 2) {
+            this._playSleighShimmer(now, 0.06);
+          }
+
+          this.stepIndex++;
+        }
+        this.musicTimer = setTimeout(playStep, tickMs);
+      };
+      playStep();
+    }
+
+    stopMusic() {
+      this.musicPlaying = false;
+      if (this.musicTimer) {
+        clearTimeout(this.musicTimer);
+        this.musicTimer = null;
+      }
+    }
+
+    _playPizz(freq, time, dur, vol) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+    }
+
+    _playBell(freq, time, dur, vol) {
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc2.type = 'sine';
+      osc.frequency.setValueAtTime(freq, time);
+      osc2.frequency.setValueAtTime(freq * 2, time);
+
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+      const g2 = this.ctx.createGain();
+      g2.gain.value = 0.22;
+      osc2.connect(g2);
+      g2.connect(gain);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+
+      osc.start(time);
+      osc2.start(time);
+      osc.stop(time + dur + 0.03);
+      osc2.stop(time + dur + 0.03);
+    }
+
+    _playSleighShimmer(time, vol) {
+      const bufferSize = Math.floor(this.ctx.sampleRate * 0.06);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 6200;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
+
+      noise.connect(hp);
+      hp.connect(gain);
+      gain.connect(this.musicGain);
+      noise.start(time);
+    }
+
+    // ==================== SPOKEN VOICE LINES ====================
+    speak(key, priority = false) {
+      if (this.muted || !VOICE_FILES[key]) return;
+      if (priority) {
+        this.voiceQueue = [key];
+        if (this.activeVoice) {
+          try {
+            this.activeVoice.pause();
+            this.activeVoice.currentTime = 0;
+          } catch (_) {}
+          this.activeVoice = null;
+        }
+        this.voiceBusy = false;
+      } else {
+        if (this.voiceQueue.length >= 2) this.voiceQueue.shift();
+        this.voiceQueue.push(key);
+      }
+      this._drainVoiceQueue();
+    }
+
+    _drainVoiceQueue() {
+      if (this.voiceBusy || this.voiceQueue.length === 0 || this.muted) return;
+      const key = this.voiceQueue.shift();
+      const info = VOICE_FILES[key];
+      if (!info) return;
+
+      this.voiceBusy = true;
+      const el = this.voiceElements[key];
+
+      const finish = () => {
+        this.voiceBusy = false;
+        this.activeVoice = null;
+        if (this.voiceQueue.length > 0) {
+          setTimeout(() => this._drainVoiceQueue(), 90);
+        }
+      };
+
+      if (el) {
+        try {
+          el.currentTime = 0;
+          el.volume = 0.95;
+          this.activeVoice = el;
+          el.onended = finish;
+          el.onerror = () => {
+            this._speakFallback(info, finish);
+          };
+          const p = el.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => this._speakFallback(info, finish));
+          }
+          return;
+        } catch (_) {
+          // fall through to speechSynthesis
+        }
+      }
+      this._speakFallback(info, finish);
+    }
+
+    _speakFallback(info, onDone) {
+      if (this.muted || !global.speechSynthesis) {
+        onDone();
+        return;
+      }
+      try {
+        const u = new SpeechSynthesisUtterance(info.text);
+        u.lang = 'en-IE';
+        u.pitch = info.pitch || 1.0;
+        u.rate = info.rate || 1.0;
+        u.onend = onDone;
+        u.onerror = onDone;
+        global.speechSynthesis.speak(u);
+      } catch (_) {
+        onDone();
+      }
+    }
+
+    // ==================== SFX ====================
+    sfxCoin(isBonus = false) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const notes = isBonus ? [1318.5, 1567.98, 2093.0] : [1318.5, 1760.0];
+      notes.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.065);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.065);
+        gain.gain.linearRampToValueAtTime(0.32, now + i * 0.065 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.065 + 0.28);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + i * 0.065);
+        osc.stop(now + i * 0.065 + 0.3);
+      });
+    }
+
+    sfxKurdeAlert() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      [523.25, 783.99].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0.28, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.2);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.22);
+      });
+    }
+
+    sfxPounce() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(860, now + 0.14);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+
+    sfxCaught() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.26);
+      gain.gain.setValueAtTime(0.26, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+
+    sfxHug() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.055);
+        gain.gain.setValueAtTime(0.18, now + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.25);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + i * 0.055);
+        osc.stop(now + i * 0.055 + 0.28);
+      });
+    }
+
+    sfxStep(sneak = false) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(sneak ? 140 : 190, now);
+      osc.frequency.exponentialRampToValueAtTime(65, now + 0.045);
+      gain.gain.setValueAtTime(sneak ? 0.045 : 0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    sfxFanfare() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const fanfare = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const times = [0, 0.11, 0.22, 0.34, 0.50, 0.62];
+      fanfare.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + times[i]);
+        gain.gain.setValueAtTime(0.28, now + times[i]);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + times[i] + 0.38);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + times[i]);
+        osc.stop(now + times[i] + 0.4);
+      });
+    }
+  }
+
+  global.AudioManager = AudioManager;
+  global.VOICE_FILES = VOICE_FILES;
+})(window);

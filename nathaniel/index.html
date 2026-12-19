@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f231c" />
+  <title>Nathaniel the Stalker — Christmas Euro Hunt</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcf4a' stroke='%239e5d00' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='34' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%234d2c00'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Nathaniel the Stalker game world"></canvas>
+
+    <!-- TOP HUD (shown during gameplay) -->
+    <header id="hud" class="hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="pill euro-pill" id="euro-pill">
+          <span class="coin-icon" aria-hidden="true">€</span>
+          <span id="euro-count">0</span>
+          <span id="combo-badge" class="combo-badge hidden">x2</span>
+        </div>
+        <div class="goal-wrap" title="Christmas Euro Goals">
+          <div class="goal-label" id="goal-label">Next: €5 🍬</div>
+          <div class="goal-bar"><div class="goal-fill" id="goal-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="pill timer-pill" id="timer-pill">
+          <span class="timer-icon" aria-hidden="true">⏱</span>
+          <span id="timer-text">5:00</span>
+        </div>
+        <div class="pill stealth-pill visible" id="stealth-pill">
+          <span id="stealth-icon" aria-hidden="true">👀</span>
+          <span id="stealth-text">VISIBLE</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-mute" class="icon-btn" aria-label="Toggle Sound" title="Toggle Sound">🔊</button>
+        <button id="btn-pause" class="icon-btn" aria-label="Pause Game" title="Pause">⏸</button>
+      </div>
+    </header>
+
+    <!-- TOAST BANNER (milestones / tips) -->
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- MOBILE TOUCH CONTROLS -->
+    <div id="touch-controls" class="hidden">
+      <div class="joystick-zone" id="joystick-zone" aria-label="Move Joystick">
+        <div class="joystick-base" id="joystick-base">
+          <div class="joystick-knob" id="joystick-knob"></div>
+        </div>
+        <div class="control-hint">MOVE</div>
+      </div>
+
+      <div class="action-buttons">
+        <button id="btn-sneak" class="action-btn sneak-btn" type="button" aria-pressed="false">
+          <span class="btn-emoji">🌙</span>
+          <span class="btn-label">SNEAK</span>
+          <span class="btn-sub" id="sneak-sub">OFF</span>
+        </button>
+
+        <button id="btn-pounce" class="action-btn pounce-btn" type="button">
+          <span class="btn-emoji">💶</span>
+          <span class="btn-label" id="pounce-label">POUNCE!</span>
+          <span class="btn-sub" id="pounce-sub">€1</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- START SCREEN -->
+    <section id="start-screen" class="overlay">
+      <div class="card start-card">
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT 🇮🇪</div>
+        <h1 class="game-title">
+          <span class="title-top">NATHANIEL</span>
+          <span class="title-sub">the Stalker</span>
+        </h1>
+
+        <div class="cast-strip" id="cast-strip" aria-label="Game Characters">
+          <div class="cast-item"><canvas class="cast-portrait" data-char="nathaniel" width="64" height="64"></canvas><span>Nathaniel</span></div>
+          <div class="cast-item"><canvas class="cast-portrait" data-char="daddy" width="64" height="64"></canvas><span>Daddy</span></div>
+          <div class="cast-item"><canvas class="cast-portrait" data-char="anika" width="64" height="64"></canvas><span>Anika</span></div>
+          <div class="cast-item"><canvas class="cast-portrait" data-char="cioci" width="64" height="64"></canvas><span>Cioci</span></div>
+          <div class="cast-item"><canvas class="cast-portrait" data-char="babci" width="64" height="64"></canvas><span>Babci</span></div>
+        </div>
+
+        <ul class="how-to-list">
+          <li><span class="how-ico">🌙</span><span>Sneak into <b>Shadows</b> to stay <b>HIDDEN</b> from Cioci &amp; Babci!</span></li>
+          <li><span class="how-ico">💥</span><span>Wait for Daddy or Anika to yell <b>"KURDE!"</b> — or fill the <b>Stalk Ring</b>!</span></li>
+          <li><span class="how-ico">💶</span><span>Tap <b>POUNCE! €1</b> to jump out: <i>"Give me one euro!"</i></span></li>
+        </ul>
+
+        <div class="duration-row">
+          <span class="duration-title">Round Time:</span>
+          <div class="duration-pills" role="radiogroup" aria-label="Round duration">
+            <button type="button" class="dur-btn active" data-seconds="300">5 MIN</button>
+            <button type="button" class="dur-btn" data-seconds="120">2 MIN</button>
+          </div>
+        </div>
+
+        <button id="btn-play" class="primary-btn" type="button">
+          <span>PLAY NOW!</span>
+          <span class="btn-sparkle">🎄💶</span>
+        </button>
+
+        <p class="controls-note">📱 Touch Joystick + Buttons &nbsp;•&nbsp; 💻 WASD / Arrows, Shift = Sneak, Space = Pounce</p>
+      </div>
+    </section>
+
+    <!-- PAUSE OVERLAY -->
+    <section id="pause-screen" class="overlay hidden">
+      <div class="card modal-card">
+        <h2 class="modal-title">⏸ PAUSED</h2>
+        <p class="modal-desc">Catch your breath, little stalker! The euros are waiting.</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn" type="button">RESUME ▶</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART ROUND ↻</button>
+          <button id="btn-menu-pause" class="ghost-btn" type="button">MAIN MENU 🏠</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- END-OF-ROUND SUMMARY -->
+    <section id="end-screen" class="overlay hidden">
+      <div class="card end-card">
+        <div class="festive-ribbon">✨ TIME'S UP! MERRY CHRISTMAS! ✨</div>
+        <h2 class="end-title" id="end-rank-title">Master Stalker!</h2>
+        <div class="stars-row" id="end-stars" aria-label="Star rating">⭐⭐⭐⭐⭐</div>
+
+        <div class="jar-summary">
+          <div class="jar-big-amount">€<span id="end-total-euros">0</span></div>
+          <div class="jar-meta" id="end-meta">Best Combo: x1 • Pounces: 0</div>
+        </div>
+
+        <div class="rewards-row" id="end-rewards"></div>
+
+        <div class="breakdown-grid" id="end-breakdown">
+          <div class="bd-item"><span>🧔 Daddy</span><strong id="bd-daddy">€0</strong></div>
+          <div class="bd-item"><span>👩 Anika</span><strong id="bd-anika">€0</strong></div>
+          <div class="bd-item"><span>🧣 Cioci</span><strong id="bd-cioci">€0</strong></div>
+          <div class="bd-item"><span>👵 Babci</span><strong id="bd-babci">€0</strong></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-play-again" class="primary-btn" type="button">PLAY AGAIN! 🎄</button>
+          <button id="btn-menu-end" class="secondary-btn" type="button">MAIN MENU 🏠</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
