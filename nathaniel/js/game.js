@@ -82,6 +82,7 @@
     { voice: 'babci_react_1', text: 'Oh my stars! One euro, kochanie.' },
     { voice: 'babci_react_2', text: 'Babci pays up!' },
     { voice: 'babci_react_3', text: 'You clever little stalker!' },
+    { voice: 'babci_test',    text: 'Babci has a euro for you, kochanie.' },
   ];
   const BABCI_SPOTS = [
     { voice: 'babci_spot_1', text: 'I can see you, Nathaniel!' },
@@ -211,7 +212,7 @@
   let miniGameActive = false;
   let nextBonusAt = 10;
   let bonusIndex = 0;
-  let babciAmbientCooldown = 14;
+  let babciAmbientCooldown = 24;
   let ciociCandyCooldown = 26;
   function createPranks() {
     return [
@@ -325,7 +326,7 @@
     miniGameActive = false;
     nextBonusAt = 10;
     bonusIndex = 0;
-    babciAmbientCooldown = 14;
+    babciAmbientCooldown = 24;
     ciociCandyCooldown = 26;
   let floatingTexts = [];
 
@@ -366,6 +367,8 @@
         pounceCooldown: 0,
         politeCooldown: 0,
         spotCooldown: 0,
+        spotSpeechCooldown: 0,
+        unseenTimer: 5.0,
         investigateTimer: 0,
         investigateAngle: 0,
         glanceCooldown: 4.5 + Math.random() * 2.5,
@@ -1240,12 +1243,24 @@
           euros = Math.max(0, euros - 1);
           combo = 0;
           witness.facing = Math.atan2(player.y - witness.y, player.x - witness.x);
-          witness.bubbleText = 'Give me back one euro!';
-          witness.bubbleTimer = 2.6;
-          witness.bubbleStyle = 'kurde';
-          witness.spotCooldown = 3.2;
+          if (witness.id === 'babci') {
+            const pick = Math.random() < 0.5
+              ? { voice: 'babci_oh_my', text: 'Oh my!' }
+              : { voice: 'babci_spot_3', text: 'There you are, Nathaniel!' };
+            witness.bubbleText = pick.text;
+            witness.bubbleTimer = 2.6;
+            witness.bubbleStyle = 'kurde';
+            audio.speak(pick.voice, true);
+          } else {
+            witness.bubbleText = 'Give me back one euro!';
+            witness.bubbleTimer = 2.6;
+            witness.bubbleStyle = 'kurde';
+            audio.speak(witness.id + '_giveback', true);
+          }
+          witness.spotCooldown = 4.5;
+          witness.spotSpeechCooldown = 18.0;
+          witness.unseenTimer = 0;
           player.invulnTimer = 2.2;
-          audio.speak(witness.id + '_giveback', true);
           spawnFloatingText(player.x, player.y - 34, '-€1 CAUGHT!', '#ff4d6d');
           spawnBurst(player.x, player.y, '#ff4d6d', 14);
           showToast('🍬 Caught stealing sweets! -€1');
@@ -1282,6 +1297,9 @@
       if (npc.pounceCooldown > 0) npc.pounceCooldown -= dt;
       if (npc.politeCooldown > 0) npc.politeCooldown -= dt;
       if (npc.spotCooldown > 0) npc.spotCooldown -= dt;
+      if (npc.spotSpeechCooldown > 0) npc.spotSpeechCooldown -= dt;
+      const seesNow = !player.hidingCoverId && canNpcSeePlayer(npc);
+      if (!seesNow) npc.unseenTimer = Math.min(10, npc.unseenTimer + dt);
 
       if (npc.kurdeTimer > 0) {
         npc.kurdeTimer -= dt;
@@ -1296,7 +1314,7 @@
       if (npc.id === 'babci' && !npc.fixingPrankId && npc.bubbleTimer <= 0) {
         babciAmbientCooldown -= dt;
         if (babciAmbientCooldown <= 0) {
-          babciAmbientCooldown = 18 + Math.random() * 10;
+          babciAmbientCooldown = 26 + Math.random() * 10;
           const amb = BABCI_AMBIENTS[Math.floor(Math.random() * BABCI_AMBIENTS.length)];
           npc.bubbleText = amb.text;
           npc.bubbleTimer = 2.6;
@@ -1410,9 +1428,16 @@
               if (fp.id === 'tree_lights') global.GameMap.treeLightsOff = false;
               if (fp.id === 'study_lamp') global.GameMap.studyLampOff = false;
               spawnBurst(fp.x, fp.y, '#79f2c8', 10);
-              npc.bubbleText = 'There! All tidy!';
-              npc.bubbleTimer = 1.6;
-              npc.bubbleStyle = 'normal';
+              if (npc.id === 'babci') {
+                npc.bubbleText = 'Ah, peace and quiet.';
+                npc.bubbleTimer = 2.4;
+                npc.bubbleStyle = 'normal';
+                audio.speak('babci_ambient_3', false);
+              } else {
+                npc.bubbleText = 'There! All tidy!';
+                npc.bubbleTimer = 1.6;
+                npc.bubbleStyle = 'normal';
+              }
               npc.fixingPrankId = null;
               npc.fixingTimer = 0;
               npc.isProvoked = false;
@@ -1541,24 +1566,30 @@
         }
       }
 
-      // === VISION CONE SPOTTING FOR CIOCI & BABCI ===
+      // === VISION CONE SPOTTING FOR CIOCI & BABCI (Transition-only + 18s speech cooldown!) ===
       if (!npc.canCurse && !player.hidingCoverId && player.invulnTimer <= 0 && npc.spotCooldown <= 0) {
-        if (canNpcSeePlayer(npc)) {
-          npc.spotCooldown = 4.5;
+        if (seesNow && npc.unseenTimer >= 4.0) {
+          npc.unseenTimer = 0;
+          npc.spotCooldown = 8.0;
           npc.busyTimer = 1.6;
           npc.isWorking = false;
           const angToPlayer = Math.atan2(player.y - npc.y, player.x - npc.x);
           npc.facing = angToPlayer;
           npc.targetFacing = angToPlayer;
-          player.invulnTimer = 3.0;
+          player.invulnTimer = 3.5;
+
+          const canSpeakSpot = npc.spotSpeechCooldown <= 0;
+          if (canSpeakSpot) npc.spotSpeechCooldown = 18.0;
 
           if (npc.id === 'cioci') {
             combo = 0;
-            npc.bubbleText = 'Aha! Caught you, little stalker!';
-            npc.bubbleTimer = 3.0;
-            npc.bubbleStyle = 'normal';
-            audio.sfxCaught();
-            audio.speak('cioci_caught', false);
+            if (canSpeakSpot) {
+              npc.bubbleText = 'Aha! Caught you, little stalker!';
+              npc.bubbleTimer = 2.8;
+              npc.bubbleStyle = 'normal';
+              audio.sfxCaught();
+              audio.speak('cioci_caught', false);
+            }
             const nudge = global.GameMap.resolveMovement(
               player.x, player.y,
               Math.cos(angToPlayer) * 64,
@@ -1573,26 +1604,16 @@
               color: '#9bf6df', life: 1.5, maxLife: 1.5,
             });
           } else if (npc.id === 'babci') {
-            player.hugTimer = 2.1;
-            npc.bubbleText = 'Come give Babci a big hug!';
-            npc.bubbleTimer = 3.0;
-            npc.bubbleStyle = 'normal';
-            audio.sfxHug();
-            audio.speak('babci_hug', false);
-            for (let i = 0; i < 8; i++) {
-              particles.push({
-                type: 'heart',
-                x: player.x + (Math.random() - 0.5) * 32,
-                y: player.y - 10,
-                vx: (Math.random() - 0.5) * 30,
-                vy: -40 - Math.random() * 40,
-                color: '#ff7eb6',
-                life: 1.4,
-                maxLife: 1.4,
-                size: 13,
-              });
+            if (canSpeakSpot) {
+              const sp = BABCI_SPOTS[Math.floor(Math.random() * BABCI_SPOTS.length)];
+              npc.bubbleText = sp.text;
+              npc.bubbleTimer = 2.8;
+              npc.bubbleStyle = 'normal';
+              audio.speak(sp.voice, false);
             }
           }
+        } else if (seesNow) {
+          npc.unseenTimer = 0;
         }
       }
     }
@@ -2230,6 +2251,10 @@
       }
     },
     pounceNow: () => triggerPounce(),
+    getBabciSpotState: () => {
+      const b = npcs.find((n) => n.id === 'babci');
+      return b ? { spotSpeechCooldown: Number(b.spotSpeechCooldown.toFixed(1)), unseenTimer: Number(b.unseenTimer.toFixed(1)), bubble: b.bubbleText } : null;
+    },
     getHideStatus: () => {
       const s = getHideStatus();
       return { canAct: s.canAct, mode: s.mode, coverId: s.cover ? s.cover.id : null, seenBy: s.seenBy ? s.seenBy.id : null };
