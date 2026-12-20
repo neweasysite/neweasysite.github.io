@@ -33,6 +33,8 @@
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnMenuEnd = document.getElementById('btn-menu-end');
 
+  const btnTiptoe = document.getElementById('btn-tiptoe');
+  const tiptoeSubEl = document.getElementById('tiptoe-sub');
   const btnHide = document.getElementById('btn-hide');
   const hideEmojiEl = document.getElementById('hide-emoji');
   const hideLabelEl = document.getElementById('hide-label');
@@ -46,13 +48,24 @@
   const joystickKnob = document.getElementById('joystick-knob');
 
   const audio = new global.AudioManager();
+  const miniGames = new global.MiniGameManager(audio, (bonusEuros, gameId, completed) => {
+    miniGameActive = false;
+    if (bonusEuros > 0) {
+      euros += bonusEuros;
+      audio.sfxCoin(true);
+      showToast(`🎉 +€${bonusEuros} Bonus Euros!`);
+    }
+    if (gameId === 'gift_rush' && completed) {
+      bonusChampion = true;
+    }
+    updateHudUI();
+  });
   global.Characters.renderStartPortraits();
 
   const GOALS = [
-    { euros: 5,  label: 'Candy Cane',       icon: '🍬' },
-    { euros: 10, label: 'Lego Set',         icon: '🧱' },
-    { euros: 15, label: 'Toy Train',        icon: '🚂' },
-    { euros: 25, label: 'Christmas Legend', icon: '👑' },
+    { euros: 10, label: 'Mini-Game!',       icon: '🪙' },
+    { euros: 20, label: 'Mini-Game!',       icon: '🎁' },
+    { euros: 30, label: 'Christmas Legend', icon: '👑' },
   ];
 
   const DADDY_KURDE_LINES = [
@@ -165,6 +178,11 @@
   let toastTimer = 0;
   let stepCooldown = 0;
   let sneakyCooldown = 0;
+  let noiseRingCooldown = 0;
+  let bonusChampion = false;
+  let miniGameActive = false;
+  let unlockedMiniGames = { euro_rain: false, gift_rush: false };
+  let noiseRings = [];
   const SNEAKY_COOLDOWN_SEC = 24;
   const SNEAKY_CHANCE = 0.28;
 
@@ -178,6 +196,8 @@
     facing: -Math.PI / 2,
     walkPhase: 0,
     hidingCoverId: null,
+    tiptoeToggle: false,
+    isTiptoe: false,
     exitHoldTimer: 0,
     listeningToNpcId: null,
     hugTimer: 0,
@@ -195,6 +215,12 @@
 
   let npcs = [];
   let particles = [];
+    noiseRings = [];
+    player.tiptoeToggle = false;
+    player.isTiptoe = false;
+    bonusChampion = false;
+    miniGameActive = false;
+    unlockedMiniGames = { euro_rain: false, gift_rush: false };
   let floatingTexts = [];
 
   const keys = {};
@@ -234,6 +260,11 @@
         pounceCooldown: 0,
         politeCooldown: 0,
         spotCooldown: 0,
+        investigateTimer: 0,
+        investigateAngle: 0,
+        glanceCooldown: 4.5 + Math.random() * 2.5,
+        glanceTimer: 0,
+        glanceOffset: 0,
         bubbleText: '',
         bubbleTimer: 0,
         bubbleStyle: 'normal',
@@ -518,11 +549,11 @@
     }, 1500);
 
     if (npc.id === 'cioci') {
-      player.bubbleText = 'Boo! Give me one euro!';
-      audio.speak('nath_boo', true);
+      player.bubbleText = 'Cioci! Give me one euro!';
+      audio.speak('nath_cioci_euro', true);
     } else if (npc.id === 'babci') {
       player.bubbleText = 'Babci! Give me one euro!';
-      audio.speak('nath_babci', true);
+      audio.speak('nath_babci_euro', true);
     } else {
       player.bubbleText = 'Give me one euro!';
       audio.speak('nath_euro', true);
@@ -576,10 +607,43 @@
       });
     }
 
+    checkMiniGameUnlocks();
     updateHudUI();
   }
 
+  function checkMiniGameUnlocks() {
+    if (miniGameActive || gameState !== 'playing') return;
+    if (euros >= 10 && !unlockedMiniGames.euro_rain) {
+      unlockedMiniGames.euro_rain = true;
+      miniGameActive = true;
+      setTimeout(() => { if (gameState === 'playing') miniGames.open('euro_rain'); }, 650);
+    } else if (euros >= 20 && !unlockedMiniGames.gift_rush) {
+      unlockedMiniGames.gift_rush = true;
+      miniGameActive = true;
+      setTimeout(() => { if (gameState === 'playing') miniGames.open('gift_rush'); }, 650);
+    }
+  }
+
+  function emitFootstepNoise(x, y) {
+    noiseRings.push({ x, y, r: 10, maxR: 145, life: 0.55, maxLife: 0.55 });
+    const pRoom = global.GameMap.getRoomAt(x, y);
+    for (const npc of npcs) {
+      if (npc.kurdeTimer > 0) continue;
+      const dist = Math.hypot(npc.x - x, npc.y - y);
+      const sameRoom = global.GameMap.getRoomAt(npc.x, npc.y) === pRoom;
+      if (dist <= 148 && (sameRoom || global.GameMap.hasLineOfSight(npc.x, npc.y, x, y))) {
+        npc.investigateTimer = 2.6;
+        npc.investigateAngle = Math.atan2(y - npc.y, x - npc.x);
+        npc.isWorking = false;
+        npc.bubbleText = '👂 Huh?';
+        npc.bubbleTimer = 1.6;
+        npc.bubbleStyle = 'normal';
+      }
+    }
+  }
+
   function triggerKurdeEvent(npc, forcedLineIdx) {
+    if (!player.hidingCoverId) return; // HARD RULE: Daddy & Anika NEVER curse unless Nathaniel is hidden!
     const line = npc.id === 'anika'
       ? { text: 'Oh, kurde, the cookies!', voice: 'anika_kurde' }
       : DADDY_KURDE_LINES[
@@ -632,7 +696,7 @@
     timerTextEl.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
     timerPillEl.classList.toggle('urgent', sec <= 30 && gameState === 'playing');
 
-    stealthPillEl.classList.remove('hidden-state', 'visible', 'hugged');
+    stealthPillEl.classList.remove('hidden-state', 'visible', 'hugged', 'tiptoe');
     if (player.hugTimer > 0) {
       stealthPillEl.classList.add('hugged');
       stealthIconEl.textContent = '🤗';
@@ -646,10 +710,20 @@
       stealthPillEl.classList.add('hidden-state');
       stealthIconEl.textContent = cov ? cov.icon : '🛋️';
       stealthTextEl.textContent = cov ? cov.label.toUpperCase() : 'HIDING';
+    } else if (player.isTiptoe) {
+      stealthPillEl.classList.add('tiptoe');
+      stealthIconEl.textContent = '👣';
+      stealthTextEl.textContent = 'TIPTOE';
     } else {
       stealthPillEl.classList.add('visible');
       stealthIconEl.textContent = '👀';
       stealthTextEl.textContent = 'IN THE OPEN';
+    }
+
+    if (btnTiptoe) {
+      btnTiptoe.classList.toggle('active', player.tiptoeToggle);
+      btnTiptoe.setAttribute('aria-pressed', String(player.tiptoeToggle));
+      tiptoeSubEl.textContent = player.tiptoeToggle ? 'ON' : 'OFF';
     }
 
     const hideStatus = getHideStatus();
@@ -739,7 +813,7 @@
       if (toastTimer <= 0) toastEl.classList.add('hidden');
     }
 
-    if (gameState === 'paused') return;
+    if (gameState === 'paused' || miniGameActive) return;
 
     if (gameState === 'playing') {
       timeLeft -= dt;
@@ -787,7 +861,10 @@
         } else if (mag > 0.08) {
           const normX = mx / Math.max(1, mag);
           const normY = my / Math.max(1, mag);
-          const speed = player.hugTimer > 0 ? 75 : 210;
+          const gentleJoy = joy.active && mag < 0.58;
+          const ctrlHeld = !!(keys['ControlLeft'] || keys['ControlRight']);
+          player.isTiptoe = player.tiptoeToggle || ctrlHeld || gentleJoy;
+          const speed = player.hugTimer > 0 ? 75 : (player.isTiptoe ? 110 : 210);
           const res = global.GameMap.resolveMovement(
             player.x, player.y,
             normX * speed * dt,
@@ -797,13 +874,23 @@
           player.x = res.x;
           player.y = res.y;
           player.facing = Math.atan2(normY, normX);
-          player.walkPhase += dt * 13;
+          player.walkPhase += dt * (player.isTiptoe ? 7.5 : 13);
 
           stepCooldown -= dt;
           if (stepCooldown <= 0) {
-            audio.sfxStep(false);
-            stepCooldown = 0.25;
+            audio.sfxStep(player.isTiptoe);
+            stepCooldown = player.isTiptoe ? 0.42 : 0.25;
           }
+
+          if (!player.isTiptoe && player.hugTimer <= 0) {
+            noiseRingCooldown -= dt;
+            if (noiseRingCooldown <= 0) {
+              emitFootstepNoise(player.x, player.y);
+              noiseRingCooldown = 0.36;
+            }
+          }
+        } else {
+          player.isTiptoe = player.tiptoeToggle || !!(keys['ControlLeft'] || keys['ControlRight']);
         }
       }
     }
@@ -826,9 +913,33 @@
         }
       }
 
-      if (npc.busyTimer > 0) {
+      if (npc.investigateTimer > 0) {
+        npc.investigateTimer -= dt;
+        // Turn toward heard footsteps & gently scan left-right (+/- 35 deg)!
+        const scanOffset = Math.sin(elapsed * 4.5) * 0.58;
+        npc.facing = lerpAngle(npc.facing, npc.investigateAngle + scanOffset, dt * 7);
+        if (npc.investigateTimer <= 0) {
+          npc.isWorking = npc.busyTimer > 0;
+        }
+      } else if (npc.busyTimer > 0) {
         npc.busyTimer -= dt;
-        npc.facing = lerpAngle(npc.facing, npc.targetFacing, dt * 6);
+        // Natural periodic look-around glance (+/- 45 deg for 1.2s every 5-7s)
+        if (npc.kurdeTimer <= 0 && npc.isWorking) {
+          if (npc.glanceTimer > 0) {
+            npc.glanceTimer -= dt;
+            npc.facing = lerpAngle(npc.facing, npc.targetFacing + npc.glanceOffset, dt * 5);
+          } else {
+            npc.facing = lerpAngle(npc.facing, npc.targetFacing, dt * 6);
+            npc.glanceCooldown -= dt;
+            if (npc.glanceCooldown <= 0) {
+              npc.glanceTimer = 1.2;
+              npc.glanceOffset = (Math.random() < 0.5 ? -1 : 1) * 0.78;
+              npc.glanceCooldown = 5.0 + Math.random() * 2.2;
+            }
+          }
+        } else {
+          npc.facing = lerpAngle(npc.facing, npc.targetFacing, dt * 6);
+        }
         if (npc.busyTimer <= 0 && npc.kurdeTimer <= 0) {
           advanceNpcItinerary(npc, false);
         }
@@ -882,8 +993,8 @@
 
       // === EAVESDROPPING FOR DADDY & ANIKA ===
       if (npc.canCurse && npc.kurdeTimer <= 0 && npc.pounceCooldown <= 0) {
-        const sneakyBehind = !player.hidingCoverId && isStrictlyBehindNpc(npc, player.x, player.y) && npc.isWorking;
-        if (!player.hidingCoverId && !sneakyBehind) {
+        // HARD RULE: Daddy & Anika NEVER curse unless Nathaniel is physically hidden behind cover!
+        if (!player.hidingCoverId || canNpcSeePlayer(npc)) {
           // HARD RULE: Standing in front / in plain sight -> NEVER curse!
           npc.eavesdropTime = 0;
           npc.setupSaid = false;
@@ -984,6 +1095,13 @@
       if (p.type === 'coin' || p.type === 'spark') p.vy += 150 * dt;
     }
 
+    for (let i = noiseRings.length - 1; i >= 0; i--) {
+      const nr = noiseRings[i];
+      nr.life -= dt;
+      nr.r = 10 + (1 - nr.life / nr.maxLife) * (nr.maxR - 10);
+      if (nr.life <= 0) noiseRings.splice(i, 1);
+    }
+
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
       const ft = floatingTexts[i];
       ft.life -= dt;
@@ -1050,6 +1168,18 @@
     ctx.translate(-cx, -cy);
 
     global.GameMap.drawHouseFloorAndWalls(ctx, elapsed, dt);
+
+    // Draw expanding footstep sound-wave rings!
+    for (const nr of noiseRings) {
+      ctx.save();
+      const alpha = Math.max(0, (nr.life / nr.maxLife) * 0.65);
+      ctx.strokeStyle = `rgba(255, 240, 170, ${alpha})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(nr.x, nr.y + 12, nr.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     for (const npc of npcs) {
       drawVisionCone(ctx, npc);
@@ -1120,6 +1250,8 @@
           extra = { text: '! KURDE !', bg: '#d9383a', border: '#ffe566' };
         } else if (readyTarget && readyTarget.npc === n && readyTarget.mode === 'boo') {
           extra = { text: '💶 BOO!', bg: '#d98a00', border: '#fff2a6' };
+        } else if (n.investigateTimer > 0) {
+          extra = { text: '👂 ?', bg: '#c97b12', border: '#fff2a6' };
         } else if (n.busyTimer > 0 && n.taskLabel) {
           extra = { text: n.taskLabel, bg: 'rgba(20, 42, 34, 0.88)', border: 'rgba(255, 224, 130, 0.5)' };
         }
@@ -1330,6 +1462,9 @@
       } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyH') {
         e.preventDefault();
         toggleCoverAction();
+      } else if (e.code === 'KeyC') {
+        player.tiptoeToggle = !player.tiptoeToggle;
+        updateHudUI();
       } else if (e.code === 'Escape' || e.code === 'KeyP') {
         setScreen('paused');
       }
@@ -1383,6 +1518,15 @@
     joystickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
     joy.dx = dist > 6 ? (kx / MAX_JOY_RADIUS) : 0;
     joy.dy = dist > 6 ? (ky / MAX_JOY_RADIUS) : 0;
+  }
+
+  if (btnTiptoe) {
+    btnTiptoe.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      audio.unlock();
+      player.tiptoeToggle = !player.tiptoeToggle;
+      updateHudUI();
+    });
   }
 
   btnHide.addEventListener('pointerdown', (e) => {
@@ -1502,6 +1646,32 @@
     }),
     triggerSneakyLineNow: () => maybePlaySneakyLine(true),
     exitCoverNow: () => exitCover(),
+    setTiptoe: (on) => { player.tiptoeToggle = !!on; player.isTiptoe = !!on; updateHudUI(); },
+    emitNoiseNow: () => emitFootstepNoise(player.x, player.y),
+    getNpcInvestigate: (id) => {
+      const n = npcs.find((it) => it.id === id);
+      return n ? { investigateTimer: Number(n.investigateTimer.toFixed(2)), facing: n.facing, bubble: n.bubbleText } : null;
+    },
+    awardEurosAndCheckMiniGame: (amount) => {
+      euros += amount;
+      updateHudUI();
+      checkMiniGameUnlocks();
+    },
+    openMiniGameNow: (id) => {
+      unlockedMiniGames[id] = true;
+      miniGameActive = true;
+      miniGames.open(id);
+    },
+    startActiveMiniGame: () => miniGames.startPlay(),
+    finishActiveMiniGame: (scoreOverride) => {
+      if (typeof scoreOverride === 'number') miniGames.score = scoreOverride;
+      miniGames._finishPlay();
+    },
+    closeActiveMiniGame: () => {
+      const bonus = Math.max(0, Math.min(miniGames.cfg ? miniGames.cfg.maxBonus : 5, miniGames.score));
+      miniGames.close(bonus, true);
+    },
+    isMiniGameActive: () => miniGameActive,
     getHideStatus: () => {
       const s = getHideStatus();
       return { canAct: s.canAct, mode: s.mode, coverId: s.cover ? s.cover.id : null, seenBy: s.seenBy ? s.seenBy.id : null };

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcf4a' stroke='%239e5d00' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='34' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%234d2c00'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=1.2.2" />
+  <link rel="stylesheet" href="style.css?v=1.3.0" />
 </head>
 <body>
   <div id="app">
@@ -61,6 +61,12 @@
       </div>
 
       <div class="action-buttons">
+        <button id="btn-tiptoe" class="action-btn tiptoe-btn" type="button" aria-pressed="false">
+          <span class="btn-emoji">👣</span>
+          <span class="btn-label">TIPTOE</span>
+          <span class="btn-sub" id="tiptoe-sub">OFF</span>
+        </button>
+
         <button id="btn-hide" class="action-btn sneak-btn" type="button" aria-pressed="false">
           <span class="btn-emoji" id="hide-emoji">🛋️</span>
           <span class="btn-label" id="hide-label">HIDE</span>
@@ -78,7 +84,7 @@
     <!-- START SCREEN -->
     <section id="start-screen" class="overlay">
       <div class="card start-card">
-        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v1.2.2 🇮🇪</div>
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v1.3.0 🇮🇪</div>
         <h1 class="game-title">
           <span class="title-top">NATHANIEL</span>
           <span class="title-sub">the Stalker</span>
@@ -155,11 +161,43 @@
         </div>
       </div>
     </section>
+
+    <!-- BONUS MINI-GAME OVERLAY (€10 Euro Rain & €20 Gift Rush) -->
+    <section id="minigame-screen" class="overlay hidden">
+      <div class="card mg-card">
+        <div id="mg-intro">
+          <div class="festive-ribbon" id="mg-ribbon">🎉 BONUS MINI-GAME UNLOCKED!</div>
+          <h2 class="modal-title" id="mg-title">🪙 EURO RAIN!</h2>
+          <p class="modal-desc" id="mg-desc">Catch falling euro coins!</p>
+          <div class="modal-actions">
+            <button id="mg-btn-start" class="primary-btn" type="button">PLAY BONUS! 🎄</button>
+            <button id="mg-btn-skip" class="ghost-btn" type="button">Skip for now</button>
+          </div>
+        </div>
+
+        <div id="mg-play" class="hidden">
+          <div class="mg-hud">
+            <span class="mg-hud-title" id="mg-hud-title">🪙 EURO RAIN!</span>
+            <span class="mg-hud-pill" id="mg-hud-timer">15s</span>
+            <span class="mg-hud-pill gold" id="mg-hud-score">€0 / €5</span>
+          </div>
+          <canvas id="mg-canvas" width="330" height="400"></canvas>
+        </div>
+
+        <div id="mg-done" class="hidden">
+          <div class="festive-ribbon">✨ BONUS COMPLETE! ✨</div>
+          <div class="jar-big-amount" id="mg-done-score">+€5</div>
+          <p class="modal-desc" id="mg-done-msg">Added to Nathaniel's Euro Jar!</p>
+          <button id="mg-btn-back" class="primary-btn" type="button">BACK TO HOUSE! 🏠</button>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <script src="js/audio.js?v=1.2.2"></script>
-  <script src="js/map.js?v=1.2.2"></script>
-  <script src="js/characters.js?v=1.2.2"></script>
-  <script src="js/game.js?v=1.2.2"></script>
+  <script src="js/audio.js?v=1.3.0"></script>
+  <script src="js/map.js?v=1.3.0"></script>
+  <script src="js/characters.js?v=1.3.0"></script>
+  <script src="js/minigames.js?v=1.3.0"></script>
+  <script src="js/game.js?v=1.3.0"></script>
 </body>
 </html>

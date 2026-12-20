@@ -3,26 +3,28 @@
   'use strict';
 
   const VOICE_FILES = {
-    nath_euro:    { src: 'audio/nath_euro.mp3',    text: 'Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_boo:     { src: 'audio/nath_boo.mp3',     text: 'Boo! Give me one euro!', pitch: 1.4, rate: 1.08 },
-    nath_babci:   { src: 'audio/nath_babci.mp3',   text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_gotcha:  { src: 'audio/nath_gotcha.mp3',  text: 'Haha, gotcha!', pitch: 1.4, rate: 1.1 },
-    nath_sneaky:  { src: 'audio/nath_sneaky.mp3',  text: 'Shhh, sneaky time!', pitch: 1.3, rate: 1.0 },
+    nath_euro:    { src: 'audio/nath_euro.mp3?v=1.3.0',    text: 'Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_boo:     { src: 'audio/nath_boo.mp3?v=1.3.0',     text: 'Boo! Give me one euro!', pitch: 1.4, rate: 1.08 },
+    nath_babci:      { src: 'audio/nath_babci.mp3?v=1.3.0',      text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_babci_euro: { src: 'audio/nath_babci_euro.mp3?v=1.3.0', text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_cioci_euro: { src: 'audio/nath_cioci_euro.mp3?v=1.3.0', text: 'Cioci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_gotcha:  { src: 'audio/nath_gotcha.mp3?v=1.3.0',  text: 'Haha, gotcha!', pitch: 1.4, rate: 1.1 },
+    nath_sneaky:  { src: 'audio/nath_sneaky.mp3?v=1.3.0',  text: 'Shhh, sneaky time!', pitch: 1.3, rate: 1.0 },
 
-    daddy_kurde1: { src: 'audio/daddy_kurde1.mp3', text: 'Oh, kurde!', pitch: 0.85, rate: 1.0 },
-    daddy_kurde2: { src: 'audio/daddy_kurde2.mp3', text: 'Kurde, these lights!', pitch: 0.85, rate: 1.0 },
-    daddy_kurde3: { src: 'audio/daddy_kurde3.mp3', text: 'Ah, kurde, my toe!', pitch: 0.88, rate: 1.05 },
-    daddy_darn:   { src: 'audio/daddy_darn.mp3',   text: 'Darn it!', pitch: 0.85, rate: 1.0 },
-    daddy_pay:    { src: 'audio/daddy_pay.mp3',    text: "Alright, alright, here's one euro!", pitch: 0.88, rate: 1.0 },
+    daddy_kurde1: { src: 'audio/daddy_kurde1.mp3?v=1.3.0', text: 'Oh, kurde!', pitch: 0.85, rate: 1.0 },
+    daddy_kurde2: { src: 'audio/daddy_kurde2.mp3?v=1.3.0', text: 'Kurde, these lights!', pitch: 0.85, rate: 1.0 },
+    daddy_kurde3: { src: 'audio/daddy_kurde3.mp3?v=1.3.0', text: 'Ah, kurde, my toe!', pitch: 0.88, rate: 1.05 },
+    daddy_darn:   { src: 'audio/daddy_darn.mp3?v=1.3.0',   text: 'Darn it!', pitch: 0.85, rate: 1.0 },
+    daddy_pay:    { src: 'audio/daddy_pay.mp3?v=1.3.0',    text: "Alright, alright, here's one euro!", pitch: 0.88, rate: 1.0 },
 
-    anika_kurde:  { src: 'audio/anika_kurde.mp3',  text: 'Oh, kurde, the cookies!', pitch: 1.08, rate: 1.02 },
-    anika_pay:    { src: 'audio/anika_pay.mp3',    text: "Okay, sneaky boy, here's one euro!", pitch: 1.08, rate: 1.0 },
+    anika_kurde:  { src: 'audio/anika_kurde.mp3?v=1.3.0',  text: 'Oh, kurde, the cookies!', pitch: 1.08, rate: 1.02 },
+    anika_pay:    { src: 'audio/anika_pay.mp3?v=1.3.0',    text: "Okay, sneaky boy, here's one euro!", pitch: 1.08, rate: 1.0 },
 
-    cioci_caught: { src: 'audio/cioci_caught.mp3', text: 'Aha! Caught you, little stalker!', pitch: 1.15, rate: 1.05 },
-    cioci_pay:    { src: 'audio/cioci_pay.mp3',    text: "Haha, okay, here's one euro!", pitch: 1.15, rate: 1.04 },
+    cioci_caught: { src: 'audio/cioci_caught.mp3?v=1.3.0', text: 'Aha! Caught you, little stalker!', pitch: 1.15, rate: 1.05 },
+    cioci_pay:    { src: 'audio/cioci_pay.mp3?v=1.3.0',    text: "Haha, okay, here's one euro!", pitch: 1.15, rate: 1.04 },
 
-    babci_hug:    { src: 'audio/babci_hug.mp3',    text: 'Come give Babci a big hug!', pitch: 0.92, rate: 0.9 },
-    babci_pay:    { src: 'audio/babci_pay.mp3',    text: "Oh my little rascal, don't tell Daddy, here's one euro!", pitch: 0.92, rate: 0.92 },
+    babci_hug:    { src: 'audio/babci_hug.mp3?v=1.3.0',    text: 'Come give Babci a big hug!', pitch: 0.92, rate: 0.9 },
+    babci_pay:    { src: 'audio/babci_pay.mp3?v=1.3.0',    text: "Oh my little rascal, don't tell Daddy, here's one euro!", pitch: 0.92, rate: 0.92 },
   };
 
   class AudioManager {
