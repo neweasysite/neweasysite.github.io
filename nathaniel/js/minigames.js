@@ -27,6 +27,14 @@
       duration: 15,
       maxBonus: 7,
     },
+    brick_racer: {
+      id: 'brick_racer',
+      title: '🏎️ BRICK RACER!',
+      ribbon: '📺 LIVING ROOM RETRO TV!',
+      desc: 'Classic Brick Game! Dodge oncoming pixel cars with ◀ LEFT / RIGHT ▶ and grab flashing € coins!',
+      duration: 18,
+      maxBonus: 3,
+    },
   };
 
   class MiniGameManager {
@@ -54,6 +62,9 @@
       this.doneScoreEl = document.getElementById('mg-done-score');
       this.doneMsgEl = document.getElementById('mg-done-msg');
       this.btnBack = document.getElementById('mg-btn-back');
+      this.brickControls = document.getElementById('mg-brick-controls');
+      this.btnLeft = document.getElementById('mg-btn-left');
+      this.btnRight = document.getElementById('mg-btn-right');
 
       this.active = false;
       this.phase = 'idle'; // 'idle' | 'intro' | 'playing' | 'done'
@@ -97,6 +108,19 @@
         this.close(finalBonus, true);
       });
 
+      if (this.btnLeft) {
+        this.btnLeft.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          this.moveBrickLane(-1);
+        });
+      }
+      if (this.btnRight) {
+        this.btnRight.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          this.moveBrickLane(1);
+        });
+      }
+
       // Canvas pointer controls (works for both touch & mouse)
       const getCanvasPos = (e) => {
         const rect = this.canvas.getBoundingClientRect();
@@ -117,6 +141,8 @@
           this._tapGiftAt(pos.x, pos.y);
         } else if (this.currentId === 'light_tree') {
           this._tapBulbAt(pos.x, pos.y);
+        } else if (this.currentId === 'brick_racer') {
+          this.moveBrickLane(pos.x < this.canvas.width / 2 ? -1 : 1);
         }
       });
 
@@ -129,7 +155,14 @@
       });
 
       window.addEventListener('pointerup', () => { this.pointerDown = false; });
-      window.addEventListener('keydown', (e) => { this.keys[e.code] = true; });
+      window.addEventListener('keydown', (e) => {
+        const wasDown = !!this.keys[e.code];
+        this.keys[e.code] = true;
+        if (!wasDown && this.phase === 'playing' && this.currentId === 'brick_racer') {
+          if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.moveBrickLane(-1);
+          if (e.code === 'ArrowRight' || e.code === 'KeyD') this.moveBrickLane(1);
+        }
+      });
       window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     }
 
@@ -168,6 +201,9 @@
       this.introBox.classList.add('hidden');
       this.playBox.classList.remove('hidden');
       this.doneBox.classList.add('hidden');
+      if (this.brickControls) {
+        this.brickControls.classList.toggle('hidden', this.currentId !== 'brick_racer');
+      }
 
       if (this.currentId === 'euro_rain') {
         this.jarX = this.canvas.width / 2;
@@ -210,6 +246,15 @@
         this._activateBulb(4, 'bulb');
         this._activateBulb(7, 'bulb');
         this._activateBulb(9, 'zap');
+      } else if (this.currentId === 'brick_racer') {
+        this.brickLane = 1; // 0=left, 1=mid, 2=right
+        this.brickCars = [{ lane: 0, y: -2 }, { lane: 2, y: -11 }];
+        this.brickCoins = [{ lane: 1, y: -6 }];
+        this.brickStepTimer = 0;
+        this.brickRoadOffset = 0;
+        this.brickDodged = 0;
+        this.brickCrashed = false;
+        this.brickCrashTimer = 0;
       }
 
       this.lastTs = performance.now();
@@ -234,6 +279,7 @@
         : '✨ Awesome catching! Added straight to Nathaniel\'s Euro Jar!';
 
       this.playBox.classList.add('hidden');
+      if (this.brickControls) this.brickControls.classList.add('hidden');
       this.doneBox.classList.remove('hidden');
       this.audio.sfxFanfare();
     }
@@ -347,6 +393,15 @@
       this.mgParticles.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
     }
 
+    moveBrickLane(delta) {
+      if (this.phase !== 'playing' || this.currentId !== 'brick_racer' || this.brickCrashed) return;
+      const next = Math.max(0, Math.min(2, this.brickLane + delta));
+      if (next !== this.brickLane) {
+        this.brickLane = next;
+        this.audio.sfxStep(true);
+      }
+    }
+
     _update(dt) {
       this.timeLeft -= dt;
       if (this.timeLeft <= 0) {
@@ -438,6 +493,65 @@
           if (b.state === 'blink' || b.state === 'zap') {
             b.timer -= dt;
             if (b.timer <= 0) b.state = 'idle';
+          }
+        }
+      } else if (this.currentId === 'brick_racer') {
+        if (this.brickCrashed) {
+          this.brickCrashTimer -= dt;
+          if (this.brickCrashTimer <= 0) this._finishPlay();
+          return;
+        }
+        const elapsedBrick = this.cfg.duration - this.timeLeft;
+        const stepInterval = Math.max(0.085, 0.145 - elapsedBrick * 0.0028);
+        this.brickStepTimer += dt;
+        while (this.brickStepTimer >= stepInterval) {
+          this.brickStepTimer -= stepInterval;
+          this.brickRoadOffset = (this.brickRoadOffset + 1) % 4;
+          for (const car of this.brickCars) car.y += 1;
+          for (const coin of this.brickCoins) coin.y += 1;
+
+          // Check player collision (player car occupies rows 15..18)
+          for (const car of this.brickCars) {
+            if (car.lane === this.brickLane && car.y >= 12 && car.y <= 18) {
+              this.brickCrashed = true;
+              this.brickCrashTimer = 0.75;
+              if (this.audio.sfxCrash) this.audio.sfxCrash();
+              return;
+            }
+          }
+          // Check coin pickup
+          for (let i = this.brickCoins.length - 1; i >= 0; i--) {
+            const coin = this.brickCoins[i];
+            if (coin.lane === this.brickLane && coin.y >= 14 && coin.y <= 19) {
+              this.brickCoins.splice(i, 1);
+              this.score = Math.min(this.cfg.maxBonus, this.score + 1);
+              this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
+              this.audio.sfxCoin(false);
+            } else if (coin.y > 21) {
+              this.brickCoins.splice(i, 1);
+            }
+          }
+          // Recycle dodged cars & award €1 every 5 cars dodged
+          for (let i = this.brickCars.length - 1; i >= 0; i--) {
+            if (this.brickCars[i].y > 20) {
+              this.brickCars.splice(i, 1);
+              this.brickDodged += 1;
+              if (this.brickDodged % 5 === 0 && this.score < this.cfg.maxBonus) {
+                this.score += 1;
+                this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
+                this.audio.sfxCoin(false);
+              }
+            }
+          }
+          // Spawn new opponent car if highest car is past row 6
+          const minY = this.brickCars.reduce((m, c) => Math.min(m, c.y), 99);
+          if (minY >= 6) {
+            const lane = Math.floor(Math.random() * 3);
+            this.brickCars.push({ lane, y: -4 });
+            if (Math.random() < 0.42 && this.brickCoins.length < 2) {
+              const otherLanes = [0, 1, 2].filter((l) => l !== lane);
+              this.brickCoins.push({ lane: otherLanes[Math.floor(Math.random() * otherLanes.length)], y: -2 });
+            }
           }
         }
       }
@@ -609,6 +723,79 @@
           }
           c.restore();
         });
+      }
+
+      if (this.currentId === 'brick_racer') {
+        // Authentic green Brick Game LCD background!
+        c.fillStyle = '#9bbc0f';
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = '#0f380f';
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, w - 6, h - 6);
+
+        const cols = 13;
+        const rows = 20;
+        const cell = 18;
+        const ox = Math.floor((w - cols * cell) / 2);
+        const oy = Math.floor((h - rows * cell) / 2);
+
+        const drawPx = (gx, gy, on) => {
+          if (gx < 0 || gx >= cols || gy < 0 || gy >= rows) return;
+          const px = ox + gx * cell;
+          const py = oy + gy * cell;
+          c.strokeStyle = on ? '#0f380f' : 'rgba(15, 56, 15, 0.14)';
+          c.lineWidth = 1.6;
+          c.strokeRect(px + 1.5, py + 1.5, cell - 3, cell - 3);
+          c.fillStyle = on ? '#0f380f' : 'rgba(15, 56, 15, 0.11)';
+          c.fillRect(px + 4, py + 4, cell - 8, cell - 8);
+        };
+
+        for (let r = 0; r < rows; r++) {
+          for (let col = 0; col < cols; col++) drawPx(col, r, false);
+        }
+        for (let r = 0; r < rows; r++) {
+          if ((r + (4 - this.brickRoadOffset)) % 4 !== 0) {
+            drawPx(0, r, true);
+            drawPx(cols - 1, r, true);
+          }
+        }
+        const laneCenter = (lane) => 3 + lane * 3;
+        const drawBrickCar = (lane, topRow) => {
+          const cx = laneCenter(lane);
+          const shape = [
+            [0, 0],
+            [-1, 1], [0, 1], [1, 1],
+            [0, 2],
+            [-1, 3], [1, 3],
+          ];
+          for (const [dx, dy] of shape) drawPx(cx + dx, topRow + dy, true);
+        };
+
+        for (const car of this.brickCars) drawBrickCar(car.lane, car.y);
+        const blinkOn = Math.floor(performance.now() / 160) % 2 === 0;
+        for (const coin of this.brickCoins) {
+          const cx = laneCenter(coin.lane);
+          drawPx(cx, coin.y, blinkOn);
+          drawPx(cx, coin.y + 1, true);
+          if (coin.y >= 0 && coin.y < rows) {
+            c.fillStyle = '#0f380f';
+            c.font = '900 13px monospace';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText('€', ox + (cx + 0.5) * cell, oy + (coin.y + 0.5) * cell);
+          }
+        }
+        drawBrickCar(this.brickLane, 15);
+
+        if (this.brickCrashed) {
+          c.fillStyle = 'rgba(15, 56, 15, 0.88)';
+          c.fillRect(ox + 18, h / 2 - 30, cols * cell - 36, 60);
+          c.fillStyle = '#9bbc0f';
+          c.font = '900 26px monospace';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('CRASH!', w / 2, h / 2);
+        }
       }
 
       // Floating popups

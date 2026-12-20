@@ -30,6 +30,7 @@
   const btnResume = document.getElementById('btn-resume');
   const btnRestartPause = document.getElementById('btn-restart-pause');
   const btnMenuPause = document.getElementById('btn-menu-pause');
+  const btnFinishPause = document.getElementById('btn-finish-pause');
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnMenuEnd = document.getElementById('btn-menu-end');
 
@@ -53,8 +54,11 @@
   const audio = new global.AudioManager();
   const miniGames = new global.MiniGameManager(audio, (bonusEuros, gameId, completed) => {
     miniGameActive = false;
-    if (bonusEuros > 0) {
-      euros += bonusEuros;
+    const actualBonus = (gameId === 'brick_racer' && tvRewardCooldown > 0) ? 0 : bonusEuros;
+    if (gameId === 'brick_racer' && actualBonus > 0) tvRewardCooldown = 25;
+    if (actualBonus > 0) {
+      euros += actualBonus;
+      bonusEuros = actualBonus;
       audio.sfxCoin(true);
       showToast(`🎉 +€${bonusEuros} Bonus Euros!`);
     }
@@ -208,6 +212,9 @@
   let gameState = 'menu';
   let elapsed = 0;
   let timeLeft = 300;
+  let endlessElapsed = 0;
+  let tvRewardCooldown = 0;
+  const TV_SPOT = { x: 156, y: 940 };
   let euros = 0;
   let combo = 0;
   let bestCombo = 0;
@@ -225,6 +232,7 @@
   let ciociCandyCooldown = 26;
   function createPranks() {
     return [
+      // === LIVING ROOM (3) ===
       {
         id: 'sofa_clothes', room: 'living', icon: '👕', sfx: 'clothes',
         btnLabel: 'TOSS CLOTHES',
@@ -234,19 +242,11 @@
         state: 'clean', cooldown: 0, fixerNpcId: null,
       },
       {
-        id: 'kitchen_pots', room: 'kitchen', icon: '🍳', sfx: 'pots',
-        btnLabel: 'MOVE POTS',
-        x: 255, y: 138, standX: 255, standY: 164, standFacing: -Math.PI / 2,
-        angryText: '😤 Who moved my pots?!',
-        tidyText: '🍳 Tidying the pots!',
-        state: 'clean', cooldown: 0, fixerNpcId: null,
-      },
-      {
-        id: 'tree_lights', room: 'living', icon: '🔌', sfx: 'tree',
-        btnLabel: 'UNPLUG TREE',
-        x: 545, y: 655, standX: 515, standY: 645, standFacing: -0.25,
+        id: 'tree_lights', room: 'living', icon: '🎄', sfx: 'tree',
+        btnLabel: 'TURN OFF',
+        x: 545, y: 655, standX: 505, standY: 645, standFacing: -0.2,
         angryText: '😤 The tree lights are off!',
-        tidyText: '🎄 Plugging lights back in!',
+        tidyText: '🎄 Turning tree lights on!',
         state: 'clean', cooldown: 0, fixerNpcId: null,
       },
       {
@@ -257,20 +257,82 @@
         tidyText: '🎁 Stacking presents!',
         state: 'clean', cooldown: 0, fixerNpcId: null,
       },
+
+      // === KITCHEN (3) ===
+      {
+        id: 'kitchen_pots', room: 'kitchen', icon: '🍳', sfx: 'pots',
+        btnLabel: 'MOVE POTS',
+        x: 255, y: 138, standX: 255, standY: 164, standFacing: -Math.PI / 2,
+        angryText: '😤 Who moved my pots?!',
+        tidyText: '🍳 Tidying the pots!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+      {
+        id: 'kitchen_fridge', room: 'kitchen', icon: '❄️', sfx: 'tree',
+        btnLabel: 'OPEN FRIDGE',
+        x: 643, y: 134, standX: 643, standY: 162, standFacing: -Math.PI / 2,
+        angryText: '😤 Who left the fridge open?!',
+        tidyText: '❄️ Closing the fridge!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+      {
+        id: 'kitchen_cookies', room: 'kitchen', icon: '🍪', sfx: 'gifts',
+        btnLabel: 'SPILL COOKIES',
+        x: 412, y: 136, standX: 412, standY: 164, standFacing: -Math.PI / 2,
+        angryText: '😤 Hey! The cookie jar!',
+        tidyText: '🍪 Picking up cookies!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+
+      // === HALLWAY (3) ===
       {
         id: 'hall_shoes', room: 'hallway', icon: '👞', sfx: 'clothes',
         btnLabel: 'KICK SHOES',
-        x: 905, y: 152, standX: 928, standY: 166, standFacing: Math.PI,
+        x: 905, y: 152, standX: 932, standY: 168, standFacing: Math.PI,
         angryText: '😤 The shoes in the hallway!',
         tidyText: '👞 Lining up the shoes!',
         state: 'clean', cooldown: 0, fixerNpcId: null,
       },
+      {
+        id: 'hall_coats', room: 'hallway', icon: '🧥', sfx: 'clothes',
+        btnLabel: 'DROP COATS',
+        x: 888, y: 205, standX: 922, standY: 218, standFacing: Math.PI,
+        angryText: '😤 Coats on the floor?!',
+        tidyText: '🧥 Hanging coats back up!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+      {
+        id: 'hall_rug', room: 'hallway', icon: '🧹', sfx: 'clothes',
+        btnLabel: 'KICK RUG',
+        x: 1085, y: 230, standX: 1085, standY: 268, standFacing: -Math.PI / 2,
+        angryText: '😤 Who crumpled the rug?!',
+        tidyText: '🧹 Straightening the rug!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+
+      // === STUDY / LIGHTS NOOK (3) ===
       {
         id: 'study_lamp', room: 'study', icon: '💡', sfx: 'tree',
         btnLabel: 'FLIP LAMP',
         x: 1252, y: 632, standX: 1252, standY: 662, standFacing: -Math.PI / 2,
         angryText: '😤 Who turned off my lamp?!',
         tidyText: '💡 Turning lamp back on!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+      {
+        id: 'study_books', room: 'study', icon: '📚', sfx: 'gifts',
+        btnLabel: 'DROP BOOKS',
+        x: 895, y: 626, standX: 895, standY: 658, standFacing: -Math.PI / 2,
+        angryText: '😤 My stack of books!',
+        tidyText: '📚 Stacking the books!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+      {
+        id: 'study_radio', room: 'study', icon: '📻', sfx: 'tree',
+        btnLabel: 'RADIO STATIC',
+        x: 1345, y: 632, standX: 1345, standY: 662, standFacing: -Math.PI / 2,
+        angryText: '😤 Who messed with the radio?!',
+        tidyText: '📻 Tuning the radio!',
         state: 'clean', cooldown: 0, fixerNpcId: null,
       },
     ];
@@ -422,7 +484,9 @@
   }
 
   function resetRound() {
-    timeLeft = selectedDuration;
+    timeLeft = selectedDuration === 0 ? Infinity : selectedDuration;
+    endlessElapsed = 0;
+    tvRewardCooldown = 0;
     euros = 0;
     combo = 0;
     bestCombo = 0;
@@ -931,18 +995,33 @@
     return true;
   }
 
+  function findNearTv() {
+    if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return false;
+    return Math.hypot(TV_SPOT.x - player.x, TV_SPOT.y - player.y) <= 95;
+  }
+
+  function openTvMiniGame() {
+    if (gameState !== 'playing' || miniGameActive) return false;
+    audio.unlock();
+    miniGameActive = true;
+    miniGames.open('brick_racer');
+    return true;
+  }
+
   function triggerContextualAction() {
     const bowl = findNearestSweetsBowl();
     if (bowl) return startStealingSweets(bowl.id);
+    if (findNearTv()) return openTvMiniGame();
     return triggerPrank();
   }
 
   function findNearestPrank() {
     if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null;
     let best = null;
-    let bestD = 115;
+    let bestD = 120;
     for (const p of pranks) {
-      if (p.state !== 'clean' || p.cooldown > 0) continue;
+      if (p.cooldown > 0) continue;
+      if (p.state !== 'clean' && p.id !== 'tree_lights') continue;
       const d = Math.hypot(p.x - player.x, p.y - player.y);
       if (d < bestD) {
         bestD = d;
@@ -952,21 +1031,105 @@
     return best;
   }
 
+  function sendNpcToFixPrank(npc, p, silent = false) {
+    if (!npc || !p || p.state !== 'messed') return;
+    p.fixerNpcId = npc.id;
+    npc.fixingPrankId = p.id;
+    npc.fixingTimer = 0;
+    npc.isProvoked = npc.canCurse;
+    npc.investigateTimer = 0;
+    npc.busyTimer = 0;
+    npc.isWorking = false;
+    npc.route = [{ x: p.standX, y: p.standY }];
+    npc.targetFacing = p.standFacing;
+    npc.taskLabel = p.tidyText;
+    if (!silent && npc.canCurse) {
+      npc.bubbleText = p.angryText;
+      npc.bubbleTimer = 2.4;
+      npc.bubbleStyle = 'normal';
+    }
+  }
+
   function triggerPrank(forcedPrankId) {
     if (gameState !== 'playing') return false;
     const p = forcedPrankId ? pranks.find((it) => it.id === forcedPrankId) : findNearestPrank();
-    if (!p || p.state !== 'clean' || p.cooldown > 0) return false;
+    if (!p || p.cooldown > 0) return false;
     audio.unlock();
+
+    // Christmas Tree ON/OFF toggle!
+    if (p.id === 'tree_lights' && p.state === 'messed') {
+      p.state = 'clean';
+      p.cooldown = 0.7;
+      if (p.fixerNpcId) {
+        const fn = npcs.find((n) => n.id === p.fixerNpcId);
+        if (fn && fn.fixingPrankId === p.id) { fn.fixingPrankId = null; fn.fixingTimer = 0; fn.isWorking = false; }
+      }
+      p.fixerNpcId = null;
+      global.GameMap.treeLightsOff = false;
+      audio.sfxCoin(false);
+      spawnBurst(p.x, p.y, '#ffe866', 14);
+      player.bubbleText = '🎄 Lights ON!';
+      player.bubbleTimer = 1.3;
+      player.bubbleStyle = 'normal';
+      showToast('🎄 Tree lights back ON!');
+      updateHudUI();
+      return true;
+    }
+
+    if (p.state !== 'clean') return false;
     p.state = 'messed';
     p.fixerNpcId = null;
-    if (p.id === 'tree_lights') global.GameMap.treeLightsOff = true;
+    if (p.id === 'tree_lights') {
+      p.cooldown = 0.7;
+      global.GameMap.treeLightsOff = true;
+    }
     if (p.id === 'study_lamp') global.GameMap.studyLampOff = true;
     audio.sfxPrank(p.sfx);
     spawnBurst(p.x, p.y, '#c084fc', 12);
-    player.bubbleText = p.icon + ' Hehe!';
-    player.bubbleTimer = 1.4;
-    player.bubbleStyle = 'normal';
-    showToast(`😈 ${p.btnLabel}!`);
+
+    const pRoom = global.GameMap.getRoomAt(player.x, player.y);
+    let parentWitness = null;
+    let helperWitness = null;
+    for (const n of npcs) {
+      const nRoom = global.GameMap.getRoomAt(n.x, n.y);
+      if (nRoom !== pRoom) continue;
+      const d = Math.hypot(n.x - player.x, n.y - player.y);
+      const los = global.GameMap.hasLineOfSight(n.x, n.y, player.x, player.y);
+      if (!los && d > 220) continue;
+      if (n.id === 'daddy' || n.id === 'anika') {
+        parentWitness = n;
+        break;
+      } else if (!helperWitness && (n.id === 'cioci' || n.id === 'babci')) {
+        helperWitness = n;
+      }
+    }
+
+    if (parentWitness) {
+      euros = Math.max(0, euros - 1);
+      combo = 0;
+      parentWitness.facing = Math.atan2(player.y - parentWitness.y, player.x - parentWitness.x);
+      const isDaddy = parentWitness.id === 'daddy';
+      parentWitness.bubbleText = isDaddy
+        ? 'Hey! Nathaniel, stop messing around! Give me one euro!'
+        : 'Nathaniel! Stop making a mess! Give me one euro!';
+      parentWitness.bubbleTimer = 3.2;
+      parentWitness.bubbleStyle = 'kurde';
+      audio.speak(isDaddy ? 'daddy_caught_mess' : 'anika_caught_mess', true, null, getSpeakerVolume(parentWitness));
+      spawnFloatingText(player.x, player.y - 36, '-€1 CAUGHT MESSING UP!', '#ff4d6d');
+      spawnBurst(player.x, player.y, '#ff4d6d', 16);
+      showToast(`😤 ${isDaddy ? 'Daddy' : 'Anika'} caught you making a mess! -€1`);
+      sendNpcToFixPrank(parentWitness, p, true);
+    } else if (helperWitness) {
+      player.bubbleText = p.icon + ' Hehe!';
+      player.bubbleTimer = 1.4;
+      player.bubbleStyle = 'normal';
+      sendNpcToFixPrank(helperWitness, p, true);
+    } else {
+      player.bubbleText = p.icon + ' Hehe!';
+      player.bubbleTimer = 1.4;
+      player.bubbleStyle = 'normal';
+      showToast(`😈 ${p.id === 'tree_lights' ? 'Tree lights OFF' : p.btnLabel}!`);
+    }
     updateHudUI();
     return true;
   }
@@ -1019,11 +1182,19 @@
       : `Next: €${nextGoal.euros} ${nextGoal.icon}`;
     goalFillEl.style.width = `${pct}%`;
 
-    const sec = Math.max(0, Math.ceil(timeLeft));
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    timerTextEl.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
-    timerPillEl.classList.toggle('urgent', sec <= 30 && gameState === 'playing');
+    if (selectedDuration === 0) {
+      const es = Math.floor(endlessElapsed);
+      const em = Math.floor(es / 60);
+      const esec = es % 60;
+      timerTextEl.textContent = `∞ ${em}:${esec < 10 ? '0' : ''}${esec}`;
+      timerPillEl.classList.remove('urgent');
+    } else {
+      const sec = Math.max(0, Math.ceil(timeLeft));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      timerTextEl.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+      timerPillEl.classList.toggle('urgent', sec <= 30 && gameState === 'playing');
+    }
 
     stealthPillEl.classList.remove('hidden-state', 'visible', 'hugged', 'tiptoe');
     if (player.hugTimer > 0) {
@@ -1051,28 +1222,29 @@
 
     if (btnPrank) {
       const nearBowl = gameState === 'playing' ? findNearestSweetsBowl() : null;
+      const nearTv = gameState === 'playing' ? findNearTv() : false;
       const nearP = gameState === 'playing' ? findNearestPrank() : null;
       if (nearBowl) {
-        btnPrank.classList.remove('hidden-prank');
+        btnPrank.classList.remove('hidden-prank', 'tv-mode');
         btnPrank.classList.add('sweets-mode');
         prankIconEl.textContent = '🍬';
         prankTextEl.textContent = 'STEAL SWEETS!';
-      } else if (nearP) {
+      } else if (nearTv) {
         btnPrank.classList.remove('hidden-prank', 'sweets-mode');
+        btnPrank.classList.add('tv-mode');
+        prankIconEl.textContent = '📺';
+        prankTextEl.textContent = 'PLAY TV';
+      } else if (nearP) {
+        btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
         prankIconEl.textContent = nearP.icon;
-        prankTextEl.textContent = nearP.btnLabel;
+        prankTextEl.textContent = nearP.id === 'tree_lights'
+          ? (nearP.state === 'messed' ? 'TURN ON' : 'TURN OFF')
+          : nearP.btnLabel;
       } else {
         btnPrank.classList.add('hidden-prank');
-        btnPrank.classList.remove('sweets-mode');
+        btnPrank.classList.remove('sweets-mode', 'tv-mode');
       }
     }
-
-    if (btnPrank) {
-    btnPrank.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      triggerContextualAction();
-    });
-  }
 
   if (btnTiptoe) {
       btnTiptoe.classList.toggle('active', player.tiptoeToggle);
@@ -1170,12 +1342,17 @@
     if (gameState === 'paused' || miniGameActive) return;
 
     if (gameState === 'playing') {
-      timeLeft -= dt;
-      if (timeLeft <= 0) {
-        timeLeft = 0;
-        updateHudUI();
-        finishRound();
-        return;
+      if (tvRewardCooldown > 0) tvRewardCooldown = Math.max(0, tvRewardCooldown - dt);
+      if (selectedDuration === 0) {
+        endlessElapsed += dt;
+      } else {
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          updateHudUI();
+          finishRound();
+          return;
+        }
       }
     }
 
@@ -1219,22 +1396,7 @@
           const gentleJoy = joy.active && mag < 0.58;
           const ctrlHeld = !!(keys['ControlLeft'] || keys['ControlRight']);
           player.isTiptoe = player.tiptoeToggle || ctrlHeld || gentleJoy;
-          for (const npc of npcs) {
-      if (npc.fixingPrankId && npc.isWorking) {
-        const frac = Math.min(1, npc.fixingTimer / 2.6);
-        const bx = npc.x - 28;
-        const by = npc.y - 44;
-        ctx.save();
-        ctx.fillStyle = 'rgba(20, 14, 10, 0.82)';
-        ctx.fillRect(bx, by, 56, 8);
-        ctx.fillStyle = '#ffd93d';
-        ctx.fillRect(bx + 1, by + 1, 54 * frac, 6);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(bx, by, 56, 8);
-        ctx.restore();
-      }
-    }
+
     if (player.stealingBowlId) { player.stealingBowlId = null; player.stealTimer = 0; }
           const rushMul = player.sugarRushTimer > 0 ? 1.32 : 1.0;
           const speed = player.hugTimer > 0 ? 75 : ((player.isTiptoe ? 110 : 210) * rushMul);
@@ -1423,7 +1585,7 @@
             if (readyBowls.length > 0) {
               const pick = readyBowls[Math.floor(Math.random() * readyBowls.length)];
               npc.eatingBowlId = pick.id;
-              npc.waypoints = [{ x: pick.x - 42, y: pick.y }];
+              npc.route = [{ x: pick.x - 42, y: pick.y }];
               npc.busyTimer = 0;
               npc.isWorking = false;
               ciociCandyCooldown = 32;
@@ -1434,34 +1596,16 @@
         }
       }
 
-      // === PRANK DETECTION & TIDYING / PROVOCATION (SAME ROOM ONLY, NEVER BABCI!) ===
-      if (npc.id !== 'babci' && !npc.fixingPrankId && npc.kurdeTimer <= 0 && npc.pounceCooldown <= 0) {
+      // === PRANK DETECTION & TIDYING (ALL ADULTS IN SAME ROOM; CIOCI & BABCI SILENT!) ===
+      if (!npc.fixingPrankId && npc.kurdeTimer <= 0 && npc.pounceCooldown <= 0) {
         const npcRoom = global.GameMap.getRoomAt(npc.x, npc.y);
         const candPranks = pranks
           .filter((p) => p.state === 'messed' && !p.fixerNpcId && p.room === npcRoom)
           .sort((a, b) => Math.hypot(a.x - npc.x, a.y - npc.y) - Math.hypot(b.x - npc.x, b.y - npc.y));
-        for (const p of candPranks) {
-          p.fixerNpcId = npc.id;
-          npc.fixingPrankId = p.id;
-          npc.fixingTimer = 0;
-          npc.isProvoked = npc.canCurse;
-          npc.investigateTimer = 0;
-          npc.busyTimer = 0;
-          npc.isWorking = false;
-          npc.waypoints = [{ x: p.standX, y: p.standY }];
-          npc.targetFacing = p.standFacing;
-          npc.taskLabel = p.tidyText;
-          if (npc.canCurse) {
-            npc.bubbleText = p.angryText;
-            npc.bubbleTimer = 2.4;
-            npc.bubbleStyle = 'normal';
-          } else {
-            npc.bubbleText = 'Oh Nathaniel, what a cheeky mess!';
-            npc.bubbleTimer = 2.6;
-            npc.bubbleStyle = 'normal';
-            audio.speak('cioci_tidy', false, null, getSpeakerVolume(npc));
-          }
-          break;
+        if (candPranks.length > 0) {
+          const p = candPranks[0];
+          const isSilentHelper = npc.id === 'cioci' || npc.id === 'babci';
+          sendNpcToFixPrank(npc, p, isSilentHelper);
         }
       }
 
@@ -1473,24 +1617,19 @@
           npc.isProvoked = false;
         } else {
           const dStand = Math.hypot(fp.standX - npc.x, fp.standY - npc.y);
-          if (dStand <= 26) {
-            npc.waypoints = [];
+          if (dStand <= 38) {
+            npc.route = [];
             npc.isWorking = true;
             npc.facing = lerpAngle(npc.facing, fp.standFacing, dt * 7);
             npc.fixingTimer += dt;
-            if (npc.fixingTimer >= 2.6 && npc.kurdeTimer <= 0) {
+            if (npc.fixingTimer >= 2.2 && npc.kurdeTimer <= 0) {
               fp.state = 'clean';
               fp.fixerNpcId = null;
-              fp.cooldown = 8.0;
+              fp.cooldown = fp.id === 'tree_lights' ? 0.7 : 8.0;
               if (fp.id === 'tree_lights') global.GameMap.treeLightsOff = false;
               if (fp.id === 'study_lamp') global.GameMap.studyLampOff = false;
-              spawnBurst(fp.x, fp.y, '#79f2c8', 10);
-              if (npc.id === 'babci') {
-                npc.bubbleText = 'Ah, peace and quiet.';
-                npc.bubbleTimer = 2.4;
-                npc.bubbleStyle = 'normal';
-                audio.speak('babci_ambient_3', false);
-              } else {
+              spawnBurst(fp.x, fp.y, '#79f2c8', 12);
+              if (npc.canCurse) {
                 npc.bubbleText = 'There! All tidy!';
                 npc.bubbleTimer = 1.6;
                 npc.bubbleStyle = 'normal';
@@ -1501,6 +1640,8 @@
               npc.isWorking = false;
               advanceNpcItinerary(npc, false);
             }
+          } else if (npc.route.length === 0) {
+            npc.route = [{ x: fp.standX, y: fp.standY }];
           }
         }
       }
@@ -1624,7 +1765,7 @@
       }
 
       // === VISION CONE SPOTTING FOR CIOCI & BABCI (Transition-only + 18s speech cooldown!) ===
-      if (!npc.canCurse && !player.hidingCoverId && player.invulnTimer <= 0 && npc.spotCooldown <= 0) {
+      if (!npc.canCurse && !npc.fixingPrankId && !player.hidingCoverId && player.invulnTimer <= 0 && npc.spotCooldown <= 0) {
         if (seesNow && npc.unseenTimer >= 4.0) {
           npc.unseenTimer = 0;
           npc.spotCooldown = 8.0;
@@ -2158,7 +2299,7 @@
     btn.addEventListener('click', () => {
       document.querySelectorAll('.dur-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
-      selectedDuration = Number(btn.getAttribute('data-seconds')) || 300;
+      const rawSec = Number(btn.getAttribute('data-seconds')); selectedDuration = Number.isNaN(rawSec) ? 300 : rawSec;
     });
   });
 
@@ -2189,6 +2330,19 @@
     resetRound();
     setScreen('playing');
   });
+
+  if (btnFinishPause) {
+    btnFinishPause.addEventListener('click', () => {
+      finishRound();
+    });
+  }
+
+  if (btnPrank) {
+    btnPrank.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      triggerContextualAction();
+    });
+  }
 
   btnMenuPause.addEventListener('click', () => {
     audio.stopMusic();
@@ -2322,6 +2476,11 @@
       if (n) triggerKurdeEvent(n, 0);
     },
     getPlayerPos: () => ({ x: Math.round(player.x), y: Math.round(player.y), bubble: player.bubbleText, pounceTimer: Number(player.pounceTimer.toFixed(2)) }),
+    openTvNow: () => openTvMiniGame(),
+    moveBrickLane: (d) => miniGames.moveBrickLane(d),
+    getBrickState: () => ({ id: miniGames.currentId, phase: miniGames.phase, lane: miniGames.brickLane, score: miniGames.score }),
+    getEurosNow: () => euros,
+    getTimerInfo: () => ({ selectedDuration, timeLeft, endlessElapsed: Number(endlessElapsed.toFixed(2)), text: timerTextEl.textContent }),
     getBabciSpotState: () => {
       const b = npcs.find((n) => n.id === 'babci');
       return b ? { spotSpeechCooldown: Number(b.spotSpeechCooldown.toFixed(1)), unseenTimer: Number(b.unseenTimer.toFixed(1)), bubble: b.bubbleText } : null;

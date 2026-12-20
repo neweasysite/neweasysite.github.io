@@ -42,6 +42,7 @@
     { id: 'fridge',    type: 'fridge',    x: 600,  y: 52,  w: 86,  h: 70 },
     { id: 'fireplace', type: 'fireplace', x: 48,   y: 665, w: 72,  h: 162 },
     { id: 'desk',      type: 'desk',      x: 1200, y: 540, w: 190, h: 82 },
+    { id: 'tv_stand',  type: 'tv_stand',  x: 100,  y: 936, w: 112, h: 52 },
   ];
 
   // Physical COVER FURNITURE — Nathaniel physically hides BEHIND them (furniture renders ON TOP of his body!)
@@ -478,7 +479,57 @@
     drawRoundedRect(ctx, f.x + 5, f.y + 7, f.w, f.h, 10);
     ctx.fill();
 
-    if (f.type === 'fireplace') {
+    if (f.type === 'tv_stand') {
+      // Cozy wooden TV cabinet
+      drawRoundedRect(ctx, f.x, f.y + 8, f.w, f.h - 8, 8);
+      ctx.fillStyle = '#5c3824';
+      ctx.fill();
+      ctx.strokeStyle = '#361f12';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Retro TV chassis on top
+      drawRoundedRect(ctx, f.x + 12, f.y + 2, f.w - 24, 34, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Glowing green Brick Game LCD screen with animated mini-car pixels!
+      const glow = 0.85 + Math.sin(time * 5) * 0.15;
+      drawRoundedRect(ctx, f.x + 18, f.y + 6, f.w - 44, 24, 3);
+      ctx.fillStyle = `rgba(155, 188, 15, ${glow})`;
+      ctx.fill();
+      // Tiny animated pixel road/car on the TV screen
+      const roadShift = Math.floor(time * 8) % 6;
+      ctx.fillStyle = '#0f380f';
+      for (let ry = 0; ry < 20; ry += 6) {
+        ctx.fillRect(f.x + 21, f.y + 7 + ((ry + roadShift) % 20), 3, 3);
+        ctx.fillRect(f.x + f.w - 31, f.y + 7 + ((ry + roadShift) % 20), 3, 3);
+      }
+      const carX = f.x + 36 + Math.round(Math.sin(time * 2.4)) * 9;
+      ctx.fillRect(carX, f.y + 21, 5, 6);
+      ctx.fillRect(carX - 2, f.y + 23, 9, 3);
+      // Little console & controller beside TV
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(f.x + f.w - 18, f.y + 13, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(f.x + f.w - 18, f.y + 23, 2.5, 0, Math.PI * 2); ctx.fill();
+      // Floating "📺 PLAY" badge when nearby
+      if (isNearby) {
+        const bob = Math.sin(time * 6) * 2.5;
+        const bx = f.x + f.w / 2;
+        const by = f.y - 16 + bob;
+        ctx.fillStyle = 'rgba(2, 132, 199, 0.94)';
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.6;
+        drawRoundedRect(ctx, bx - 40, by - 10, 80, 20, 10);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 10.5px Nunito, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('📺 PLAY TV!', bx, by + 0.5);
+      }
+    } else if (f.type === 'fireplace') {
       ctx.fillStyle = '#78342b';
       drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 6);
       ctx.fill();
@@ -923,12 +974,112 @@
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText('💡 OFF!', 1252, 626.5);
         }
+      } else if (p.id === 'kitchen_fridge') {
+        if (!messed) {
+          // Closed shiny fridge handle
+          ctx.fillStyle = '#94a3b8';
+          drawRoundedRect(ctx, 636, 118, 16, 5, 2); ctx.fill();
+        } else {
+          // Fridge door swung open with icy blue glow spilling onto kitchen floor!
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.42)';
+          ctx.beginPath();
+          ctx.moveTo(604, 122); ctx.lineTo(682, 122); ctx.lineTo(698, 162); ctx.lineTo(592, 162);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#e0f2fe';
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+          ctx.save(); ctx.translate(604, 122); ctx.rotate(0.55);
+          drawRoundedRect(ctx, 0, 0, 44, 9, 3); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#0284c7';
+          drawRoundedRect(ctx, 616, 128, 54, 18, 8); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = '800 9.5px Nunito, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('❄️ OPEN!', 643, 137.5);
+        }
+      } else if (p.id === 'kitchen_cookies') {
+        if (!messed) {
+          // Neat glass cookie jar on kitchen counter
+          ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(412, 92, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath(); ctx.arc(409, 90, 3.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(416, 94, 3.5, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // Spilled cookies & tipped jar on kitchen floor!
+          ctx.fillStyle = '#d97706'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.4;
+          [[396, 134], [412, 144], [428, 132], [405, 126], [422, 142]].forEach(([cx, cy]) => {
+            ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          });
+        }
+      } else if (p.id === 'hall_coats') {
+        if (!messed) {
+          // Tidy coats hanging on hallway rack edge
+          ctx.fillStyle = '#1d4ed8';
+          drawRoundedRect(ctx, 868, 178, 18, 14, 5); ctx.fill();
+          ctx.fillStyle = '#b91c1c';
+          drawRoundedRect(ctx, 872, 194, 16, 12, 5); ctx.fill();
+        } else {
+          // Coats dropped in a heap on the hallway floor!
+          ctx.save(); ctx.translate(884, 204); ctx.rotate(-0.35);
+          ctx.fillStyle = '#1d4ed8'; drawRoundedRect(ctx, -16, -9, 32, 18, 6); ctx.fill();
+          ctx.restore();
+          ctx.save(); ctx.translate(898, 218); ctx.rotate(0.45);
+          ctx.fillStyle = '#b91c1c'; drawRoundedRect(ctx, -14, -8, 28, 16, 6); ctx.fill();
+          ctx.restore();
+        }
+      } else if (p.id === 'hall_rug') {
+        if (!messed) {
+          // Straight festive hallway runner rug
+          drawRoundedRect(ctx, 1040, 210, 90, 36, 6);
+          ctx.fillStyle = '#991b1b'; ctx.fill();
+          ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.stroke();
+        } else {
+          // Crumpled & kicked sideways hallway rug!
+          ctx.save(); ctx.translate(1085, 228); ctx.rotate(0.32);
+          drawRoundedRect(ctx, -40, -16, 76, 32, 8);
+          ctx.fillStyle = '#991b1b'; ctx.fill();
+          ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.restore();
+        }
+      } else if (p.id === 'study_books') {
+        if (!messed) {
+          // Neat stack of colorful books by the bookshelf
+          ctx.fillStyle = '#2563eb'; ctx.fillRect(880, 600, 30, 8);
+          ctx.fillStyle = '#16a34a'; ctx.fillRect(882, 608, 26, 8);
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(884, 616, 22, 8);
+        } else {
+          // Books tumbled across the study floor!
+          ctx.save(); ctx.translate(876, 626); ctx.rotate(-0.45);
+          ctx.fillStyle = '#2563eb'; ctx.fillRect(-14, -5, 28, 10); ctx.restore();
+          ctx.save(); ctx.translate(908, 634); ctx.rotate(0.5);
+          ctx.fillStyle = '#16a34a'; ctx.fillRect(-13, -5, 26, 10); ctx.restore();
+          ctx.save(); ctx.translate(894, 618); ctx.rotate(0.2);
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(-12, -4, 24, 9); ctx.restore();
+        }
+      } else if (p.id === 'study_radio') {
+        if (!messed) {
+          // Cozy Christmas radio on the right side of the study desk
+          drawRoundedRect(ctx, 1328, 576, 34, 22, 5);
+          ctx.fillStyle = '#92400e'; ctx.fill();
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.fillStyle = '#86efac'; ctx.fillRect(1334, 582, 14, 10);
+        } else {
+          // Radio buzzing static!
+          drawRoundedRect(ctx, 1328, 576, 34, 22, 5);
+          ctx.fillStyle = '#475569'; ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          drawRoundedRect(ctx, 1316, 614, 58, 18, 8); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = '800 9.5px Nunito, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('📻 STATIC!', 1345, 623.5);
+        }
       }
 
-      // Floating "😈 PRANK" prompt above clean in-range prop!
-      if (p.id === activePrankId && !messed && p.cooldown <= 0) {
+      // Floating prompt above in-range prop (and tree ON/OFF toggle!)
+      const showPrompt = p.id === activePrankId && p.cooldown <= 0 && (!messed || p.id === 'tree_lights');
+      if (showPrompt) {
         const bob = Math.sin(time * 6) * 2.5;
-        const txt = p.icon + ' PRANK';
+        const txt = p.id === 'tree_lights' ? (messed ? '🎄 TURN ON' : '🎄 TURN OFF') : (p.icon + ' PRANK');
         ctx.font = '800 10.5px Nunito, sans-serif';
         const tw = ctx.measureText(txt).width + 14;
         const bx = p.x;

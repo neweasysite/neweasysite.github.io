@@ -898,8 +898,38 @@ html, body {
   transform: translateY(8px) scale(0.92);
 }
 
-.prank-btn.sweets-mode {
-  background: linear-gradient(135deg, #ff4da6, #ff9636);
-  border-color: #fff099;
-  box-shadow: 0 0 18px rgba(255, 77, 166, 0.8), 0 6px 14px rgba(0, 0, 0, 0.45);
+
+/* Retro Brick Racer Controls & TV Prompt (v1.6.0) */
+.mg-brick-controls {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 10px;
+}
+.mg-brick-controls.hidden {
+  display: none !important;
+}
+.brick-ctrl-btn {
+  flex: 1;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 2.5px solid #0f380f;
+  background: linear-gradient(180deg, #9bbc0f 0%, #8bac0f 100%);
+  color: #0f380f;
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 900;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 0 #0f380f;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+.brick-ctrl-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0f380f;
+}
+#btn-prank.tv-mode {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  border-color: #e0f2fe;
 }
