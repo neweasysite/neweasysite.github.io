@@ -783,6 +783,7 @@
     ctx.globalCompositeOperation = 'lighter';
     for (const l of LIGHTS) {
       if (global.GameMap.treeLightsOff && l.x === 600 && l.y === 605) continue;
+      if (global.GameMap.studyLampOff && l.x === 1140 && l.y === 700) continue;
       const flick = l.flicker ? (Math.sin(time * 7 + l.x) * 0.04) : 0;
       const alpha = Math.max(0.05, l.intensity + flick);
       const grad = ctx.createRadialGradient(l.x, l.y, 10, l.x, l.y, l.r);
@@ -885,6 +886,43 @@
           ctx.fillStyle = '#fef08a'; ctx.fillRect(-2, -8, 4, 16);
           ctx.restore();
         }
+      } else if (p.id === 'hall_shoes') {
+        if (!messed) {
+          // Two neat winter boots lined up by the Hallway coatrack
+          ctx.fillStyle = '#7c2d12';
+          drawRoundedRect(ctx, 882, 134, 18, 10, 4); ctx.fill();
+          drawRoundedRect(ctx, 882, 148, 18, 10, 4); ctx.fill();
+          ctx.fillStyle = '#dc2626';
+          drawRoundedRect(ctx, 876, 118, 22, 10, 4); ctx.fill();
+        } else {
+          // Boots & scarf kicked askew across the Hallway floor!
+          ctx.save(); ctx.translate(904, 168); ctx.rotate(-0.65);
+          ctx.fillStyle = '#7c2d12'; drawRoundedRect(ctx, -9, -5, 18, 10, 4); ctx.fill();
+          ctx.restore();
+          ctx.save(); ctx.translate(932, 144); ctx.rotate(0.8);
+          ctx.fillStyle = '#7c2d12'; drawRoundedRect(ctx, -9, -5, 18, 10, 4); ctx.fill();
+          ctx.restore();
+          ctx.save(); ctx.translate(918, 182); ctx.rotate(0.3);
+          ctx.fillStyle = '#dc2626'; drawRoundedRect(ctx, -12, -5, 24, 10, 4); ctx.fill();
+          ctx.restore();
+        }
+      } else if (p.id === 'study_lamp') {
+        if (!messed) {
+          // Warm glowing desk lamp in Lights Nook / Study
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(1252, 578, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 2; ctx.stroke();
+        } else {
+          // Desk lamp knocked dark + spilled ornaments!
+          ctx.fillStyle = '#475569';
+          ctx.beginPath(); ctx.arc(1252, 578, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          drawRoundedRect(ctx, 1228, 616, 48, 20, 9); ctx.fill();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.font = '800 10px Nunito, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('💡 OFF!', 1252, 626.5);
+        }
       }
 
       // Floating "😈 PRANK" prompt above clean in-range prop!
@@ -945,6 +983,14 @@
         }
       }
 
+      if (!ready && b.maxCooldown > 0) {
+        const prog = 1 - Math.min(1, b.cooldown / b.maxCooldown);
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 19, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+        ctx.stroke();
+      }
       if (b.id === activeBowlId && ready) {
         const bob = Math.sin(time * 6) * 2.5;
         const txt = '🍬 SWEETS';
@@ -969,6 +1015,7 @@
 
   global.GameMap = {
     treeLightsOff: false,
+    studyLampOff: false,
     WORLD_W,
     WORLD_H,
     ROOMS,

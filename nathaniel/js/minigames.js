@@ -19,6 +19,14 @@
       duration: 15,
       maxBonus: 8,
     },
+    light_tree: {
+      id: 'light_tree',
+      title: '🎄 LIGHT THE TREE!',
+      ribbon: '🎉 BONUS MINI-GAME UNLOCKED!',
+      desc: 'Tap the blinking bulbs 💡 and golden star ⭐ to light up the Christmas Tree! Avoid sparking plugs ⚡!',
+      duration: 15,
+      maxBonus: 7,
+    },
   };
 
   class MiniGameManager {
@@ -107,6 +115,8 @@
           this.jarX = Math.max(38, Math.min(this.canvas.width - 38, pos.x));
         } else if (this.currentId === 'gift_rush') {
           this._tapGiftAt(pos.x, pos.y);
+        } else if (this.currentId === 'light_tree') {
+          this._tapBulbAt(pos.x, pos.y);
         }
       });
 
@@ -180,6 +190,26 @@
         this._spawnGiftInCell(4, 'gift2');
         this._spawnGiftInCell(7, 'sock');
         this.giftSpawnTimer = 0.35;
+      } else if (this.currentId === 'light_tree') {
+        this.bulbs = [
+          { x: 165, y: 78,  isStar: true,  state: 'idle', timer: 0 },
+          { x: 140, y: 132, isStar: false, state: 'idle', timer: 0 },
+          { x: 190, y: 132, isStar: false, state: 'idle', timer: 0 },
+          { x: 118, y: 186, isStar: false, state: 'idle', timer: 0 },
+          { x: 165, y: 186, isStar: false, state: 'idle', timer: 0 },
+          { x: 212, y: 186, isStar: false, state: 'idle', timer: 0 },
+          { x: 96,  y: 244, isStar: false, state: 'idle', timer: 0 },
+          { x: 142, y: 244, isStar: false, state: 'idle', timer: 0 },
+          { x: 188, y: 244, isStar: false, state: 'idle', timer: 0 },
+          { x: 234, y: 244, isStar: false, state: 'idle', timer: 0 },
+          { x: 120, y: 304, isStar: false, state: 'idle', timer: 0 },
+          { x: 210, y: 304, isStar: false, state: 'idle', timer: 0 },
+        ];
+        this.bulbSpawnTimer = 0.25;
+        this._activateBulb(0, 'star');
+        this._activateBulb(4, 'bulb');
+        this._activateBulb(7, 'bulb');
+        this._activateBulb(9, 'zap');
       }
 
       this.lastTs = performance.now();
@@ -259,6 +289,52 @@
             this.score = Math.min(this.cfg.maxBonus, this.score + pts);
             this.audio.sfxCoin(pts === 2);
             this._addPopup(cx, cy, '+€' + pts + '!', '#ffe866');
+          }
+          this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    _activateBulb(idx, forcedKind) {
+      const b = this.bulbs[idx];
+      if (!b || b.state === 'lit' || b.state === 'blink' || b.state === 'zap') return;
+      const r = Math.random();
+      if (forcedKind === 'star' || b.isStar) {
+        b.state = 'blink';
+        b.kind = 'star';
+        b.timer = 1.65;
+      } else if (forcedKind === 'bulb' || r < 0.78) {
+        b.state = 'blink';
+        b.kind = 'bulb';
+        b.timer = 1.85;
+      } else {
+        b.state = 'zap';
+        b.kind = 'zap';
+        b.timer = 1.4;
+      }
+    }
+
+    _tapBulbAt(px, py) {
+      for (const b of this.bulbs) {
+        if (b.state !== 'blink' && b.state !== 'zap') continue;
+        if (Math.hypot(px - b.x, py - b.y) <= 28) {
+          if (b.state === 'zap') {
+            b.state = 'idle';
+            this.score = Math.max(0, this.score - 1);
+            this.audio.sfxCaught();
+            this._addPopup(b.x, b.y - 10, '-€1 ⚡', '#ff7b7b');
+          } else {
+            b.state = 'lit';
+            const pts = b.kind === 'star' ? 2 : 1;
+            this.score = Math.min(this.cfg.maxBonus, this.score + pts);
+            this.audio.sfxCoin(pts === 2);
+            this._addPopup(b.x, b.y - 10, '+€' + pts + (b.kind === 'star' ? ' ⭐' : ' 💡'), '#ffe866');
+            if (this.bulbs.every((it) => it.state === 'lit')) {
+              this.bulbs.forEach((it) => { it.state = 'idle'; it.timer = 0; });
+              this._addPopup(165, 190, '✨ TREE LIT! ✨', '#79f2c8');
+            }
           }
           this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
           return true;
@@ -347,6 +423,22 @@
           if (!c.active) continue;
           c.timer -= dt;
           if (c.timer <= 0) c.active = false;
+        }
+      } else if (this.currentId === 'light_tree') {
+        this.bulbSpawnTimer -= dt;
+        if (this.bulbSpawnTimer <= 0) {
+          this.bulbSpawnTimer = 0.52;
+          const idle = this.bulbs.map((b, i) => ({ b, i })).filter((it) => it.b.state === 'idle');
+          if (idle.length > 0) {
+            const pick = idle[Math.floor(Math.random() * idle.length)];
+            this._activateBulb(pick.i);
+          }
+        }
+        for (const b of this.bulbs) {
+          if (b.state === 'blink' || b.state === 'zap') {
+            b.timer -= dt;
+            if (b.timer <= 0) b.state = 'idle';
+          }
         }
       }
     }
@@ -460,6 +552,63 @@
           }
           c.restore();
         }
+      } else if (this.currentId === 'light_tree') {
+        c.fillStyle = '#ffe566';
+        c.font = '800 15px Fredoka, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('🎄 TAP BLINKING BULBS! 🎄', w / 2, 34);
+        c.fillStyle = '#cce8d8';
+        c.font = '700 11.5px Nunito, sans-serif';
+        c.fillText('💡 = +€1   •   ⭐ = +€2   •   ⚡ = -€1', w / 2, 54);
+
+        // Giant festive Christmas tree silhouette!
+        c.fillStyle = '#5c3a21';
+        c.fillRect(145, 326, 40, 44);
+        const tiers = [
+          [165, 78, 108, 160, 222, 160],
+          [165, 126, 82, 232, 248, 232],
+          [165, 188, 56, 330, 274, 330],
+        ];
+        tiers.forEach((t, idx) => {
+          c.fillStyle = idx % 2 === 0 ? '#145a32' : '#1b7a43';
+          c.beginPath();
+          c.moveTo(t[0], t[1]); c.lineTo(t[2], t[3]); c.lineTo(t[4], t[5]);
+          c.closePath(); c.fill();
+        });
+
+        const bulbColors = ['#ff5252', '#ffd93d', '#54a0ff', '#ff9ff3', '#55efc4'];
+        this.bulbs.forEach((b, idx) => {
+          c.save();
+          if (b.state === 'lit') {
+            c.fillStyle = b.isStar ? '#fff066' : bulbColors[idx % bulbColors.length];
+            c.shadowColor = c.fillStyle;
+            c.shadowBlur = 14;
+            c.beginPath(); c.arc(b.x, b.y, b.isStar ? 16 : 12, 0, Math.PI * 2); c.fill();
+            c.shadowBlur = 0;
+            c.font = b.isStar ? '18px sans-serif' : '13px sans-serif';
+            c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText(b.isStar ? '⭐' : '✨', b.x, b.y + 1);
+          } else if (b.state === 'blink') {
+            const pulse = 1 + Math.sin(performance.now() * 0.015) * 0.14;
+            c.translate(b.x, b.y); c.scale(pulse, pulse);
+            c.fillStyle = b.kind === 'star' ? '#f59e0b' : '#ffe066';
+            c.strokeStyle = '#ffffff'; c.lineWidth = 3;
+            c.beginPath(); c.arc(0, 0, 20, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.font = '20px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText(b.kind === 'star' ? '⭐' : '💡', 0, 1);
+          } else if (b.state === 'zap') {
+            c.fillStyle = '#4c1d24';
+            c.strokeStyle = '#ff6b6b'; c.lineWidth = 3;
+            c.beginPath(); c.arc(b.x, b.y, 19, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.font = '20px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText('⚡', b.x, b.y + 1);
+          } else {
+            c.fillStyle = 'rgba(15, 32, 22, 0.72)';
+            c.strokeStyle = 'rgba(255, 255, 255, 0.25)'; c.lineWidth = 1.5;
+            c.beginPath(); c.arc(b.x, b.y, 10, 0, Math.PI * 2); c.fill(); c.stroke();
+          }
+          c.restore();
+        });
       }
 
       // Floating popups
