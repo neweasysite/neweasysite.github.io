@@ -130,6 +130,15 @@
     study:   ['living', 'hallway'],
   };
 
+  function getSpeakerVolume(npc) {
+    if (!npc) return 1.0;
+    const pRoom = global.GameMap.getRoomAt(player.x, player.y);
+    const nRoom = global.GameMap.getRoomAt(npc.x, npc.y);
+    if (pRoom === nRoom) return 1.0;
+    const adj = ROOM_NEIGHBORS[pRoom] || [];
+    return adj.includes(nRoom) ? 0.26 : 0.18;
+  }
+
   // Rich signature multi-room task itineraries for each family member!
   const CHARACTER_ITINERARIES = {
     daddy: [
@@ -607,9 +616,10 @@
         continue;
       }
 
-      // 1. Daddy / Anika during active "! KURDE !" window!
-      if (npc.kurdeTimer > 0 && dist <= 225 && global.GameMap.hasLineOfSight(player.x, player.y, npc.x, npc.y)) {
-        const score = 300 - dist * 0.3;
+      // 1. Daddy / Anika during active "! KURDE !" window — ANYWHERE in the same room (or close LOS)!
+      const sameRoomAsNpc = global.GameMap.getRoomAt(player.x, player.y) === global.GameMap.getRoomAt(npc.x, npc.y);
+      if (npc.kurdeTimer > 0 && (sameRoomAsNpc || (dist <= 225 && global.GameMap.hasLineOfSight(player.x, player.y, npc.x, npc.y)))) {
+        const score = 300 - dist * 0.15;
         if (score > bestScore) {
           bestScore = score;
           best = { npc, mode: 'kurde' };
@@ -656,14 +666,16 @@
 
     const angle = Math.atan2(npc.y - player.y, npc.x - player.x);
     player.facing = angle;
+    const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
+    player.pounceDur = Math.min(0.40, Math.max(0.24, dist / 900));
     player.pounceTimer = player.pounceDur;
     player.pounceStartX = player.x;
     player.pounceStartY = player.y;
-    const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
     const hopDist = Math.max(0, dist - 42);
     player.pounceTargetX = player.x + Math.cos(angle) * hopDist;
     player.pounceTargetY = player.y + Math.sin(angle) * hopDist;
     player.invulnTimer = 2.8;
+    spawnBurst(player.x, player.y, '#ffe866', 10);
 
     euros += reward;
     combo += 1;
@@ -701,20 +713,20 @@
       npc.bubbleTimer = 3.8;
       npc.bubbleStyle = 'kurde';
       audio.sfxCoin(true);
-      audio.speak('cioci_caught_sweets', true);
+      audio.speak('cioci_caught_sweets', true, null, getSpeakerVolume(npc));
       showToast('🍬 CAUGHT CIOCI EATING CANDY! +€5 BONUS! 💶');
       spawnFloatingText(npc.x, npc.y - 44, '+€5 CANDY CATCH! 🍬', '#ffe866');
       spawnBurst(npc.x, npc.y - 10, '#ffe866', 24);
     } else {
       if (npc.id === 'cioci') {
-        player.bubbleText = 'Cioci! Give me one euro!';
-        audio.speak('nath_cioci_euro', true);
+        player.bubbleText = 'BOO! Cioci, give me one euro!';
+        audio.speak('nath_boo_cioci', true, null, 1.0);
       } else if (npc.id === 'babci') {
-        player.bubbleText = 'Babci! Give me one euro!';
-        audio.speak('nath_babci_euro', true);
+        player.bubbleText = 'BOO! Babci, give me one euro!';
+        audio.speak('nath_boo_babci', true, null, 1.0);
       } else {
-        player.bubbleText = 'Give me one euro!';
-        audio.speak('nath_euro', true);
+        player.bubbleText = 'BOO! Give me one euro!';
+        audio.speak('nath_boo_euro', true, null, 1.0);
       }
       player.bubbleTimer = 2.5;
       player.bubbleStyle = 'euro';
@@ -725,13 +737,13 @@
         npc.bubbleTimer = 2.2;
         npc.bubbleStyle = 'normal';
         setTimeout(() => {
-          if (gameState === 'playing') audio.speak('babci_scared', false);
+          if (gameState === 'playing') audio.speak('babci_scared', false, null, getSpeakerVolume(npc));
         }, 550);
         setTimeout(() => {
           if (gameState === 'playing') {
             npc.bubbleText = react.text;
             npc.bubbleTimer = 2.8;
-            audio.speak(react.voice, false);
+            audio.speak(react.voice, false, null, getSpeakerVolume(npc));
           }
         }, 2100);
       } else {
@@ -745,7 +757,7 @@
         npc.bubbleTimer = 3.2;
         npc.bubbleStyle = 'normal';
         setTimeout(() => {
-          if (gameState === 'playing') audio.speak(rep.voice, false);
+          if (gameState === 'playing') audio.speak(rep.voice, false, null, getSpeakerVolume(npc));
         }, 900);
       }
     }
@@ -857,11 +869,65 @@
     const b = forcedBowlId ? sweetsBowls.find((it) => it.id === forcedBowlId) : findNearestSweetsBowl();
     if (!b || b.cooldown > 0) return false;
     audio.unlock();
-    player.stealingBowlId = b.id;
+
+    const pRoom = global.GameMap.getRoomAt(player.x, player.y);
+    let witness = null;
+    for (const n of npcs) {
+      const nRoom = global.GameMap.getRoomAt(n.x, n.y);
+      const d = Math.hypot(n.x - player.x, n.y - player.y);
+      const los = global.GameMap.hasLineOfSight(n.x, n.y, player.x, player.y);
+      if ((nRoom === pRoom && los) || (d <= 260 && los)) {
+        witness = n;
+        break;
+      }
+    }
+
+    player.stealingBowlId = null;
     player.stealTimer = 0;
-    player.bubbleText = '🍬 Sneaking sweets...';
+
+    if (witness) {
+      b.cooldown = 6.0;
+      euros = Math.max(0, euros - 1);
+      combo = 0;
+      witness.facing = Math.atan2(player.y - witness.y, player.x - witness.x);
+      if (witness.id === 'babci') {
+        const pick = Math.random() < 0.5
+          ? { voice: 'babci_oh_my', text: 'Oh my!' }
+          : { voice: 'babci_spot_3', text: 'There you are, Nathaniel!' };
+        witness.bubbleText = pick.text;
+        witness.bubbleTimer = 2.6;
+        witness.bubbleStyle = 'kurde';
+        audio.speak(pick.voice, true, null, getSpeakerVolume(witness));
+      } else {
+        witness.bubbleText = 'Give me back one euro!';
+        witness.bubbleTimer = 2.6;
+        witness.bubbleStyle = 'kurde';
+        audio.speak(witness.id + '_giveback', true, null, getSpeakerVolume(witness));
+      }
+      witness.spotCooldown = 4.5;
+      witness.spotSpeechCooldown = 18.0;
+      witness.unseenTimer = 0;
+      player.invulnTimer = 2.2;
+      spawnFloatingText(player.x, player.y - 34, '-€1 CAUGHT!', '#ff4d6d');
+      spawnBurst(player.x, player.y, '#ff4d6d', 14);
+      showToast('🍬 Caught stealing sweets! -€1');
+      updateHudUI();
+      return true;
+    }
+
+    // INSTANT CANDY SNATCH! +€1 + immediate Sugar Rush!
+    b.cooldown = b.maxCooldown || 25.0;
+    euros += 1;
+    player.sugarRushTimer = 5.5;
+    player.bubbleText = 'Snatched! +€1 🍬⚡';
     player.bubbleTimer = 1.6;
     player.bubbleStyle = 'normal';
+    audio.sfxCoin(true);
+    spawnFloatingText(player.x, player.y - 34, '+€1 SUGAR RUSH! 🍬⚡', '#ffd93d');
+    spawnBurst(b.x, b.y, '#ff66b2', 18);
+    showToast('🍬⚡ Snatched sweets! Sugar Rush +€1');
+    checkMiniGameUnlocks();
+    updateHudUI();
     return true;
   }
 
@@ -924,7 +990,7 @@
     npc.bubbleStyle = 'kurde';
 
     audio.sfxKurdeAlert();
-    audio.speak(line.voice, false);
+    audio.speak(line.voice, false, null, getSpeakerVolume(npc));
   }
 
   // ==================== UI HELPERS ====================
@@ -1128,6 +1194,7 @@
         const res = global.GameMap.resolveMovement(player.x, player.y, nx - player.x, ny - player.y, player.r);
         player.x = res.x;
         player.y = res.y;
+        if (Math.random() < 0.75) spawnBurst(player.x, player.y + 6, '#ffe866', 1);
       } else {
         let mx = 0;
         let my = 0;
@@ -1319,7 +1386,7 @@
           npc.bubbleText = amb.text;
           npc.bubbleTimer = 2.6;
           npc.bubbleStyle = 'normal';
-          audio.speak(amb.voice, false);
+          audio.speak(amb.voice, false, null, getSpeakerVolume(npc));
         }
       }
 
@@ -1367,44 +1434,34 @@
         }
       }
 
-      // === PRANK DETECTION & TIDYING / PROVOCATION ===
-      if (!npc.fixingPrankId && npc.kurdeTimer <= 0 && npc.pounceCooldown <= 0) {
+      // === PRANK DETECTION & TIDYING / PROVOCATION (SAME ROOM ONLY, NEVER BABCI!) ===
+      if (npc.id !== 'babci' && !npc.fixingPrankId && npc.kurdeTimer <= 0 && npc.pounceCooldown <= 0) {
         const npcRoom = global.GameMap.getRoomAt(npc.x, npc.y);
         const candPranks = pranks
-          .filter((p) => p.state === 'messed' && !p.fixerNpcId && (p.room === npcRoom || Math.hypot(p.x - npc.x, p.y - npc.y) <= 320))
+          .filter((p) => p.state === 'messed' && !p.fixerNpcId && p.room === npcRoom)
           .sort((a, b) => Math.hypot(a.x - npc.x, a.y - npc.y) - Math.hypot(b.x - npc.x, b.y - npc.y));
         for (const p of candPranks) {
-          if (true) {
-            {
-              p.fixerNpcId = npc.id;
-              npc.fixingPrankId = p.id;
-              npc.fixingTimer = 0;
-              npc.isProvoked = npc.canCurse;
-              npc.investigateTimer = 0;
-              npc.busyTimer = 0;
-              npc.isWorking = false;
-              npc.waypoints = [{ x: p.standX, y: p.standY }];
-              npc.targetFacing = p.standFacing;
-              npc.taskLabel = p.tidyText;
-              if (npc.canCurse) {
-                npc.bubbleText = p.angryText;
-                npc.bubbleTimer = 2.4;
-                npc.bubbleStyle = 'normal';
-              } else if (npc.id === 'babci') {
-                const mc = BABCI_MILD_CURSES[Math.floor(Math.random() * BABCI_MILD_CURSES.length)];
-                npc.bubbleText = mc.text;
-                npc.bubbleTimer = 2.6;
-                npc.bubbleStyle = 'kurde';
-                audio.speak(mc.voice, false);
-              } else {
-                npc.bubbleText = 'Oh Nathaniel, what a cheeky mess!';
-                npc.bubbleTimer = 2.6;
-                npc.bubbleStyle = 'normal';
-                audio.speak('cioci_tidy', false);
-              }
-              break;
-            }
+          p.fixerNpcId = npc.id;
+          npc.fixingPrankId = p.id;
+          npc.fixingTimer = 0;
+          npc.isProvoked = npc.canCurse;
+          npc.investigateTimer = 0;
+          npc.busyTimer = 0;
+          npc.isWorking = false;
+          npc.waypoints = [{ x: p.standX, y: p.standY }];
+          npc.targetFacing = p.standFacing;
+          npc.taskLabel = p.tidyText;
+          if (npc.canCurse) {
+            npc.bubbleText = p.angryText;
+            npc.bubbleTimer = 2.4;
+            npc.bubbleStyle = 'normal';
+          } else {
+            npc.bubbleText = 'Oh Nathaniel, what a cheeky mess!';
+            npc.bubbleTimer = 2.6;
+            npc.bubbleStyle = 'normal';
+            audio.speak('cioci_tidy', false, null, getSpeakerVolume(npc));
           }
+          break;
         }
       }
 
@@ -1588,7 +1645,7 @@
               npc.bubbleTimer = 2.8;
               npc.bubbleStyle = 'normal';
               audio.sfxCaught();
-              audio.speak('cioci_caught', false);
+              audio.speak('cioci_caught', false, null, getSpeakerVolume(npc));
             }
             const nudge = global.GameMap.resolveMovement(
               player.x, player.y,
@@ -1609,7 +1666,7 @@
               npc.bubbleText = sp.text;
               npc.bubbleTimer = 2.8;
               npc.bubbleStyle = 'normal';
-              audio.speak(sp.voice, false);
+              audio.speak(sp.voice, false, null, getSpeakerVolume(npc));
             }
           }
         } else if (seesNow) {
@@ -2251,6 +2308,20 @@
       }
     },
     pounceNow: () => triggerPounce(),
+    getSpeakerVolumeFor: (id) => {
+      const n = npcs.find((it) => it.id === id);
+      return getSpeakerVolume(n);
+    },
+    getLastVoice: () => ({ key: audio.lastVoiceKey || null, volume: audio.lastVoiceVolume || null }),
+    getPounceTarget: () => {
+      const t = findPounceTarget();
+      return t ? { npcId: t.npc.id, mode: t.mode } : null;
+    },
+    triggerKurdeNow: (id) => {
+      const n = npcs.find((it) => it.id === id);
+      if (n) triggerKurdeEvent(n, 0);
+    },
+    getPlayerPos: () => ({ x: Math.round(player.x), y: Math.round(player.y), bubble: player.bubbleText, pounceTimer: Number(player.pounceTimer.toFixed(2)) }),
     getBabciSpotState: () => {
       const b = npcs.find((n) => n.id === 'babci');
       return b ? { spotSpeechCooldown: Number(b.spotSpeechCooldown.toFixed(1)), unseenTimer: Number(b.unseenTimer.toFixed(1)), bubble: b.bubbleText } : null;
