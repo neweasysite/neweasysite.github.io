@@ -42,7 +42,7 @@
     { id: 'fridge',    type: 'fridge',    x: 600,  y: 52,  w: 86,  h: 70 },
     { id: 'fireplace', type: 'fireplace', x: 48,   y: 665, w: 72,  h: 162 },
     { id: 'desk',      type: 'desk',      x: 1200, y: 540, w: 190, h: 82 },
-    { id: 'tv_stand',  type: 'tv_stand',  x: 100,  y: 936, w: 112, h: 52 },
+    { id: 'tv_stand',  type: 'tv_stand',  x: 182,  y: 518, w: 106, h: 46 },
   ];
 
   // Physical COVER FURNITURE — Nathaniel physically hides BEHIND them (furniture renders ON TOP of his body!)

@@ -3,53 +3,53 @@
   'use strict';
 
   const VOICE_FILES = {
-    nath_euro:    { src: 'audio/nath_euro.mp3?v=1.6.1',    text: 'Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_boo:     { src: 'audio/nath_boo.mp3?v=1.6.1',     text: 'Boo! Give me one euro!', pitch: 1.4, rate: 1.08 },
-    nath_boo_euro:  { src: 'audio/nath_boo_euro.mp3?v=1.6.1',  text: 'BOO! Give me one euro!', pitch: 1.38, rate: 1.06 },
-    nath_boo_cioci: { src: 'audio/nath_boo_cioci.mp3?v=1.6.1', text: 'BOO! Cioci, give me one euro!', pitch: 1.38, rate: 1.06 },
-    nath_boo_babci: { src: 'audio/nath_boo_babci.mp3?v=1.6.1', text: 'BOO! Babci, give me one euro!', pitch: 1.38, rate: 1.06 },
-    nath_babci:      { src: 'audio/nath_babci.mp3?v=1.6.1',      text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_babci_euro: { src: 'audio/nath_babci_euro.mp3?v=1.6.1', text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_cioci_euro: { src: 'audio/nath_cioci_euro.mp3?v=1.6.1', text: 'Cioci! Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_gotcha:  { src: 'audio/nath_gotcha.mp3?v=1.6.1',  text: 'Haha, gotcha!', pitch: 1.4, rate: 1.1 },
-    nath_sneaky:  { src: 'audio/nath_sneaky.mp3?v=1.6.1',  text: 'Shhh, sneaky time!', pitch: 1.3, rate: 1.0 },
+    nath_euro:    { src: 'audio/nath_euro.mp3?v=1.7.0',    text: 'Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_boo:     { src: 'audio/nath_boo.mp3?v=1.7.0',     text: 'Boo! Give me one euro!', pitch: 1.4, rate: 1.08 },
+    nath_boo_euro:  { src: 'audio/nath_boo_euro.mp3?v=1.7.0',  text: 'BOO! Give me one euro!', pitch: 1.38, rate: 1.06 },
+    nath_boo_cioci: { src: 'audio/nath_boo_cioci.mp3?v=1.7.0', text: 'BOO! Cioci, give me one euro!', pitch: 1.38, rate: 1.06 },
+    nath_boo_babci: { src: 'audio/nath_boo_babci.mp3?v=1.7.0', text: 'BOO! Babci, give me one euro!', pitch: 1.38, rate: 1.06 },
+    nath_babci:      { src: 'audio/nath_babci.mp3?v=1.7.0',      text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_babci_euro: { src: 'audio/nath_babci_euro.mp3?v=1.7.0', text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_cioci_euro: { src: 'audio/nath_cioci_euro.mp3?v=1.7.0', text: 'Cioci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_gotcha:  { src: 'audio/nath_gotcha.mp3?v=1.7.0',  text: 'Haha, gotcha!', pitch: 1.4, rate: 1.1 },
+    nath_sneaky:  { src: 'audio/nath_sneaky.mp3?v=1.7.0',  text: 'Shhh, sneaky time!', pitch: 1.3, rate: 1.0 },
 
-    daddy_kurde1: { src: 'audio/daddy_kurde1.mp3?v=1.6.1', text: 'Oh, kurde!', pitch: 0.85, rate: 1.0 },
-    daddy_kurde2: { src: 'audio/daddy_kurde2.mp3?v=1.6.1', text: 'Kurde, these lights!', pitch: 0.85, rate: 1.0 },
-    daddy_kurde3: { src: 'audio/daddy_kurde3.mp3?v=1.6.1', text: 'Ah, kurde, my toe!', pitch: 0.88, rate: 1.05 },
-    daddy_darn:   { src: 'audio/daddy_darn.mp3?v=1.6.1',   text: 'Darn it!', pitch: 0.85, rate: 1.0 },
-    daddy_giveback: { src: 'audio/daddy_giveback.mp3?v=1.6.1', text: 'Hey! Give me back one euro!', pitch: 0.88, rate: 1.04 },
-    daddy_caught_mess: { src: 'audio/daddy_caught_mess.mp3?v=1.6.1', text: 'Hey! Nathaniel, stop messing around! Give me one euro!', pitch: 0.88, rate: 1.02 },
-    daddy_pay:    { src: 'audio/daddy_pay.mp3?v=1.6.1',    text: "Alright, alright, here's one euro!", pitch: 0.88, rate: 1.0 },
+    daddy_kurde1: { src: 'audio/daddy_kurde1.mp3?v=1.7.0', text: 'Oh, kurde!', pitch: 0.85, rate: 1.0 },
+    daddy_kurde2: { src: 'audio/daddy_kurde2.mp3?v=1.7.0', text: 'Kurde, these lights!', pitch: 0.85, rate: 1.0 },
+    daddy_kurde3: { src: 'audio/daddy_kurde3.mp3?v=1.7.0', text: 'Ah, kurde, my toe!', pitch: 0.88, rate: 1.05 },
+    daddy_darn:   { src: 'audio/daddy_darn.mp3?v=1.7.0',   text: 'Darn it!', pitch: 0.85, rate: 1.0 },
+    daddy_giveback: { src: 'audio/daddy_giveback.mp3?v=1.7.0', text: 'Hey! Give me back one euro!', pitch: 0.88, rate: 1.04 },
+    daddy_caught_mess: { src: 'audio/daddy_caught_mess.mp3?v=1.7.0', text: 'Hey! Nathaniel, stop messing around! Give me one euro!', pitch: 0.88, rate: 1.02 },
+    daddy_pay:    { src: 'audio/daddy_pay.mp3?v=1.7.0',    text: "Alright, alright, here's one euro!", pitch: 0.88, rate: 1.0 },
 
-    anika_kurde:  { src: 'audio/anika_kurde.mp3?v=1.6.1',  text: 'Oh, kurde, the cookies!', pitch: 1.08, rate: 1.02 },
-    anika_giveback: { src: 'audio/anika_giveback.mp3?v=1.6.1', text: 'Hey! Give me back one euro!', pitch: 1.08, rate: 1.04 },
-    anika_caught_mess: { src: 'audio/anika_caught_mess.mp3?v=1.6.1', text: 'Nathaniel! Stop making a mess! Give me one euro!', pitch: 1.08, rate: 1.02 },
-    anika_pay:    { src: 'audio/anika_pay.mp3?v=1.6.1',    text: "Okay, sneaky boy, here's one euro!", pitch: 1.08, rate: 1.0 },
+    anika_kurde:  { src: 'audio/anika_kurde.mp3?v=1.7.0',  text: 'Oh, kurde, the cookies!', pitch: 1.08, rate: 1.02 },
+    anika_giveback: { src: 'audio/anika_giveback.mp3?v=1.7.0', text: 'Hey! Give me back one euro!', pitch: 1.08, rate: 1.04 },
+    anika_caught_mess: { src: 'audio/anika_caught_mess.mp3?v=1.7.0', text: 'Nathaniel! Stop making a mess! Give me one euro!', pitch: 1.08, rate: 1.02 },
+    anika_pay:    { src: 'audio/anika_pay.mp3?v=1.7.0',    text: "Okay, sneaky boy, here's one euro!", pitch: 1.08, rate: 1.0 },
 
-    cioci_caught: { src: 'audio/cioci_caught.mp3?v=1.6.1', text: 'Aha! Caught you, little stalker!', pitch: 1.15, rate: 1.05 },
-    cioci_tidy:   { src: 'audio/cioci_tidy.mp3?v=1.6.1',   text: 'Oh Nathaniel, what a cheeky mess! Let me put this back.', pitch: 1.15, rate: 1.04 },
-    cioci_giveback: { src: 'audio/cioci_giveback.mp3?v=1.6.1', text: 'Aha! Give me back one euro!', pitch: 1.15, rate: 1.05 },
-    cioci_pay:    { src: 'audio/cioci_pay.mp3?v=1.6.1',    text: "Haha, okay, here's one euro!", pitch: 1.15, rate: 1.04 },
+    cioci_caught: { src: 'audio/cioci_caught.mp3?v=1.7.0', text: 'Aha! Caught you, little stalker!', pitch: 1.15, rate: 1.05 },
+    cioci_tidy:   { src: 'audio/cioci_tidy.mp3?v=1.7.0',   text: 'Oh Nathaniel, what a cheeky mess! Let me put this back.', pitch: 1.15, rate: 1.04 },
+    cioci_giveback: { src: 'audio/cioci_giveback.mp3?v=1.7.0', text: 'Aha! Give me back one euro!', pitch: 1.15, rate: 1.05 },
+    cioci_pay:    { src: 'audio/cioci_pay.mp3?v=1.7.0',    text: "Haha, okay, here's one euro!", pitch: 1.15, rate: 1.04 },
 
-    cioci_caught_sweets: { src: 'audio/cioci_caught_sweets.mp3?v=1.6.1', text: "Oops! You caught me, Nathaniel! Here's 5 euro, don't tell Babci!", pitch: 1.15, rate: 1.04 },
+    cioci_caught_sweets: { src: 'audio/cioci_caught_sweets.mp3?v=1.7.0', text: "Oops! You caught me, Nathaniel! Here's 5 euro, don't tell Babci!", pitch: 1.15, rate: 1.04 },
 
-    babci_kurde:        { src: 'audio/babci_kurde.mp3?v=1.6.1',        text: 'Kurde!', pitch: 0.95, rate: 0.92 },
-    babci_oh_sugar:     { src: 'audio/babci_oh_sugar.mp3?v=1.6.1',     text: 'Oh, sugar!', pitch: 0.95, rate: 0.92 },
-    babci_fiddlesticks: { src: 'audio/babci_fiddlesticks.mp3?v=1.6.1', text: 'Fiddlesticks!', pitch: 0.95, rate: 0.92 },
-    babci_blast_it:     { src: 'audio/babci_blast_it.mp3?v=1.6.1',     text: 'Blast it!', pitch: 0.95, rate: 0.92 },
-    babci_oh_my:        { src: 'audio/babci_oh_my.mp3?v=1.6.1',        text: 'Oh my!', pitch: 0.95, rate: 0.92 },
-    babci_react_1:      { src: 'audio/babci_react_1.mp3?v=1.6.1',      text: 'Oh my stars! One euro, kochanie.', pitch: 0.95, rate: 0.92 },
-    babci_react_2:      { src: 'audio/babci_react_2.mp3?v=1.6.1',      text: 'Babci pays up!', pitch: 0.95, rate: 0.92 },
-    babci_react_3:      { src: 'audio/babci_react_3.mp3?v=1.6.1',      text: 'You clever little stalker!', pitch: 0.95, rate: 0.92 },
-    babci_spot_1:       { src: 'audio/babci_spot_1.mp3?v=1.6.1',       text: 'I can see you, Nathaniel!', pitch: 0.95, rate: 0.92 },
-    babci_spot_2:       { src: 'audio/babci_spot_2.mp3?v=1.6.1',       text: 'Nathaniel! I can see you!', pitch: 0.95, rate: 0.92 },
-    babci_spot_3:       { src: 'audio/babci_spot_3.mp3?v=1.6.1',       text: 'There you are, Nathaniel!', pitch: 0.95, rate: 0.92 },
-    babci_ambient_1:    { src: 'audio/babci_ambient_1.mp3?v=1.6.1',    text: 'Such a nice Christmas.', pitch: 0.95, rate: 0.92 },
-    babci_ambient_2:    { src: 'audio/babci_ambient_2.mp3?v=1.6.1',    text: 'Where is my knitting?', pitch: 0.95, rate: 0.92 },
-    babci_ambient_3:    { src: 'audio/babci_ambient_3.mp3?v=1.6.1',    text: 'Ah, peace and quiet.', pitch: 0.95, rate: 0.92 },
-    babci_scared:       { src: 'audio/babci_scared.mp3?v=1.6.1',       text: 'Oh my heart! Nathaniel!', pitch: 0.95, rate: 0.92 },
-    babci_test:         { src: 'audio/babci_test.mp3?v=1.6.1',         text: 'Babci has a euro for you, kochanie.', pitch: 0.95, rate: 0.92 },
+    babci_kurde:        { src: 'audio/babci_kurde.mp3?v=1.7.0',        text: 'Kurde!', pitch: 0.95, rate: 0.92 },
+    babci_oh_sugar:     { src: 'audio/babci_oh_sugar.mp3?v=1.7.0',     text: 'Oh, sugar!', pitch: 0.95, rate: 0.92 },
+    babci_fiddlesticks: { src: 'audio/babci_fiddlesticks.mp3?v=1.7.0', text: 'Fiddlesticks!', pitch: 0.95, rate: 0.92 },
+    babci_blast_it:     { src: 'audio/babci_blast_it.mp3?v=1.7.0',     text: 'Blast it!', pitch: 0.95, rate: 0.92 },
+    babci_oh_my:        { src: 'audio/babci_oh_my.mp3?v=1.7.0',        text: 'Oh my!', pitch: 0.95, rate: 0.92 },
+    babci_react_1:      { src: 'audio/babci_react_1.mp3?v=1.7.0',      text: 'Oh my stars! One euro, kochanie.', pitch: 0.95, rate: 0.92 },
+    babci_react_2:      { src: 'audio/babci_react_2.mp3?v=1.7.0',      text: 'Babci pays up!', pitch: 0.95, rate: 0.92 },
+    babci_react_3:      { src: 'audio/babci_react_3.mp3?v=1.7.0',      text: 'You clever little stalker!', pitch: 0.95, rate: 0.92 },
+    babci_spot_1:       { src: 'audio/babci_spot_1.mp3?v=1.7.0',       text: 'I can see you, Nathaniel!', pitch: 0.95, rate: 0.92 },
+    babci_spot_2:       { src: 'audio/babci_spot_2.mp3?v=1.7.0',       text: 'Nathaniel! I can see you!', pitch: 0.95, rate: 0.92 },
+    babci_spot_3:       { src: 'audio/babci_spot_3.mp3?v=1.7.0',       text: 'There you are, Nathaniel!', pitch: 0.95, rate: 0.92 },
+    babci_ambient_1:    { src: 'audio/babci_ambient_1.mp3?v=1.7.0',    text: 'Such a nice Christmas.', pitch: 0.95, rate: 0.92 },
+    babci_ambient_2:    { src: 'audio/babci_ambient_2.mp3?v=1.7.0',    text: 'Where is my knitting?', pitch: 0.95, rate: 0.92 },
+    babci_ambient_3:    { src: 'audio/babci_ambient_3.mp3?v=1.7.0',    text: 'Ah, peace and quiet.', pitch: 0.95, rate: 0.92 },
+    babci_scared:       { src: 'audio/babci_scared.mp3?v=1.7.0',       text: 'Oh my heart! Nathaniel!', pitch: 0.95, rate: 0.92 },
+    babci_test:         { src: 'audio/babci_test.mp3?v=1.7.0',         text: 'Babci has a euro for you, kochanie.', pitch: 0.95, rate: 0.92 },
   };
 
   class AudioManager {
@@ -65,8 +65,13 @@
       this.stepIndex = 0;
 
       this.voiceElements = {};
+      this.voiceBuffers = {};
+      this.voiceBufferPromises = {};
       this.activeVoice = null;
+      this.activeVoiceNode = null;
+      this.activeVoiceGain = null;
       this.activeVoiceKey = null;
+      this.usingWebAudioGain = false;
       this.voiceQueue = [];
       this.voiceBusy = false;
 
@@ -261,20 +266,13 @@
     speak(key, priority = false, guardFn = null, volume = 1.0) {
       if (this.muted || !VOICE_FILES[key]) return;
       if (guardFn && !guardFn()) return;
-      const vol = Math.max(0.05, Math.min(1.0, typeof volume === 'number' ? volume : 1.0));
+      const rawVol = typeof volume === 'number' ? volume : 1.0;
+      if (rawVol <= 0.01) return; // Silent / too far away!
+      const vol = Math.max(0.05, Math.min(1.0, rawVol));
       const entry = { key, guardFn, volume: vol };
       if (priority) {
         this.voiceQueue = [entry];
-        if (this.activeVoice) {
-          try {
-            this.activeVoice.onended = null;
-            this.activeVoice.onerror = null;
-            this.activeVoice.pause();
-            this.activeVoice.currentTime = 0;
-          } catch (_) {}
-          this.activeVoice = null;
-          this.activeVoiceKey = null;
-        }
+        this._stopActiveVoice();
         this.voiceBusy = false;
       } else {
         if (this.voiceQueue.length >= 2) this.voiceQueue.shift();
@@ -288,16 +286,7 @@
       this.voiceQueue = this.voiceQueue.filter((item) => item.key !== key);
       // If currently playing this exact clip, stop immediately without touching other lines!
       if (this.activeVoiceKey === key) {
-        if (this.activeVoice) {
-          try {
-            this.activeVoice.onended = null;
-            this.activeVoice.onerror = null;
-            this.activeVoice.pause();
-            this.activeVoice.currentTime = 0;
-          } catch (_) {}
-          this.activeVoice = null;
-        }
-        this.activeVoiceKey = null;
+        this._stopActiveVoice();
         this.voiceBusy = false;
         if (global.speechSynthesis) {
           try { global.speechSynthesis.cancel(); } catch (_) {}
@@ -312,12 +301,53 @@
       return this.activeVoiceKey === key || this.voiceQueue.some((item) => item.key === key);
     }
 
+    _stopActiveVoice() {
+      if (this.activeVoiceNode) {
+        try {
+          this.activeVoiceNode.onended = null;
+          this.activeVoiceNode.stop();
+          this.activeVoiceNode.disconnect();
+        } catch (_) {}
+        this.activeVoiceNode = null;
+      }
+      if (this.activeVoiceGain) {
+        try { this.activeVoiceGain.disconnect(); } catch (_) {}
+        this.activeVoiceGain = null;
+      }
+      if (this.activeVoice) {
+        try {
+          this.activeVoice.onended = null;
+          this.activeVoice.onerror = null;
+          this.activeVoice.pause();
+          this.activeVoice.currentTime = 0;
+        } catch (_) {}
+        this.activeVoice = null;
+      }
+      this.activeVoiceKey = null;
+    }
+
+    _loadVoiceBuffer(key) {
+      if (this.voiceBuffers[key]) return Promise.resolve(this.voiceBuffers[key]);
+      if (this.voiceBufferPromises[key]) return this.voiceBufferPromises[key];
+      const info = VOICE_FILES[key];
+      if (!info || !this.ctx || typeof fetch !== 'function') return Promise.resolve(null);
+      const p = fetch(info.src)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab.slice(0)) : null))
+        .then((decoded) => {
+          if (decoded) this.voiceBuffers[key] = decoded;
+          return decoded;
+        })
+        .catch(() => null);
+      this.voiceBufferPromises[key] = p;
+      return p;
+    }
+
     _drainVoiceQueue() {
       if (this.voiceBusy || this.voiceQueue.length === 0 || this.muted) return;
       const entry = this.voiceQueue.shift();
       if (!entry) return;
       if (entry.guardFn && !entry.guardFn()) {
-        // Guard no longer holds (e.g. Nathaniel already left cover) — skip!
         this._drainVoiceQueue();
         return;
       }
@@ -325,46 +355,80 @@
       const info = VOICE_FILES[key];
       if (!info) return;
 
+      const vol = Math.max(0.05, Math.min(1.0, typeof entry.volume === 'number' ? entry.volume : 1.0));
       this.voiceBusy = true;
       this.activeVoiceKey = key;
       this.lastVoiceKey = key;
-      this.lastVoiceVolume = typeof entry.volume === 'number' ? entry.volume : 1.0;
-      const el = this.voiceElements[key];
+      this.lastVoiceVolume = vol;
 
       const finish = () => {
         if (this.activeVoiceKey === key) {
           this.voiceBusy = false;
-          this.activeVoice = null;
-          this.activeVoiceKey = null;
+          this._stopActiveVoice();
         }
         if (this.voiceQueue.length > 0) {
           setTimeout(() => this._drainVoiceQueue(), 90);
         }
       };
 
-      if (el) {
-        try {
-          el.currentTime = 0;
-          el.volume = Math.max(0.05, Math.min(1.0, 0.95 * (typeof entry.volume === 'number' ? entry.volume : 1.0)));
-          this.activeVoice = el;
-          el.onended = finish;
-          el.onerror = () => {
-            if (entry.guardFn && !entry.guardFn()) { finish(); return; }
-            this._speakFallback(info, finish);
-          };
-          const p = el.play();
-          if (p && typeof p.catch === 'function') {
-            p.catch(() => {
+      const playHtmlAudioFallback = () => {
+        const el = this.voiceElements[key];
+        if (el) {
+          try {
+            el.currentTime = 0;
+            el.volume = Math.max(0.05, Math.min(1.0, 0.95 * vol));
+            this.activeVoice = el;
+            this.usingWebAudioGain = false;
+            el.onended = finish;
+            el.onerror = () => {
               if (entry.guardFn && !entry.guardFn()) { finish(); return; }
               this._speakFallback(info, finish);
-            });
-          }
-          return;
-        } catch (_) {
-          // fall through to speechSynthesis
+            };
+            const p = el.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                if (entry.guardFn && !entry.guardFn()) { finish(); return; }
+                this._speakFallback(info, finish);
+              });
+            }
+            return;
+          } catch (_) {}
         }
+        this._speakFallback(info, finish);
+      };
+
+      // Primary path: Web Audio API AudioBufferSourceNode -> GainNode (WORKS on iOS/Android Safari!)
+      if (this.ctx && this.masterGain) {
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this._loadVoiceBuffer(key).then((buffer) => {
+          if (this.activeVoiceKey !== key || this.muted) { finish(); return; }
+          if (entry.guardFn && !entry.guardFn()) { finish(); return; }
+          if (!buffer || !this.ctx || !this.masterGain) {
+            playHtmlAudioFallback();
+            return;
+          }
+          try {
+            const src = this.ctx.createBufferSource();
+            src.buffer = buffer;
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(Math.max(0.05, Math.min(1.0, 0.95 * vol)), this.ctx.currentTime);
+            src.connect(gain);
+            gain.connect(this.masterGain);
+            this.activeVoiceNode = src;
+            this.activeVoiceGain = gain;
+            this.usingWebAudioGain = true;
+            src.onended = finish;
+            src.start(0);
+          } catch (_) {
+            playHtmlAudioFallback();
+          }
+        });
+        return;
       }
-      this._speakFallback(info, finish);
+
+      playHtmlAudioFallback();
     }
 
     _speakFallback(info, onDone) {

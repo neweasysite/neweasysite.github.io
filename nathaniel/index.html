@@ -88,7 +88,7 @@
     <!-- START SCREEN -->
     <section id="start-screen" class="overlay">
       <div class="card start-card">
-        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v1.6.1 🇮🇪</div>
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v1.7.0 🇮🇪</div>
         <h1 class="game-title">
           <span class="title-top">NATHANIEL</span>
           <span class="title-sub">the Stalker</span>
@@ -170,6 +170,21 @@
     <!-- BONUS MINI-GAME OVERLAY (€10 Euro Rain & €20 Gift Rush) -->
     <section id="minigame-screen" class="overlay hidden">
       <div class="card mg-card">
+        <div id="mg-tv-menu" class="hidden">
+          <div class="festive-ribbon">📺 RETRO TV • 5-IN-1 BRICK GAME</div>
+          <h2 class="modal-title">🕹️ CHOOSE A GAME!</h2>
+          <div class="tv-game-list">
+            <button type="button" class="tv-game-btn" data-tv-game="brick_racer">🏎️ 1. BRICK RACER</button>
+            <button type="button" class="tv-game-btn" data-tv-game="brick_tetris">🧱 2. BRICK TETRIS</button>
+            <button type="button" class="tv-game-btn" data-tv-game="pixel_snake">🐍 3. PIXEL SNAKE</button>
+            <button type="button" class="tv-game-btn" data-tv-game="brick_breakout">🏓 4. BRICK BREAKOUT</button>
+            <button type="button" class="tv-game-btn" data-tv-game="space_shooter">🚀 5. SPACE SHOOTER</button>
+          </div>
+          <div class="modal-actions" style="margin-top:10px;">
+            <button id="mg-tv-exit" class="ghost-btn" type="button">✖ EXIT TV</button>
+          </div>
+        </div>
+
         <div id="mg-intro">
           <div class="festive-ribbon" id="mg-ribbon">🎉 BONUS MINI-GAME UNLOCKED!</div>
           <h2 class="modal-title" id="mg-title">🪙 EURO RAIN!</h2>
@@ -188,8 +203,15 @@
           </div>
           <canvas id="mg-canvas" width="330" height="400"></canvas>
           <div id="mg-brick-controls" class="mg-brick-controls hidden">
-            <button id="mg-btn-left" class="brick-ctrl-btn" type="button">◀ LEFT</button>
-            <button id="mg-btn-right" class="brick-ctrl-btn" type="button">RIGHT ▶</button>
+            <button id="mg-btn-left" class="brick-ctrl-btn" type="button">◀</button>
+            <button id="mg-btn-up" class="brick-ctrl-btn hidden" type="button">▲</button>
+            <button id="mg-btn-down" class="brick-ctrl-btn hidden" type="button">▼</button>
+            <button id="mg-btn-action" class="brick-ctrl-btn action hidden" type="button">🔥</button>
+            <button id="mg-btn-right" class="brick-ctrl-btn" type="button">▶</button>
+          </div>
+          <div id="mg-tv-bar" class="mg-tv-bar hidden">
+            <button id="mg-btn-tv-menu" class="tv-mini-btn" type="button">◀ 5-IN-1 MENU</button>
+            <button id="mg-btn-tv-quit" class="tv-mini-btn" type="button">✖ EXIT TV</button>
           </div>
         </div>
 

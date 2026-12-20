@@ -29,11 +29,48 @@
     },
     brick_racer: {
       id: 'brick_racer',
-      title: '🏎️ BRICK RACER!',
-      ribbon: '📺 LIVING ROOM RETRO TV!',
-      desc: 'Classic Brick Game! Dodge oncoming pixel cars with ◀ LEFT / RIGHT ▶ and grab flashing € coins!',
-      duration: 18,
+      title: '🏎️ BRICK RACER',
+      ribbon: '📺 5-IN-1 RETRO TV!',
+      desc: 'Dodge oncoming pixel cars with ◀ / ▶ and grab flashing € coins!',
+      duration: 20,
       maxBonus: 3,
+      isTv: true,
+    },
+    brick_tetris: {
+      id: 'brick_tetris',
+      title: '🧱 BRICK TETRIS',
+      ribbon: '📺 5-IN-1 RETRO TV!',
+      desc: 'Move ◀ / ▶, rotate ↻ and drop ▼ falling blocks to clear lines!',
+      duration: 25,
+      maxBonus: 3,
+      isTv: true,
+    },
+    pixel_snake: {
+      id: 'pixel_snake',
+      title: '🐍 PIXEL SNAKE',
+      ribbon: '📺 5-IN-1 RETRO TV!',
+      desc: 'Steer the pixel snake with ▲ ▼ ◀ ▶ to eat flashing apples!',
+      duration: 22,
+      maxBonus: 3,
+      isTv: true,
+    },
+    brick_breakout: {
+      id: 'brick_breakout',
+      title: '🏓 BRICK BREAKOUT',
+      ribbon: '📺 5-IN-1 RETRO TV!',
+      desc: 'Slide the paddle ◀ / ▶ to bounce the pixel ball & smash bricks!',
+      duration: 22,
+      maxBonus: 3,
+      isTv: true,
+    },
+    space_shooter: {
+      id: 'space_shooter',
+      title: '🚀 SPACE SHOOTER',
+      ribbon: '📺 5-IN-1 RETRO TV!',
+      desc: 'Move ◀ / ▶ and tap 🔥 to blast descending pixel aliens!',
+      duration: 20,
+      maxBonus: 3,
+      isTv: true,
     },
   };
 
@@ -62,9 +99,17 @@
       this.doneScoreEl = document.getElementById('mg-done-score');
       this.doneMsgEl = document.getElementById('mg-done-msg');
       this.btnBack = document.getElementById('mg-btn-back');
+      this.tvMenuBox = document.getElementById('mg-tv-menu');
+      this.btnTvExit = document.getElementById('mg-tv-exit');
+      this.tvBar = document.getElementById('mg-tv-bar');
+      this.btnTvMenu = document.getElementById('mg-btn-tv-menu');
+      this.btnTvQuit = document.getElementById('mg-btn-tv-quit');
       this.brickControls = document.getElementById('mg-brick-controls');
       this.btnLeft = document.getElementById('mg-btn-left');
       this.btnRight = document.getElementById('mg-btn-right');
+      this.btnUp = document.getElementById('mg-btn-up');
+      this.btnDown = document.getElementById('mg-btn-down');
+      this.btnAction = document.getElementById('mg-btn-action');
 
       this.active = false;
       this.phase = 'idle'; // 'idle' | 'intro' | 'playing' | 'done'
@@ -108,18 +153,43 @@
         this.close(finalBonus, true);
       });
 
-      if (this.btnLeft) {
-        this.btnLeft.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          this.moveBrickLane(-1);
+      if (this.tvMenuBox) {
+        this.tvMenuBox.querySelectorAll('.tv-game-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.audio.unlock();
+            const gid = btn.getAttribute('data-tv-game');
+            if (gid && CONFIGS[gid]) {
+              this.currentId = gid;
+              this.cfg = CONFIGS[gid];
+              this.startPlay();
+            }
+          });
         });
       }
-      if (this.btnRight) {
-        this.btnRight.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          this.moveBrickLane(1);
+      if (this.btnTvExit) {
+        this.btnTvExit.addEventListener('click', () => this.close(0, false));
+      }
+      if (this.btnTvMenu) {
+        this.btnTvMenu.addEventListener('click', () => {
+          if (this.rafId) cancelAnimationFrame(this.rafId);
+          this.openTvMenu();
         });
       }
+      if (this.btnTvQuit) {
+        this.btnTvQuit.addEventListener('click', () => {
+          const finalBonus = Math.max(0, Math.min(this.cfg ? this.cfg.maxBonus : 3, this.score));
+          this.close(finalBonus, true);
+        });
+      }
+      const bindHold = (el, fn) => {
+        if (!el) return;
+        el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); });
+      };
+      bindHold(this.btnLeft,   () => this.tvInput('left'));
+      bindHold(this.btnRight,  () => this.tvInput('right'));
+      bindHold(this.btnUp,     () => this.tvInput('up'));
+      bindHold(this.btnDown,   () => this.tvInput('down'));
+      bindHold(this.btnAction, () => this.tvInput('action'));
 
       // Canvas pointer controls (works for both touch & mouse)
       const getCanvasPos = (e) => {
@@ -141,8 +211,12 @@
           this._tapGiftAt(pos.x, pos.y);
         } else if (this.currentId === 'light_tree') {
           this._tapBulbAt(pos.x, pos.y);
-        } else if (this.currentId === 'brick_racer') {
-          this.moveBrickLane(pos.x < this.canvas.width / 2 ? -1 : 1);
+        } else if (this.cfg && this.cfg.isTv) {
+          if (this.currentId === 'space_shooter' && pos.y < this.canvas.height * 0.55) {
+            this.tvInput('action');
+          } else {
+            this.tvInput(pos.x < this.canvas.width / 2 ? 'left' : 'right');
+          }
         }
       });
 
@@ -158,12 +232,31 @@
       window.addEventListener('keydown', (e) => {
         const wasDown = !!this.keys[e.code];
         this.keys[e.code] = true;
-        if (!wasDown && this.phase === 'playing' && this.currentId === 'brick_racer') {
-          if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.moveBrickLane(-1);
-          if (e.code === 'ArrowRight' || e.code === 'KeyD') this.moveBrickLane(1);
+        if (!wasDown && this.phase === 'playing' && this.cfg && this.cfg.isTv) {
+          if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.tvInput('left');
+          if (e.code === 'ArrowRight' || e.code === 'KeyD') this.tvInput('right');
+          if (e.code === 'ArrowUp' || e.code === 'KeyW') this.tvInput('up');
+          if (e.code === 'ArrowDown' || e.code === 'KeyS') this.tvInput('down');
+          if (e.code === 'Space') this.tvInput('action');
         }
       });
       window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    }
+
+    openTvMenu() {
+      this.active = true;
+      this.phase = 'tv_menu';
+      this.currentId = 'tv_menu';
+      this.cfg = null;
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+      if (this.tvMenuBox) this.tvMenuBox.classList.remove('hidden');
+      this.introBox.classList.add('hidden');
+      this.playBox.classList.add('hidden');
+      this.doneBox.classList.add('hidden');
+      if (this.brickControls) this.brickControls.classList.add('hidden');
+      if (this.tvBar) this.tvBar.classList.add('hidden');
+      if (this.tvBar) this.tvBar.classList.add('hidden');
+      this.overlay.classList.remove('hidden');
     }
 
     open(gameId) {
@@ -180,6 +273,7 @@
       this.titleEl.textContent = cfg.title;
       this.descEl.textContent = cfg.desc;
 
+      if (this.tvMenuBox) this.tvMenuBox.classList.add('hidden');
       this.introBox.classList.remove('hidden');
       this.playBox.classList.add('hidden');
       this.doneBox.classList.add('hidden');
@@ -198,11 +292,19 @@
       this.hudTimerEl.textContent = String(Math.ceil(this.timeLeft)) + 's';
       this.hudScoreEl.textContent = '€0 / €' + this.cfg.maxBonus;
 
+      if (this.tvMenuBox) this.tvMenuBox.classList.add('hidden');
       this.introBox.classList.add('hidden');
       this.playBox.classList.remove('hidden');
       this.doneBox.classList.add('hidden');
-      if (this.brickControls) {
-        this.brickControls.classList.toggle('hidden', this.currentId !== 'brick_racer');
+      const isTv = !!(this.cfg && this.cfg.isTv);
+      if (this.brickControls) this.brickControls.classList.toggle('hidden', !isTv);
+      if (this.tvBar) this.tvBar.classList.toggle('hidden', !isTv);
+      if (isTv && this.btnUp && this.btnDown && this.btnAction) {
+        this.btnUp.classList.toggle('hidden', this.currentId !== 'pixel_snake');
+        this.btnDown.classList.toggle('hidden', this.currentId !== 'pixel_snake' && this.currentId !== 'brick_tetris');
+        this.btnAction.classList.toggle('hidden', this.currentId !== 'brick_tetris' && this.currentId !== 'space_shooter');
+        if (this.currentId === 'brick_tetris') this.btnAction.textContent = '↻';
+        else if (this.currentId === 'space_shooter') this.btnAction.textContent = '🔥';
       }
 
       if (this.currentId === 'euro_rain') {
@@ -255,6 +357,49 @@
         this.brickDodged = 0;
         this.brickCrashed = false;
         this.brickCrashTimer = 0;
+      } else if (this.currentId === 'brick_tetris') {
+        this.tetCols = 10;
+        this.tetRows = 18;
+        this.tetGrid = Array.from({ length: 18 }, () => Array(10).fill(0));
+        this.tetDropTimer = 0;
+        this.tetLines = 0;
+        this.tetOver = false;
+        this._spawnTetPiece();
+      } else if (this.currentId === 'pixel_snake') {
+        this.snCols = 13;
+        this.snRows = 18;
+        this.snake = [{ x: 6, y: 10 }, { x: 6, y: 11 }, { x: 6, y: 12 }];
+        this.snDir = { x: 0, y: -1 };
+        this.snNextDir = { x: 0, y: -1 };
+        this.snStepTimer = 0;
+        this.snApples = 0;
+        this.snOver = false;
+        this._spawnSnakeFood();
+      } else if (this.currentId === 'brick_breakout') {
+        this.bkCols = 13;
+        this.bkRows = 18;
+        this.bkPadX = 5; // occupies x..x+2
+        this.bkBall = { x: 6, y: 14, dx: 1, dy: -1 };
+        this.bkBricks = [];
+        for (let r = 1; r <= 4; r++) {
+          for (let col = 1; col < 12; col++) this.bkBricks.push({ x: col, y: r, alive: true });
+        }
+        this.bkStepTimer = 0;
+        this.bkBroken = 0;
+      } else if (this.currentId === 'space_shooter') {
+        this.spCols = 13;
+        this.spRows = 18;
+        this.spShipX = 6;
+        this.spBullets = [];
+        this.spAliens = [];
+        for (let r = 1; r <= 3; r++) {
+          for (let col = 2; col <= 10; col += 2) this.spAliens.push({ x: col, y: r, alive: true });
+        }
+        this.spAlienDir = 1;
+        this.spStepTimer = 0;
+        this.spAlienMoveTick = 0;
+        this.spAutoFireTimer = 0;
+        this.spKills = 0;
       }
 
       this.lastTs = performance.now();
@@ -399,6 +544,96 @@
       if (next !== this.brickLane) {
         this.brickLane = next;
         this.audio.sfxStep(true);
+      }
+    }
+
+    tvInput(cmd) {
+      if (this.phase !== 'playing' || !this.cfg || !this.cfg.isTv) return;
+      if (this.currentId === 'brick_racer') {
+        if (cmd === 'left') this.moveBrickLane(-1);
+        if (cmd === 'right') this.moveBrickLane(1);
+      } else if (this.currentId === 'brick_tetris' && !this.tetOver && this.tetPiece) {
+        if (cmd === 'left' && this._tetFits(this.tetPiece.shape, this.tetPiece.x - 1, this.tetPiece.y)) {
+          this.tetPiece.x -= 1; this.audio.sfxStep(true);
+        } else if (cmd === 'right' && this._tetFits(this.tetPiece.shape, this.tetPiece.x + 1, this.tetPiece.y)) {
+          this.tetPiece.x += 1; this.audio.sfxStep(true);
+        } else if (cmd === 'down' && this._tetFits(this.tetPiece.shape, this.tetPiece.x, this.tetPiece.y + 1)) {
+          this.tetPiece.y += 1;
+        } else if (cmd === 'action' || cmd === 'up') {
+          const rot = this.tetPiece.shape[0].map((_, c) => this.tetPiece.shape.map((r) => r[c]).reverse());
+          if (this._tetFits(rot, this.tetPiece.x, this.tetPiece.y)) {
+            this.tetPiece.shape = rot; this.audio.sfxStep(true);
+          }
+        }
+      } else if (this.currentId === 'pixel_snake' && !this.snOver) {
+        const map = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 } };
+        const nd = map[cmd];
+        if (nd && (nd.x !== -this.snDir.x || nd.y !== -this.snDir.y)) {
+          this.snNextDir = nd;
+          this.audio.sfxStep(true);
+        }
+      } else if (this.currentId === 'brick_breakout') {
+        if (cmd === 'left') this.bkPadX = Math.max(0, this.bkPadX - 1);
+        if (cmd === 'right') this.bkPadX = Math.min(this.bkCols - 3, this.bkPadX + 1);
+        this.audio.sfxStep(true);
+      } else if (this.currentId === 'space_shooter') {
+        if (cmd === 'left') { this.spShipX = Math.max(1, this.spShipX - 1); this.audio.sfxStep(true); }
+        else if (cmd === 'right') { this.spShipX = Math.min(this.spCols - 2, this.spShipX + 1); this.audio.sfxStep(true); }
+        else if (cmd === 'action' || cmd === 'up') {
+          if (this.spBullets.length < 4) {
+            this.spBullets.push({ x: this.spShipX, y: this.spRows - 3 });
+            this.audio.sfxStep(false);
+          }
+        }
+      }
+    }
+
+    _spawnTetPiece() {
+      const shapes = [
+        [[1, 1, 1, 1]],
+        [[1, 1], [1, 1]],
+        [[0, 1, 0], [1, 1, 1]],
+        [[1, 0, 0], [1, 1, 1]],
+        [[0, 1, 1], [1, 1, 0]],
+      ];
+      const shape = shapes[Math.floor(Math.random() * shapes.length)];
+      this.tetPiece = { shape, x: Math.floor((this.tetCols - shape[0].length) / 2), y: 0 };
+      if (!this._tetFits(shape, this.tetPiece.x, this.tetPiece.y)) {
+        this.tetOver = true;
+        if (this.audio.sfxCrash) this.audio.sfxCrash();
+        this._finishPlay();
+      }
+    }
+
+    _tetFits(shape, px, py) {
+      for (let r = 0; r < shape.length; r++) {
+        for (let col = 0; col < shape[r].length; col++) {
+          if (!shape[r][col]) continue;
+          const gx = px + col, gy = py + r;
+          if (gx < 0 || gx >= this.tetCols || gy >= this.tetRows) return false;
+          if (gy >= 0 && this.tetGrid[gy][gx]) return false;
+        }
+      }
+      return true;
+    }
+
+    _spawnSnakeFood() {
+      for (let tries = 0; tries < 40; tries++) {
+        const fx = Math.floor(Math.random() * this.snCols);
+        const fy = Math.floor(Math.random() * this.snRows);
+        if (!this.snake.some((s) => s.x === fx && s.y === fy)) {
+          this.snFood = { x: fx, y: fy };
+          return;
+        }
+      }
+      this.snFood = { x: 6, y: 4 };
+    }
+
+    _awardTvPoint() {
+      if (this.score < this.cfg.maxBonus) {
+        this.score += 1;
+        this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
+        this.audio.sfxCoin(false);
       }
     }
 
@@ -551,6 +786,128 @@
             if (Math.random() < 0.42 && this.brickCoins.length < 2) {
               const otherLanes = [0, 1, 2].filter((l) => l !== lane);
               this.brickCoins.push({ lane: otherLanes[Math.floor(Math.random() * otherLanes.length)], y: -2 });
+            }
+          }
+        }
+      } else if (this.currentId === 'brick_tetris' && !this.tetOver && this.tetPiece) {
+        this.tetDropTimer += dt;
+        if (this.tetDropTimer >= 0.42) {
+          this.tetDropTimer = 0;
+          if (this._tetFits(this.tetPiece.shape, this.tetPiece.x, this.tetPiece.y + 1)) {
+            this.tetPiece.y += 1;
+          } else {
+            for (let r = 0; r < this.tetPiece.shape.length; r++) {
+              for (let col = 0; col < this.tetPiece.shape[r].length; col++) {
+                if (this.tetPiece.shape[r][col] && this.tetPiece.y + r >= 0) {
+                  this.tetGrid[this.tetPiece.y + r][this.tetPiece.x + col] = 1;
+                }
+              }
+            }
+            for (let r = this.tetRows - 1; r >= 0; r--) {
+              if (this.tetGrid[r].every((v) => v === 1)) {
+                this.tetGrid.splice(r, 1);
+                this.tetGrid.unshift(Array(this.tetCols).fill(0));
+                this.tetLines += 1;
+                this._awardTvPoint();
+                r++;
+              }
+            }
+            this._spawnTetPiece();
+          }
+        }
+      } else if (this.currentId === 'pixel_snake' && !this.snOver) {
+        this.snStepTimer += dt;
+        if (this.snStepTimer >= 0.19) {
+          this.snStepTimer = 0;
+          this.snDir = this.snNextDir;
+          const head = { x: this.snake[0].x + this.snDir.x, y: this.snake[0].y + this.snDir.y };
+          if (head.x < 0 || head.x >= this.snCols || head.y < 0 || head.y >= this.snRows || this.snake.some((s) => s.x === head.x && s.y === head.y)) {
+            this.snOver = true;
+            if (this.audio.sfxCrash) this.audio.sfxCrash();
+            this._finishPlay();
+            return;
+          }
+          this.snake.unshift(head);
+          if (this.snFood && head.x === this.snFood.x && head.y === this.snFood.y) {
+            this.snApples += 1;
+            if (this.snApples % 2 === 1) this._awardTvPoint();
+            this._spawnSnakeFood();
+          } else {
+            this.snake.pop();
+          }
+        }
+      } else if (this.currentId === 'brick_breakout') {
+        this.bkStepTimer += dt;
+        if (this.bkStepTimer >= 0.13) {
+          this.bkStepTimer = 0;
+          let nx = this.bkBall.x + this.bkBall.dx;
+          let ny = this.bkBall.y + this.bkBall.dy;
+          if (nx < 0 || nx >= this.bkCols) { this.bkBall.dx *= -1; nx = this.bkBall.x + this.bkBall.dx; }
+          if (ny < 0) { this.bkBall.dy *= -1; ny = this.bkBall.y + this.bkBall.dy; }
+          const hit = this.bkBricks.find((b) => b.alive && b.x === nx && b.y === ny);
+          if (hit) {
+            hit.alive = false;
+            this.bkBall.dy *= -1;
+            this.bkBroken += 1;
+            this.audio.sfxStep(true);
+            if (this.bkBroken % 4 === 0) this._awardTvPoint();
+          }
+          if (ny === this.bkRows - 2 && nx >= this.bkPadX && nx <= this.bkPadX + 2) {
+            this.bkBall.dy = -1;
+            if (nx === this.bkPadX) this.bkBall.dx = -1;
+            else if (nx === this.bkPadX + 2) this.bkBall.dx = 1;
+            this.audio.sfxStep(false);
+          } else if (ny >= this.bkRows) {
+            if (this.audio.sfxCrash) this.audio.sfxCrash();
+            this._finishPlay();
+            return;
+          }
+          this.bkBall.x = Math.max(0, Math.min(this.bkCols - 1, nx));
+          this.bkBall.y = Math.max(0, ny);
+        }
+      } else if (this.currentId === 'space_shooter') {
+        this.spStepTimer += dt;
+        this.spAutoFireTimer += dt;
+        if (this.spAutoFireTimer >= 0.65 && this.spBullets.length < 3) {
+          this.spAutoFireTimer = 0;
+          this.spBullets.push({ x: this.spShipX, y: this.spRows - 3 });
+        }
+        if (this.spStepTimer >= 0.14) {
+          this.spStepTimer = 0;
+          for (let i = this.spBullets.length - 1; i >= 0; i--) {
+            this.spBullets[i].y -= 1;
+            const b = this.spBullets[i];
+            const hit = this.spAliens.find((a) => a.alive && a.x === b.x && a.y === b.y);
+            if (hit) {
+              hit.alive = false;
+              this.spBullets.splice(i, 1);
+              this.spKills += 1;
+              this.audio.sfxStep(true);
+              if (this.spKills % 4 === 0) this._awardTvPoint();
+            } else if (b.y < 0) {
+              this.spBullets.splice(i, 1);
+            }
+          }
+          this.spAlienMoveTick += 1;
+          if (this.spAlienMoveTick % 4 === 0) {
+            const alive = this.spAliens.filter((a) => a.alive);
+            if (alive.length === 0) {
+              for (let r = 1; r <= 3; r++) {
+                for (let col = 2; col <= 10; col += 2) this.spAliens.push({ x: col, y: r, alive: true });
+              }
+            } else {
+              const hitEdge = alive.some((a) => a.x + this.spAlienDir <= 0 || a.x + this.spAlienDir >= this.spCols - 1);
+              if (hitEdge) {
+                this.spAlienDir *= -1;
+                for (const a of alive) a.y += 1;
+              } else {
+                for (const a of alive) a.x += this.spAlienDir;
+              }
+              if (alive.some((a) => a.y >= this.spRows - 3)) {
+                if (this.audio.sfxCrash) this.audio.sfxCrash();
+                this._finishPlay();
+                return;
+              }
             }
           }
         }
@@ -795,6 +1152,66 @@
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           c.fillText('CRASH!', w / 2, h / 2);
+        }
+      }
+
+      if (this.cfg && this.cfg.isTv && this.currentId !== 'brick_racer') {
+        c.fillStyle = '#9bbc0f';
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = '#0f380f';
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, w - 6, h - 6);
+
+        const cols = this.currentId === 'brick_tetris' ? this.tetCols : 13;
+        const rows = 18;
+        const cell = this.currentId === 'brick_tetris' ? 20 : 19;
+        const ox = Math.floor((w - cols * cell) / 2);
+        const oy = Math.floor((h - rows * cell) / 2);
+
+        const drawPx = (gx, gy, on) => {
+          if (gx < 0 || gx >= cols || gy < 0 || gy >= rows) return;
+          const px = ox + gx * cell;
+          const py = oy + gy * cell;
+          c.strokeStyle = on ? '#0f380f' : 'rgba(15, 56, 15, 0.14)';
+          c.lineWidth = 1.6;
+          c.strokeRect(px + 1.5, py + 1.5, cell - 3, cell - 3);
+          c.fillStyle = on ? '#0f380f' : 'rgba(15, 56, 15, 0.11)';
+          c.fillRect(px + 4, py + 4, cell - 8, cell - 8);
+        };
+
+        for (let r = 0; r < rows; r++) {
+          for (let col = 0; col < cols; col++) drawPx(col, r, false);
+        }
+
+        if (this.currentId === 'brick_tetris') {
+          for (let r = 0; r < this.tetRows; r++) {
+            for (let col = 0; col < this.tetCols; col++) {
+              if (this.tetGrid[r][col]) drawPx(col, r, true);
+            }
+          }
+          if (this.tetPiece) {
+            for (let r = 0; r < this.tetPiece.shape.length; r++) {
+              for (let col = 0; col < this.tetPiece.shape[r].length; col++) {
+                if (this.tetPiece.shape[r][col]) drawPx(this.tetPiece.x + col, this.tetPiece.y + r, true);
+              }
+            }
+          }
+        } else if (this.currentId === 'pixel_snake') {
+          for (const seg of this.snake) drawPx(seg.x, seg.y, true);
+          if (this.snFood && Math.floor(performance.now() / 160) % 2 === 0) {
+            drawPx(this.snFood.x, this.snFood.y, true);
+          }
+        } else if (this.currentId === 'brick_breakout') {
+          for (const b of this.bkBricks) if (b.alive) drawPx(b.x, b.y, true);
+          for (let p = 0; p < 3; p++) drawPx(this.bkPadX + p, this.bkRows - 2, true);
+          drawPx(this.bkBall.x, this.bkBall.y, true);
+        } else if (this.currentId === 'space_shooter') {
+          for (const a of this.spAliens) if (a.alive) drawPx(a.x, a.y, true);
+          for (const b of this.spBullets) drawPx(b.x, b.y, true);
+          drawPx(this.spShipX, this.spRows - 2, true);
+          drawPx(this.spShipX - 1, this.spRows - 1, true);
+          drawPx(this.spShipX, this.spRows - 1, true);
+          drawPx(this.spShipX + 1, this.spRows - 1, true);
         }
       }
 

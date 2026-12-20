@@ -54,8 +54,9 @@
   const audio = new global.AudioManager();
   const miniGames = new global.MiniGameManager(audio, (bonusEuros, gameId, completed) => {
     miniGameActive = false;
-    const actualBonus = (gameId === 'brick_racer' && tvRewardCooldown > 0) ? 0 : bonusEuros;
-    if (gameId === 'brick_racer' && actualBonus > 0) tvRewardCooldown = 25;
+    const isTvGame = ['brick_racer', 'brick_tetris', 'pixel_snake', 'brick_breakout', 'space_shooter'].includes(gameId);
+    const actualBonus = (isTvGame && tvRewardCooldown > 0) ? 0 : bonusEuros;
+    if (isTvGame && actualBonus > 0) tvRewardCooldown = 25;
     if (actualBonus > 0) {
       euros += actualBonus;
       bonusEuros = actualBonus;
@@ -140,7 +141,7 @@
     const nRoom = global.GameMap.getRoomAt(npc.x, npc.y);
     if (pRoom === nRoom) return 1.0;
     const adj = ROOM_NEIGHBORS[pRoom] || [];
-    return adj.includes(nRoom) ? 0.26 : 0.18;
+    return adj.includes(nRoom) ? 0.22 : 0.0;
   }
 
   // Rich signature multi-room task itineraries for each family member!
@@ -214,7 +215,7 @@
   let timeLeft = 300;
   let endlessElapsed = 0;
   let tvRewardCooldown = 0;
-  const TV_SPOT = { x: 156, y: 940 };
+  const TV_SPOT = { x: 235, y: 582 };
   let euros = 0;
   let combo = 0;
   let bestCombo = 0;
@@ -1026,7 +1027,7 @@
     audio.unlock();
     resetInputState();
     miniGameActive = true;
-    miniGames.open('brick_racer');
+    miniGames.openTvMenu();
     return true;
   }
 
@@ -1575,20 +1576,23 @@
         if (npc.kurdeTimer <= 0) {
           npc.kurdeTimer = 0;
           npc.pounceCooldown = 6;
-          advanceNpcItinerary(npc, false);
+          if (!npc.fixingPrankId) advanceNpcItinerary(npc, false);
         }
       }
 
-      // Babci peaceful ambient lines (1:1 with Kamil's ambient-1..3!)
+      // Babci peaceful ambient lines — SAME ROOM ONLY (never heard across the house!)
       if (npc.id === 'babci' && !npc.fixingPrankId && npc.bubbleTimer <= 0) {
         babciAmbientCooldown -= dt;
         if (babciAmbientCooldown <= 0) {
           babciAmbientCooldown = 26 + Math.random() * 10;
-          const amb = BABCI_AMBIENTS[Math.floor(Math.random() * BABCI_AMBIENTS.length)];
-          npc.bubbleText = amb.text;
-          npc.bubbleTimer = 2.6;
-          npc.bubbleStyle = 'normal';
-          audio.speak(amb.voice, false, null, getSpeakerVolume(npc));
+          const sameRoomBabci = global.GameMap.getRoomAt(npc.x, npc.y) === global.GameMap.getRoomAt(player.x, player.y);
+          if (sameRoomBabci) {
+            const amb = BABCI_AMBIENTS[Math.floor(Math.random() * BABCI_AMBIENTS.length)];
+            npc.bubbleText = amb.text;
+            npc.bubbleTimer = 2.6;
+            npc.bubbleStyle = 'normal';
+            audio.speak(amb.voice, false, null, 1.0);
+          }
         }
       }
 
@@ -1640,7 +1644,7 @@
       }
 
       // === PRANK DETECTION & TIDYING (ALL ADULTS IN SAME ROOM; CIOCI & BABCI SILENT!) ===
-      if (!npc.fixingPrankId && npc.kurdeTimer <= 0 && npc.pounceCooldown <= 0) {
+      if (!npc.fixingPrankId && npc.kurdeTimer <= 0) {
         const npcRoom = global.GameMap.getRoomAt(npc.x, npc.y);
         const candPranks = pranks
           .filter((p) => p.state === 'messed' && !p.fixerNpcId && p.room === npcRoom)
@@ -1660,12 +1664,12 @@
           npc.isProvoked = false;
         } else {
           const dStand = Math.hypot(fp.standX - npc.x, fp.standY - npc.y);
-          if (dStand <= 38) {
+          if (dStand <= 46) {
             npc.route = [];
             npc.isWorking = true;
             npc.facing = lerpAngle(npc.facing, fp.standFacing, dt * 7);
             npc.fixingTimer += dt;
-            if (npc.fixingTimer >= 2.2 && npc.kurdeTimer <= 0) {
+            if (npc.fixingTimer >= 2.2) {
               fp.state = 'clean';
               fp.fixerNpcId = null;
               fp.cooldown = fp.id === 'tree_lights' ? 0.7 : 8.0;
@@ -2539,7 +2543,8 @@
       const n = npcs.find((it) => it.id === id);
       return getSpeakerVolume(n);
     },
-    getLastVoice: () => ({ key: audio.lastVoiceKey || null, volume: audio.lastVoiceVolume || null }),
+    getLastVoice: () => ({ key: audio.lastVoiceKey || null, volume: audio.lastVoiceVolume || null, webAudioGain: !!audio.usingWebAudioGain }),
+    forceBabciAmbientCheck: () => { babciAmbientCooldown = 0.01; },
     getPounceTarget: () => {
       const t = findPounceTarget();
       return t ? { npcId: t.npc.id, mode: t.mode } : null;
