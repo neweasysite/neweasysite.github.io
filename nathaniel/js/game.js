@@ -348,6 +348,20 @@
   let sweetsBowls = createSweetsBowls();
   let pranks = createPranks();
   let noiseRings = [];
+  let footprints = [];
+  let footprintCooldown = 0;
+
+  const keys = {};
+  const joy = { active: false, pointerId: null, dx: 0, dy: 0, originX: 0, originY: 0 };
+
+  function resetInputState() {
+    joy.active = false;
+    joy.dx = 0;
+    joy.dy = 0;
+    joy.pointerId = null;
+    const jk = document.getElementById('joystick-knob'); if (jk) jk.style.transform = 'translate(0px, 0px)';
+    for (const k of Object.keys(keys)) keys[k] = false;
+  }
   const SNEAKY_COOLDOWN_SEC = 24;
   const SNEAKY_CHANCE = 0.28;
 
@@ -384,6 +398,8 @@
   let npcs = [];
   let particles = [];
     noiseRings = [];
+    footprints = [];
+    resetInputState();
     pranks = createPranks();
     sweetsBowls = createSweetsBowls();
     player.stealingBowlId = null;
@@ -401,8 +417,7 @@
     ciociCandyCooldown = 26;
   let floatingTexts = [];
 
-  const keys = {};
-  const joy = { active: false, pointerId: null, dx: 0, dy: 0, originX: 0, originY: 0 };
+  // keys & joy hoisted above resetInputState()
 
   function createNpcs() {
     const configs = [
@@ -744,6 +759,12 @@
     euros += reward;
     combo += 1;
     if (combo > bestCombo) bestCombo = combo;
+    if (combo >= 3 && combo % 3 === 0) {
+      euros += 1;
+      spawnFloatingText(player.x, player.y - 54, '🔥 x' + combo + ' STREAK +€1!', '#ff9f43');
+      spawnBurst(player.x, player.y - 10, '#ff9f43', 14);
+      audio.sfxCoin(true);
+    }
     totalPounces += 1;
     earningsByNpc[npc.id] += reward;
 
@@ -1003,6 +1024,7 @@
   function openTvMiniGame() {
     if (gameState !== 'playing' || miniGameActive) return false;
     audio.unlock();
+    resetInputState();
     miniGameActive = true;
     miniGames.open('brick_racer');
     return true;
@@ -1117,7 +1139,7 @@
       audio.speak(isDaddy ? 'daddy_caught_mess' : 'anika_caught_mess', true, null, getSpeakerVolume(parentWitness));
       spawnFloatingText(player.x, player.y - 36, '-€1 CAUGHT MESSING UP!', '#ff4d6d');
       spawnBurst(player.x, player.y, '#ff4d6d', 16);
-      showToast(`😤 ${isDaddy ? 'Daddy' : 'Anika'} caught you making a mess! -€1`);
+      showToast(`😤 ${isDaddy ? 'Daddy' : 'Mummy'} caught you making a mess! -€1`);
       sendNpcToFixPrank(parentWitness, p, true);
     } else if (helperWitness) {
       player.bubbleText = p.icon + ' Hehe!';
@@ -1277,6 +1299,7 @@
   }
 
   function setScreen(state) {
+    if (state !== 'playing') resetInputState();
     gameState = state;
     startScreen.classList.toggle('hidden', state !== 'menu');
     pauseScreen.classList.toggle('hidden', state !== 'paused');
@@ -1368,9 +1391,14 @@
         const t = 1 - (player.pounceTimer / player.pounceDur);
         const nx = player.pounceStartX + (player.pounceTargetX - player.pounceStartX) * t;
         const ny = player.pounceStartY + (player.pounceTargetY - player.pounceStartY) * t;
-        const res = global.GameMap.resolveMovement(player.x, player.y, nx - player.x, ny - player.y, player.r);
-        player.x = res.x;
-        player.y = res.y;
+        const totalDx = nx - player.x;
+        const totalDy = ny - player.y;
+        const segs = Math.max(1, Math.ceil(Math.hypot(totalDx, totalDy) / 10));
+        for (let s = 0; s < segs; s++) {
+          const res = global.GameMap.resolveMovement(player.x, player.y, totalDx / segs, totalDy / segs, player.r);
+          player.x = res.x;
+          player.y = res.y;
+        }
         if (Math.random() < 0.75) spawnBurst(player.x, player.y + 6, '#ffe866', 1);
       } else {
         let mx = 0;
@@ -1411,6 +1439,18 @@
           player.facing = Math.atan2(normY, normX);
           player.walkPhase += dt * (player.isTiptoe ? 7.5 : 13);
 
+          footprintCooldown -= dt;
+          if (footprintCooldown <= 0 && (player.isTiptoe || player.sugarRushTimer > 0)) {
+            footprints.push({
+              x: player.x + (Math.random() - 0.5) * 6,
+              y: player.y + 12,
+              sugar: player.sugarRushTimer > 0,
+              life: 1.1,
+              maxLife: 1.1,
+            });
+            if (footprints.length > 28) footprints.shift();
+            footprintCooldown = player.sugarRushTimer > 0 ? 0.14 : 0.28;
+          }
           stepCooldown -= dt;
           if (stepCooldown <= 0) {
             audio.sfxStep(player.isTiptoe);
@@ -1571,7 +1611,7 @@
           const eb = sweetsBowls.find((b) => b.id === npc.eatingBowlId);
           if (!eb || eb.cooldown > 0) {
             npc.eatingBowlId = null;
-          } else if (Math.hypot(eb.x - npc.x, eb.y - npc.y) <= 58) {
+          } else if (Math.hypot(eb.x - npc.x, eb.y - npc.y) <= 98) {
             npc.eatingSweetsTimer = 7.5;
             npc.waypoints = [];
             npc.bubbleText = Math.random() < 0.5 ? 'Mmm, just one little sweet...' : "Shhh, nobody's looking!";
@@ -1585,7 +1625,10 @@
             if (readyBowls.length > 0) {
               const pick = readyBowls[Math.floor(Math.random() * readyBowls.length)];
               npc.eatingBowlId = pick.id;
-              npc.route = [{ x: pick.x - 42, y: pick.y }];
+              const standSpot = pick.id === 'kitchen_sweets'
+                ? { x: 348, y: 376 }
+                : { x: pick.x - 42, y: pick.y };
+              npc.route = [standSpot];
               npc.busyTimer = 0;
               npc.isWorking = false;
               ciociCandyCooldown = 32;
@@ -1705,13 +1748,34 @@
           npc.facing = lerpAngle(npc.facing, npc.targetFacing, dt * 8);
           npc.walkPhase += dt * 8;
 
-          // Unstuck safeguard: if blocked on a corner for >0.5s, skip intermediate hub or slide directly!
+          // Collision-safe obstacle steering: NEVER bypass resolveMovement (prevents clipping under kitchen table!)
           if (moved < 0.25) {
             npc.stuckTimer += dt;
-            if (npc.stuckTimer > 0.5) {
-              npc.x += vx * 1.4;
-              npc.y += vy * 1.4;
+            const baseAng = Math.atan2(dy, dx);
+            const steerSide = npc.steerDir || 1;
+            const tryOffsets = [steerSide * 1.15, steerSide * 1.57, -steerSide * 1.15, -steerSide * 1.57, steerSide * 2.2];
+            let steered = false;
+            for (const off of tryOffsets) {
+              const svx = Math.cos(baseAng + off) * npc.speed * dt;
+              const svy = Math.sin(baseAng + off) * npc.speed * dt;
+              const sres = global.GameMap.resolveMovement(npc.x, npc.y, svx, svy, npc.r);
+              if (Math.hypot(sres.x - npc.x, sres.y - npc.y) > 0.35) {
+                npc.x = sres.x;
+                npc.y = sres.y;
+                npc.facing = lerpAngle(npc.facing, baseAng + off, dt * 8);
+                npc.steerDir = off >= 0 ? 1 : -1;
+                steered = true;
+                break;
+              }
+            }
+            if (!steered && npc.stuckTimer > 1.2) {
+              npc.steerDir = -(npc.steerDir || 1);
               npc.stuckTimer = 0;
+              if (npc.route.length > 1) {
+                npc.route.shift();
+              } else {
+                advanceNpcItinerary(npc, false);
+              }
             }
           } else {
             npc.stuckTimer = 0;
@@ -1788,14 +1852,7 @@
               audio.sfxCaught();
               audio.speak('cioci_caught', false, null, getSpeakerVolume(npc));
             }
-            const nudge = global.GameMap.resolveMovement(
-              player.x, player.y,
-              Math.cos(angToPlayer) * 64,
-              Math.sin(angToPlayer) * 64,
-              player.r
-            );
-            player.x = nudge.x;
-            player.y = nudge.y;
+            // No teleport/shove — just reset combo cleanly in place!
             floatingTexts.push({
               x: player.x, y: player.y - 34,
               text: 'Caught! Combo Reset',
@@ -1814,6 +1871,12 @@
           npc.unseenTimer = 0;
         }
       }
+    }
+
+    // 2b. Footprints fade
+    for (let i = footprints.length - 1; i >= 0; i--) {
+      footprints[i].life -= dt;
+      if (footprints[i].life <= 0) footprints.splice(i, 1);
     }
 
     // 3. Particles & Floating Texts
@@ -1904,6 +1967,15 @@
     const nearPrank = gameState === 'playing' ? findNearestPrank() : null;
     global.GameMap.drawPrankProps(ctx, pranks, nearPrank ? nearPrank.id : null, elapsed);
 
+    // Delicate tiptoe / Sugar Rush footprints
+    for (const fp of footprints) {
+      const a = Math.max(0, (fp.life / fp.maxLife) * 0.45);
+      ctx.fillStyle = fp.sugar ? `rgba(255, 115, 185, ${a})` : `rgba(255, 245, 215, ${a})`;
+      ctx.beginPath();
+      ctx.arc(fp.x, fp.y, fp.sugar ? 3.2 : 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     for (const nr of noiseRings) {
       ctx.save();
       const alpha = Math.max(0, (nr.life / nr.maxLife) * 0.65);
@@ -1929,7 +2001,8 @@
 
     const drawList = [];
     for (const cov of global.GameMap.COVER_FURNITURE) {
-      drawList.push({ kind: 'cover', cov, y: cov.y + cov.h });
+      const sortY = (cov.id === 'table' && player.hidingCoverId !== 'table') ? (cov.y + 18) : (cov.y + cov.h);
+      drawList.push({ kind: 'cover', cov, y: sortY });
     }
     for (const n of npcs) {
       drawList.push({ kind: 'npc', npc: n, y: n.y + 18 });
@@ -2200,7 +2273,7 @@
       ctx.font = '800 12.5px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const who = npc.id === 'daddy' ? 'Daddy' : 'Anika';
+      const who = npc.id === 'daddy' ? 'Daddy' : 'Mummy';
       ctx.fillText(`! KURDE ! ${who} • ${meters}m`, 0, 0.5);
       ctx.restore();
     }
@@ -2480,6 +2553,7 @@
     moveBrickLane: (d) => miniGames.moveBrickLane(d),
     getBrickState: () => ({ id: miniGames.currentId, phase: miniGames.phase, lane: miniGames.brickLane, score: miniGames.score }),
     getEurosNow: () => euros,
+    getAllNpcsPos: () => npcs.map((n) => ({ id: n.id, x: Number(n.x.toFixed(1)), y: Number(n.y.toFixed(1)), r: n.r, room: global.GameMap.getRoomAt(n.x, n.y) })),
     getTimerInfo: () => ({ selectedDuration, timeLeft, endlessElapsed: Number(endlessElapsed.toFixed(2)), text: timerTextEl.textContent }),
     getBabciSpotState: () => {
       const b = npcs.find((n) => n.id === 'babci');

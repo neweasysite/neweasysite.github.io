@@ -367,8 +367,44 @@
       ctx.strokeRect(w.x, w.y, w.w, w.h);
     }
 
-    // 5. Big Snowy Winter Window in Hallway
+    // 5. Big Snowy Winter Windows (Hallway + Kitchen!)
     drawWinterWindow(ctx, 960, 4, 220, 34, time, dt);
+    drawWinterWindow(ctx, 470, 4, 118, 34, time, dt);
+
+    // 5b. Subtle twinkling Christmas garlands across the 4 interior doorways
+    drawDoorwayGarland(ctx, 304, 492, 466, 492, time);
+    drawDoorwayGarland(ctx, 984, 472, 1156, 472, time);
+    drawDoorwayGarland(ctx, 732, 190, 732, 340, time);
+    drawDoorwayGarland(ctx, 732, 660, 732, 820, time);
+
+    // 5c. Warm flickering fireplace glow & rising embers in Living Room
+    const firePulse = 0.22 + Math.sin(time * 7.5) * 0.04;
+    const fGrad = ctx.createRadialGradient(118, 746, 12, 118, 746, 155);
+    fGrad.addColorStop(0, `rgba(255, 165, 65, ${firePulse})`);
+    fGrad.addColorStop(1, 'rgba(255, 120, 30, 0)');
+    ctx.fillStyle = fGrad;
+    ctx.beginPath(); ctx.arc(118, 746, 155, 0, Math.PI * 2); ctx.fill();
+    for (let e = 0; e < 3; e++) {
+      const ep = ((time * 0.55 + e * 0.33) % 1);
+      ctx.fillStyle = `rgba(255, 220, 110, ${(1 - ep) * 0.65})`;
+      ctx.beginPath();
+      ctx.arc(124 + Math.sin(time * 4 + e * 2) * 8 + ep * 18, 746 - ep * 22 + (e - 1) * 14, 2.2 * (1 - ep * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5d. Gentle warm steam wisps rising from Kitchen counter pots & cocoa
+    ctx.save();
+    for (let s = 0; s < 3; s++) {
+      const sp = (time * 0.42 + s * 0.33) % 1;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - sp) * 0.28})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const sx = 248 + s * 14 + Math.sin(time * 3 + s) * 4;
+      const sy = 88 - sp * 26;
+      ctx.arc(sx, sy, 4 + sp * 4, 0, Math.PI * 1.4);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // 6. Static Props
     for (const p of STATIC_PROPS) {
@@ -422,6 +458,29 @@
     glow.addColorStop(1, 'rgba(170, 212, 255, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(x - 10, y + h, w + 20, 65);
+    ctx.restore();
+  }
+
+  function drawDoorwayGarland(ctx, x1, y1, x2, y2, time) {
+    ctx.save();
+    ctx.strokeStyle = '#1b5e36';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    const bulbCols = ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff'];
+    const count = 6;
+    for (let i = 1; i < count; i++) {
+      const t = i / count;
+      const bx = x1 + (x2 - x1) * t;
+      const by = y1 + (y2 - y1) * t;
+      const on = Math.sin(time * 3.8 + i * 1.2) > -0.15;
+      ctx.fillStyle = on ? bulbCols[i % bulbCols.length] : '#2c3e33';
+      ctx.beginPath();
+      ctx.arc(bx, by, on ? 3.2 : 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

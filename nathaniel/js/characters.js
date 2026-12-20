@@ -5,7 +5,7 @@
   const CHAR_META = {
     nathaniel: { name: 'Nathaniel', tagBg: '#1d7a46', tagBorder: '#ffe27a', scale: 0.88 },
     daddy:     { name: 'Daddy',     tagBg: '#a62629', tagBorder: '#ffd24d', scale: 1.12 },
-    anika:     { name: 'Anika',     tagBg: '#9e2b58', tagBorder: '#ffc2d9', scale: 1.03 },
+    anika:     { name: 'Mummy',     tagBg: '#9e2b58', tagBorder: '#ffc2d9', scale: 1.03 },
     cioci:     { name: 'Cioci',     tagBg: '#156b59', tagBorder: '#9bf6df', scale: 1.04 },
     babci:     { name: 'Babci',     tagBg: '#6c3b7a', tagBorder: '#f0c4ff', scale: 0.98 },
   };
