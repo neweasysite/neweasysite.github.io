@@ -207,6 +207,45 @@
     return COVER_FURNITURE.find((c) => c.id === id) || null;
   }
 
+  function isCircleFree(x, y, radius) {
+    if (x < 40 + radius || x > WORLD_W - 40 - radius || y < 40 + radius || y > WORLD_H - 40 - radius) {
+      return false;
+    }
+    const solids = [...WALLS, ...STATIC_PROPS, ...COVER_FURNITURE];
+    for (const s of solids) {
+      if (circleIntersectsRect(x, y, radius, s.x, s.y, s.w, s.h)) return false;
+    }
+    return true;
+  }
+
+  function findDirectionalExit(cover, dirX, dirY, radius) {
+    const fallback = { x: cover.exitX, y: cover.exitY, angle: null, usedDefault: true };
+    const mag = Math.hypot(dirX || 0, dirY || 0);
+    if (mag < 0.15) return fallback;
+
+    const baseAngle = Math.atan2(dirY, dirX);
+    const cx = cover.x + cover.w / 2;
+    const cy = cover.y + cover.h / 2;
+    const halfW = cover.w / 2 + radius + 8;
+    const halfH = cover.h / 2 + radius + 8;
+
+    const offsets = [0, 0.26, -0.26]; // 0 deg, +15 deg, -15 deg
+    for (const off of offsets) {
+      const a = baseAngle + off;
+      const ux = Math.cos(a);
+      const uy = Math.sin(a);
+      const tx = Math.abs(ux) > 1e-4 ? halfW / Math.abs(ux) : Infinity;
+      const ty = Math.abs(uy) > 1e-4 ? halfH / Math.abs(uy) : Infinity;
+      const dist = Math.min(tx, ty);
+      const candX = cx + ux * dist;
+      const candY = cy + uy * dist;
+      if (isCircleFree(candX, candY, radius)) {
+        return { x: candX, y: candY, angle: a, usedDefault: false };
+      }
+    }
+    return fallback;
+  }
+
   function resolveMovement(x, y, dx, dy, radius, ignoreCoverId = null) {
     const solids = [
       ...WALLS,
@@ -477,8 +516,11 @@
         ctx.fillRect(cx + g.dx + g.w / 2 - 2, cy + g.dy, 4, g.h);
         ctx.fillRect(cx + g.dx, cy + g.dy + g.h / 2 - 2, g.w, 4);
       }
+      const lightsOff = !!global.GameMap.treeLightsOff;
       [56, 44, 32, 20].forEach((rad, i) => {
-        ctx.fillStyle = i % 2 === 0 ? '#145a32' : '#1e7a46';
+        ctx.fillStyle = lightsOff
+          ? (i % 2 === 0 ? '#0c361e' : '#124628')
+          : (i % 2 === 0 ? '#145a32' : '#1e7a46');
         ctx.beginPath();
         for (let a = 0; a < 12; a++) {
           const ang = (a / 12) * Math.PI * 2 + i * 0.25;
@@ -496,13 +538,13 @@
         const dist = 16 + (i % 3) * 12;
         const ox = cx + Math.cos(ang) * dist;
         const oy = cy + Math.sin(ang) * dist;
-        const bright = Math.sin(time * 4 + i * 1.3) > 0;
-        ctx.fillStyle = ornCols[i % ornCols.length];
+        const bright = !lightsOff && Math.sin(time * 4 + i * 1.3) > 0;
+        ctx.fillStyle = lightsOff ? '#2f3d34' : ornCols[i % ornCols.length];
         ctx.beginPath();
-        ctx.arc(ox, oy, bright ? 4.8 : 3.6, 0, Math.PI * 2);
+        ctx.arc(ox, oy, lightsOff ? 3.2 : (bright ? 4.8 : 3.6), 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = '#ffe566';
+      ctx.fillStyle = lightsOff ? '#5c5a44' : '#ffe566';
       ctx.beginPath();
       ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
       ctx.fill();
@@ -740,6 +782,7 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const l of LIGHTS) {
+      if (global.GameMap.treeLightsOff && l.x === 600 && l.y === 605) continue;
       const flick = l.flicker ? (Math.sin(time * 7 + l.x) * 0.04) : 0;
       const alpha = Math.max(0.05, l.intensity + flick);
       const grad = ctx.createRadialGradient(l.x, l.y, 10, l.x, l.y, l.r);
@@ -753,7 +796,179 @@
     ctx.restore();
   }
 
+  function drawPrankProps(ctx, pranks, activePrankId, time) {
+    ctx.save();
+    for (const p of pranks) {
+      const messed = p.state === 'messed';
+      if (p.id === 'sofa_clothes') {
+        if (!messed) {
+          // Neatly folded sweater & scarf on the sofa cushion
+          drawRoundedRect(ctx, 316, 796, 30, 18, 5);
+          ctx.fillStyle = '#e04f5f'; ctx.fill();
+          ctx.strokeStyle = '#7d1f2a'; ctx.lineWidth = 1.6; ctx.stroke();
+          drawRoundedRect(ctx, 350, 798, 26, 15, 5);
+          ctx.fillStyle = '#3b82f6'; ctx.fill();
+          ctx.strokeStyle = '#1e3a8a'; ctx.stroke();
+        } else {
+          // Clothes tossed messily across the living-room rug in front of the sofa!
+          ctx.save();
+          ctx.translate(316, 756); ctx.rotate(-0.32);
+          drawRoundedRect(ctx, -18, -10, 36, 20, 6);
+          ctx.fillStyle = '#e04f5f'; ctx.fill();
+          ctx.strokeStyle = '#7d1f2a'; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.restore();
+          ctx.save();
+          ctx.translate(362, 746); ctx.rotate(0.45);
+          drawRoundedRect(ctx, -16, -9, 32, 18, 6);
+          ctx.fillStyle = '#3b82f6'; ctx.fill();
+          ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.restore();
+          ctx.save();
+          ctx.translate(388, 766); ctx.rotate(-0.6);
+          drawRoundedRect(ctx, -12, -5, 24, 10, 4);
+          ctx.fillStyle = '#facc15'; ctx.fill();
+          ctx.restore();
+        }
+      } else if (p.id === 'kitchen_pots') {
+        if (!messed) {
+          // Two shiny pots neatly lined up on the kitchen counter
+          [232, 272].forEach((px) => {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.arc(px, 84, 13, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#64748b';
+            ctx.beginPath(); ctx.arc(px, 84, 4, 0, Math.PI * 2); ctx.fill();
+          });
+        } else {
+          // Pots knocked crooked / scattered on kitchen floor & counter edge!
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath(); ctx.arc(224, 132, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath(); ctx.arc(276, 142, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#334155'; ctx.stroke();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath(); ctx.ellipse(252, 128, 12, 6, 0.35, 0, Math.PI * 2); ctx.fill();
+          ctx.stroke();
+        }
+      } else if (p.id === 'tree_lights') {
+        if (messed) {
+          // Dangling unplugged cord + bold red "🔌 OFF!" badge by the tree
+          ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(570, 646); ctx.quadraticCurveTo(552, 668, 536, 664); ctx.stroke();
+          ctx.fillStyle = '#ef4444';
+          drawRoundedRect(ctx, 514, 654, 48, 20, 9); ctx.fill();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.font = '800 10px Nunito, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('🔌 OFF!', 538, 664.5);
+        }
+      } else if (p.id === 'living_gifts') {
+        if (!messed) {
+          // Neat festive gifts tucked beside presents pile
+          ctx.fillStyle = '#ec4899'; ctx.fillRect(512, 858, 20, 18);
+          ctx.fillStyle = '#fde047'; ctx.fillRect(520, 858, 4, 18);
+          ctx.fillStyle = '#06b6d4'; ctx.fillRect(514, 882, 18, 16);
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(521, 882, 4, 16);
+        } else {
+          // Presents scattered crookedly across the floor!
+          ctx.save(); ctx.translate(486, 846); ctx.rotate(-0.42);
+          ctx.fillStyle = '#ec4899'; ctx.fillRect(-10, -9, 20, 18);
+          ctx.fillStyle = '#fde047'; ctx.fillRect(-2, -9, 4, 18);
+          ctx.restore();
+          ctx.save(); ctx.translate(502, 905); ctx.rotate(0.5);
+          ctx.fillStyle = '#06b6d4'; ctx.fillRect(-9, -8, 18, 16);
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(-2, -8, 4, 16);
+          ctx.restore();
+          ctx.save(); ctx.translate(474, 882); ctx.rotate(-0.2);
+          ctx.fillStyle = '#f97316'; ctx.fillRect(-8, -8, 16, 16);
+          ctx.fillStyle = '#fef08a'; ctx.fillRect(-2, -8, 4, 16);
+          ctx.restore();
+        }
+      }
+
+      // Floating "😈 PRANK" prompt above clean in-range prop!
+      if (p.id === activePrankId && !messed && p.cooldown <= 0) {
+        const bob = Math.sin(time * 6) * 2.5;
+        const txt = p.icon + ' PRANK';
+        ctx.font = '800 10.5px Nunito, sans-serif';
+        const tw = ctx.measureText(txt).width + 14;
+        const bx = p.x;
+        const by = p.y - 26 + bob;
+        ctx.fillStyle = 'rgba(138, 43, 226, 0.94)';
+        ctx.strokeStyle = '#ffe47a';
+        ctx.lineWidth = 1.6;
+        drawRoundedRect(ctx, bx - tw / 2, by - 10, tw, 20, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, bx, by + 0.5);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawSweetsBowls(ctx, bowls, activeBowlId, time) {
+    ctx.save();
+    for (const b of bowls) {
+      const ready = b.cooldown <= 0;
+      // Glass candy bowl rim + warm shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y + 5, 18, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = ready ? '#fff5f8' : '#cbd5e1';
+      ctx.strokeStyle = ready ? '#ff4da6' : '#64748b';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y, 17, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Colorful wrapped candies inside the bowl!
+      if (ready) {
+        const candies = [
+          { dx: -6, dy: -3, c: '#ef4444' },
+          { dx: 5,  dy: -4, c: '#facc15' },
+          { dx: 0,  dy: 3,  c: '#22c55e' },
+          { dx: -5, dy: 4,  c: '#ec4899' },
+          { dx: 6,  dy: 3,  c: '#38bdf8' },
+        ];
+        for (const c of candies) {
+          ctx.fillStyle = c.c;
+          ctx.beginPath();
+          ctx.arc(b.x + c.dx, b.y + c.dy, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (b.id === activeBowlId && ready) {
+        const bob = Math.sin(time * 6) * 2.5;
+        const txt = '🍬 SWEETS';
+        ctx.font = '800 10.5px Nunito, sans-serif';
+        const tw = ctx.measureText(txt).width + 14;
+        const bx = b.x;
+        const by = b.y - 24 + bob;
+        ctx.fillStyle = 'rgba(225, 48, 138, 0.95)';
+        ctx.strokeStyle = '#fff099';
+        ctx.lineWidth = 1.6;
+        drawRoundedRect(ctx, bx - tw / 2, by - 10, tw, 20, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, bx, by + 0.5);
+      }
+    }
+    ctx.restore();
+  }
+
   global.GameMap = {
+    treeLightsOff: false,
     WORLD_W,
     WORLD_H,
     ROOMS,
@@ -766,11 +981,15 @@
     getRoomLabel,
     findNearestCover,
     getCoverById,
+    isCircleFree,
+    findDirectionalExit,
     resolveMovement,
     hasLineOfSight,
     drawHouseFloorAndWalls,
     drawFurnitureItem,
     drawWarmLighting,
+    drawPrankProps,
+    drawSweetsBowls,
     drawRoundedRect,
   };
 })(window);

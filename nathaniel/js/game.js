@@ -33,6 +33,9 @@
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnMenuEnd = document.getElementById('btn-menu-end');
 
+  const btnPrank = document.getElementById('btn-prank');
+  const prankIconEl = document.getElementById('prank-icon');
+  const prankTextEl = document.getElementById('prank-text');
   const btnTiptoe = document.getElementById('btn-tiptoe');
   const tiptoeSubEl = document.getElementById('tiptoe-sub');
   const btnHide = document.getElementById('btn-hide');
@@ -182,6 +185,52 @@
   let bonusChampion = false;
   let miniGameActive = false;
   let unlockedMiniGames = { euro_rain: false, gift_rush: false };
+  function createPranks() {
+    return [
+      {
+        id: 'sofa_clothes', room: 'living', icon: '👕', sfx: 'clothes',
+        btnLabel: 'TOSS CLOTHES',
+        x: 342, y: 780, standX: 342, standY: 735, standFacing: Math.PI / 2,
+        angryText: '😤 Clothes on the floor?!',
+        tidyText: '👕 Putting clothes back!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+      {
+        id: 'kitchen_pots', room: 'kitchen', icon: '🍳', sfx: 'pots',
+        btnLabel: 'MOVE POTS',
+        x: 255, y: 138, standX: 255, standY: 164, standFacing: -Math.PI / 2,
+        angryText: '😤 Who moved my pots?!',
+        tidyText: '🍳 Tidying the pots!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+      {
+        id: 'tree_lights', room: 'living', icon: '🔌', sfx: 'tree',
+        btnLabel: 'UNPLUG TREE',
+        x: 545, y: 655, standX: 515, standY: 645, standFacing: -0.25,
+        angryText: '😤 The tree lights are off!',
+        tidyText: '🎄 Plugging lights back in!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+      {
+        id: 'living_gifts', room: 'living', icon: '🎁', sfx: 'gifts',
+        btnLabel: 'SCATTER GIFTS',
+        x: 515, y: 870, standX: 486, standY: 870, standFacing: 0,
+        angryText: '😤 Hey! The presents!',
+        tidyText: '🎁 Stacking presents!',
+        state: 'clean', cooldown: 0, fixerNpcId: null,
+      },
+    ];
+  }
+
+  function createSweetsBowls() {
+    return [
+      { id: 'hallway_sweets', room: 'hallway', label: "Cioci's Sweets", x: 1312, y: 292, cooldown: 0 },
+      { id: 'kitchen_sweets', room: 'kitchen', label: 'Table Sweets',   x: 348,  y: 288, cooldown: 0 },
+    ];
+  }
+
+  let sweetsBowls = createSweetsBowls();
+  let pranks = createPranks();
   let noiseRings = [];
   const SNEAKY_COOLDOWN_SEC = 24;
   const SNEAKY_CHANCE = 0.28;
@@ -198,6 +247,9 @@
     hidingCoverId: null,
     tiptoeToggle: false,
     isTiptoe: false,
+    stealingBowlId: null,
+    stealTimer: 0,
+    sugarRushTimer: 0,
     exitHoldTimer: 0,
     listeningToNpcId: null,
     hugTimer: 0,
@@ -216,6 +268,12 @@
   let npcs = [];
   let particles = [];
     noiseRings = [];
+    pranks = createPranks();
+    sweetsBowls = createSweetsBowls();
+    player.stealingBowlId = null;
+    player.stealTimer = 0;
+    player.sugarRushTimer = 0;
+    global.GameMap.treeLightsOff = false;
     player.tiptoeToggle = false;
     player.isTiptoe = false;
     bonusChampion = false;
@@ -265,6 +323,9 @@
         glanceCooldown: 4.5 + Math.random() * 2.5,
         glanceTimer: 0,
         glanceOffset: 0,
+        fixingPrankId: null,
+        fixingTimer: 0,
+        isProvoked: false,
         bubbleText: '',
         bubbleTimer: 0,
         bubbleStyle: 'normal',
@@ -359,7 +420,21 @@
     return true;
   }
 
-  function exitCover() {
+  function getHeldDirection() {
+    let dx = 0;
+    let dy = 0;
+    if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+    if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+    if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+    if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+    if (joy.active && Math.hypot(joy.dx, joy.dy) > 0.15) {
+      dx = joy.dx;
+      dy = joy.dy;
+    }
+    return { dx, dy };
+  }
+
+  function exitCover(forcedDx, forcedDy) {
     if (!player.hidingCoverId) return;
     const cover = global.GameMap.getCoverById(player.hidingCoverId);
     player.hidingCoverId = null;
@@ -372,8 +447,15 @@
       player.bubbleTimer = 0;
     }
     if (cover) {
-      player.x = cover.exitX;
-      player.y = cover.exitY;
+      const held = (typeof forcedDx === 'number' && typeof forcedDy === 'number')
+        ? { dx: forcedDx, dy: forcedDy }
+        : getHeldDirection();
+      const out = global.GameMap.findDirectionalExit(cover, held.dx, held.dy, player.r);
+      player.x = out.x;
+      player.y = out.y;
+      if (!out.usedDefault && out.angle !== null) {
+        player.facing = out.angle;
+      }
     }
   }
 
@@ -642,6 +724,96 @@
     }
   }
 
+  function spawnBurst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.4;
+      const spd = 45 + Math.random() * 75;
+      particles.push({
+        type: 'spark',
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 20,
+        color,
+        size: 3 + Math.random() * 3,
+        life: 0.65,
+        maxLife: 0.65,
+      });
+    }
+  }
+
+  function spawnFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 1.6, maxLife: 1.6 });
+  }
+
+  function findNearestSweetsBowl() {
+    if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null;
+    let best = null;
+    let bestD = 115;
+    for (const b of sweetsBowls) {
+      if (b.cooldown > 0) continue;
+      const d = Math.hypot(b.x - player.x, b.y - player.y);
+      if (d < bestD) {
+        bestD = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  function startStealingSweets(forcedBowlId) {
+    if (gameState !== 'playing') return false;
+    const b = forcedBowlId ? sweetsBowls.find((it) => it.id === forcedBowlId) : findNearestSweetsBowl();
+    if (!b || b.cooldown > 0) return false;
+    audio.unlock();
+    player.stealingBowlId = b.id;
+    player.stealTimer = 0;
+    player.bubbleText = '🍬 Sneaking sweets...';
+    player.bubbleTimer = 1.6;
+    player.bubbleStyle = 'normal';
+    return true;
+  }
+
+  function triggerContextualAction() {
+    const bowl = findNearestSweetsBowl();
+    if (bowl) return startStealingSweets(bowl.id);
+    return triggerPrank();
+  }
+
+  function findNearestPrank() {
+    if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null;
+    let best = null;
+    let bestD = 115;
+    for (const p of pranks) {
+      if (p.state !== 'clean' || p.cooldown > 0) continue;
+      const d = Math.hypot(p.x - player.x, p.y - player.y);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  function triggerPrank(forcedPrankId) {
+    if (gameState !== 'playing') return false;
+    const p = forcedPrankId ? pranks.find((it) => it.id === forcedPrankId) : findNearestPrank();
+    if (!p || p.state !== 'clean' || p.cooldown > 0) return false;
+    audio.unlock();
+    p.state = 'messed';
+    p.fixerNpcId = null;
+    if (p.id === 'tree_lights') {
+      global.GameMap.treeLightsOff = true;
+    }
+    audio.sfxPrank(p.sfx);
+    spawnBurst(p.x, p.y, '#c084fc', 12);
+    player.bubbleText = p.icon + ' Hehe!';
+    player.bubbleTimer = 1.4;
+    player.bubbleStyle = 'normal';
+    showToast(`😈 ${p.btnLabel}!`);
+    updateHudUI();
+    return true;
+  }
+
   function triggerKurdeEvent(npc, forcedLineIdx) {
     if (!player.hidingCoverId) return; // HARD RULE: Daddy & Anika NEVER curse unless Nathaniel is hidden!
     const line = npc.id === 'anika'
@@ -720,7 +892,32 @@
       stealthTextEl.textContent = 'IN THE OPEN';
     }
 
-    if (btnTiptoe) {
+    if (btnPrank) {
+      const nearBowl = gameState === 'playing' ? findNearestSweetsBowl() : null;
+      const nearP = gameState === 'playing' ? findNearestPrank() : null;
+      if (nearBowl) {
+        btnPrank.classList.remove('hidden-prank');
+        btnPrank.classList.add('sweets-mode');
+        prankIconEl.textContent = '🍬';
+        prankTextEl.textContent = 'STEAL SWEETS!';
+      } else if (nearP) {
+        btnPrank.classList.remove('hidden-prank', 'sweets-mode');
+        prankIconEl.textContent = nearP.icon;
+        prankTextEl.textContent = nearP.btnLabel;
+      } else {
+        btnPrank.classList.add('hidden-prank');
+        btnPrank.classList.remove('sweets-mode');
+      }
+    }
+
+    if (btnPrank) {
+    btnPrank.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      triggerContextualAction();
+    });
+  }
+
+  if (btnTiptoe) {
       btnTiptoe.classList.toggle('active', player.tiptoeToggle);
       btnTiptoe.setAttribute('aria-pressed', String(player.tiptoeToggle));
       tiptoeSubEl.textContent = player.tiptoeToggle ? 'ON' : 'OFF';
@@ -864,7 +1061,9 @@
           const gentleJoy = joy.active && mag < 0.58;
           const ctrlHeld = !!(keys['ControlLeft'] || keys['ControlRight']);
           player.isTiptoe = player.tiptoeToggle || ctrlHeld || gentleJoy;
-          const speed = player.hugTimer > 0 ? 75 : (player.isTiptoe ? 110 : 210);
+          if (player.stealingBowlId) { player.stealingBowlId = null; player.stealTimer = 0; }
+          const rushMul = player.sugarRushTimer > 0 ? 1.32 : 1.0;
+          const speed = player.hugTimer > 0 ? 75 : ((player.isTiptoe ? 110 : 210) * rushMul);
           const res = global.GameMap.resolveMovement(
             player.x, player.y,
             normX * speed * dt,
@@ -898,6 +1097,76 @@
     // 2. Update Family NPCs (Living House Multi-Room Itineraries!)
     player.listeningToNpcId = null;
 
+    for (const b of sweetsBowls) {
+      if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+    }
+    if (player.sugarRushTimer > 0) {
+      player.sugarRushTimer = Math.max(0, player.sugarRushTimer - dt);
+      if (Math.random() < 0.35) spawnBurst(player.x, player.y + 10, '#ff66b2', 1);
+    }
+    if (player.stealingBowlId) {
+      const bowl = sweetsBowls.find((it) => it.id === player.stealingBowlId);
+      if (!bowl || bowl.cooldown > 0 || player.hidingCoverId) {
+        player.stealingBowlId = null;
+        player.stealTimer = 0;
+      } else {
+        // Check if ANY adult is in the same room OR within 260px with line of sight!
+        const pRoom = global.GameMap.getRoomAt(player.x, player.y);
+        let witness = null;
+        for (const n of npcs) {
+          const nRoom = global.GameMap.getRoomAt(n.x, n.y);
+          const d = Math.hypot(n.x - player.x, n.y - player.y);
+          const los = global.GameMap.hasLineOfSight(n.x, n.y, player.x, player.y);
+          if ((nRoom === pRoom && los) || (d <= 260 && los)) {
+            witness = n;
+            break;
+          }
+        }
+        if (witness) {
+          // CAUGHT STEALING SWEETS! Lose €1 & adult says "Give me back one euro!"
+          player.stealingBowlId = null;
+          player.stealTimer = 0;
+          bowl.cooldown = 6.0;
+          euros = Math.max(0, euros - 1);
+          combo = 0;
+          witness.facing = Math.atan2(player.y - witness.y, player.x - witness.x);
+          witness.bubbleText = 'Give me back one euro!';
+          witness.bubbleTimer = 2.6;
+          witness.bubbleStyle = 'kurde';
+          witness.spotCooldown = 3.2;
+          player.invulnTimer = 2.2;
+          audio.speak(witness.id + '_giveback', true);
+          spawnFloatingText(player.x, player.y - 34, '-€1 CAUGHT!', '#ff4d6d');
+          spawnBurst(player.x, player.y, '#ff4d6d', 14);
+          showToast('🍬 Caught stealing sweets! -€1');
+          updateHudUI();
+        } else {
+          player.stealTimer += dt;
+          if (player.stealTimer >= 1.4) {
+            // SUCCESSFUL STEAL! +€1 + 5s Sugar Rush!
+            player.stealingBowlId = null;
+            player.stealTimer = 0;
+            bowl.cooldown = 12.0;
+            euros += 1;
+            player.sugarRushTimer = 5.0;
+            player.bubbleText = 'Yummy! +€1 🍬';
+            player.bubbleTimer = 1.8;
+            player.bubbleStyle = 'normal';
+            audio.sfxCoin(true);
+            spawnFloatingText(player.x, player.y - 34, '+€1 🍬', '#ffd93d');
+            spawnBurst(bowl.x, bowl.y, '#ff66b2', 14);
+            showToast('🍬 Sugar Rush! +€1');
+            checkMiniGameUnlocks();
+            updateHudUI();
+          }
+        }
+      }
+    }
+
+    for (const p of pranks) {
+      if (p.cooldown > 0) p.cooldown = Math.max(0, p.cooldown - dt);
+    }
+
     for (const npc of npcs) {
       if (npc.bubbleTimer > 0) npc.bubbleTimer -= dt;
       if (npc.pounceCooldown > 0) npc.pounceCooldown -= dt;
@@ -913,7 +1182,72 @@
         }
       }
 
-      if (npc.investigateTimer > 0) {
+      // === PRANK DETECTION & TIDYING / PROVOCATION ===
+      if (!npc.fixingPrankId && npc.kurdeTimer <= 0 && npc.pounceCooldown <= 0) {
+        const npcRoom = global.GameMap.getRoomAt(npc.x, npc.y);
+        for (const p of pranks) {
+          if (p.state === 'messed' && !p.fixerNpcId) {
+            const distP = Math.hypot(p.x - npc.x, p.y - npc.y);
+            if (p.room === npcRoom || distP <= 320) {
+              p.fixerNpcId = npc.id;
+              npc.fixingPrankId = p.id;
+              npc.fixingTimer = 0;
+              npc.isProvoked = npc.canCurse;
+              npc.investigateTimer = 0;
+              npc.busyTimer = 0;
+              npc.isWorking = false;
+              npc.waypoints = [{ x: p.standX, y: p.standY }];
+              npc.targetFacing = p.standFacing;
+              npc.taskLabel = p.tidyText;
+              if (npc.canCurse) {
+                npc.bubbleText = p.angryText;
+                npc.bubbleTimer = 2.4;
+                npc.bubbleStyle = 'normal';
+              } else {
+                npc.bubbleText = npc.id === 'babci'
+                  ? 'Oh dear, let Babci tidy this up!'
+                  : 'Oh Nathaniel, what a cheeky mess!';
+                npc.bubbleTimer = 2.6;
+                npc.bubbleStyle = 'normal';
+                audio.speak(npc.id === 'babci' ? 'babci_tidy' : 'cioci_tidy', false);
+              }
+              break;
+            }
+          }
+        }
+      }
+
+      if (npc.fixingPrankId) {
+        const fp = pranks.find((it) => it.id === npc.fixingPrankId);
+        if (!fp || fp.state !== 'messed') {
+          npc.fixingPrankId = null;
+          npc.fixingTimer = 0;
+          npc.isProvoked = false;
+        } else {
+          const dStand = Math.hypot(fp.standX - npc.x, fp.standY - npc.y);
+          if (dStand <= 26) {
+            npc.waypoints = [];
+            npc.isWorking = true;
+            npc.facing = lerpAngle(npc.facing, fp.standFacing, dt * 7);
+            npc.fixingTimer += dt;
+            if (npc.fixingTimer >= 4.5 && npc.kurdeTimer <= 0) {
+              fp.state = 'clean';
+              fp.fixerNpcId = null;
+              fp.cooldown = 8.0;
+              if (fp.id === 'tree_lights') global.GameMap.treeLightsOff = false;
+              npc.fixingPrankId = null;
+              npc.fixingTimer = 0;
+              npc.isProvoked = false;
+              npc.isWorking = false;
+              advanceNpcItinerary(npc, false);
+            }
+          }
+        }
+      }
+
+      if (npc.fixingPrankId && npc.isWorking) {
+        // Stay facing prop while tidying/fixing!
+      } else if (npc.investigateTimer > 0) {
         npc.investigateTimer -= dt;
         // Turn toward heard footsteps & gently scan left-right (+/- 35 deg)!
         const scanOffset = Math.sin(elapsed * 4.5) * 0.58;
@@ -1008,7 +1342,7 @@
           const sameRoom = global.GameMap.getRoomAt(player.x, player.y) === global.GameMap.getRoomAt(npc.x, npc.y);
           if ((sameRoom && distToPlayer < 330) || distToPlayer < 245) {
             player.listeningToNpcId = npc.id;
-            npc.eavesdropTime += dt;
+            npc.eavesdropTime += dt * (npc.isProvoked ? 2.5 : 1.0);
 
             if (!npc.setupSaid && npc.eavesdropTime >= npc.eavesdropThreshold - 1.1) {
               npc.setupSaid = true;
@@ -1170,6 +1504,9 @@
     global.GameMap.drawHouseFloorAndWalls(ctx, elapsed, dt);
 
     // Draw expanding footstep sound-wave rings!
+    const nearPrank = gameState === 'playing' ? findNearestPrank() : null;
+    global.GameMap.drawPrankProps(ctx, pranks, nearPrank ? nearPrank.id : null, elapsed);
+
     for (const nr of noiseRings) {
       ctx.save();
       const alpha = Math.max(0, (nr.life / nr.maxLife) * 0.65);
@@ -1267,6 +1604,8 @@
       }
     }
 
+    const nearBowlDraw = gameState === 'playing' ? findNearestSweetsBowl() : null;
+    global.GameMap.drawSweetsBowls(ctx, sweetsBowls, nearBowlDraw ? nearBowlDraw.id : null, elapsed);
     global.GameMap.drawWarmLighting(ctx, elapsed);
 
     for (const p of particles) {
@@ -1329,7 +1668,21 @@
     ctx.restore();
 
     if (gameState === 'playing') {
-      drawOffscreenKurdeIndicators(ctx, cx, cy, vw, vh);
+      if (player.stealingBowlId) {
+      const frac = Math.min(1, player.stealTimer / 1.4);
+      const bx = player.x - 36;
+      const by = player.y - 46;
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 12, 28, 0.85)';
+      ctx.fillRect(bx, by, 72, 10);
+      ctx.fillStyle = '#ff5ca8';
+      ctx.fillRect(bx + 1.5, by + 1.5, (72 - 3) * frac, 7);
+      ctx.strokeStyle = '#fff099';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(bx, by, 72, 10);
+      ctx.restore();
+    }
+    drawOffscreenKurdeIndicators(ctx, cx, cy, vw, vh);
     }
   }
 
@@ -1462,6 +1815,8 @@
       } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyH') {
         e.preventDefault();
         toggleCoverAction();
+      } else if (e.code === 'KeyF' || e.code === 'KeyQ') {
+        triggerContextualAction();
       } else if (e.code === 'KeyC') {
         player.tiptoeToggle = !player.tiptoeToggle;
         updateHudUI();
@@ -1645,7 +2000,7 @@
       playerHiding: !!player.hidingCoverId,
     }),
     triggerSneakyLineNow: () => maybePlaySneakyLine(true),
-    exitCoverNow: () => exitCover(),
+    exitCoverNow: (dx, dy) => exitCover(dx, dy),
     setTiptoe: (on) => { player.tiptoeToggle = !!on; player.isTiptoe = !!on; updateHudUI(); },
     emitNoiseNow: () => emitFootstepNoise(player.x, player.y),
     getNpcInvestigate: (id) => {
@@ -1672,6 +2027,12 @@
       miniGames.close(bonus, true);
     },
     isMiniGameActive: () => miniGameActive,
+    getPranks: () => pranks.map((p) => ({ id: p.id, state: p.state, cooldown: Number(p.cooldown.toFixed(1)), fixerNpcId: p.fixerNpcId })),
+    triggerPrankNow: (id) => triggerPrank(id),
+    isTreeLightsOff: () => !!global.GameMap.treeLightsOff,
+    getSweetsBowls: () => sweetsBowls.map((b) => ({ id: b.id, room: b.room, x: b.x, y: b.y, cooldown: Number(b.cooldown.toFixed(1)) })),
+    startStealSweetsNow: (id) => startStealingSweets(id),
+    getSugarRush: () => Number(player.sugarRushTimer.toFixed(2)),
     getHideStatus: () => {
       const s = getHideStatus();
       return { canAct: s.canAct, mode: s.mode, coverId: s.cover ? s.cover.id : null, seenBy: s.seenBy ? s.seenBy.id : null };

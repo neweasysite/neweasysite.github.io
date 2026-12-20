@@ -856,3 +856,50 @@ html, body {
   background: #0e2238;
   touch-action: none;
 }
+
+
+/* ==================== v1.4.0 CONTEXTUAL PRANK BUTTON ==================== */
+.action-buttons {
+  position: relative;
+}
+
+.prank-btn {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% + 10px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 2px solid #ffe47a;
+  background: linear-gradient(135deg, #8e3bff, #c92678);
+  color: #fffef5;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  box-shadow: 0 0 18px rgba(176, 66, 255, 0.75), 0 6px 14px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.14s ease, opacity 0.18s ease;
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.prank-btn:active {
+  transform: scale(0.94);
+}
+
+.prank-btn.hidden-prank {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px) scale(0.92);
+}
+
+.prank-btn.sweets-mode {
+  background: linear-gradient(135deg, #ff4da6, #ff9636);
+  border-color: #fff099;
+  box-shadow: 0 0 18px rgba(255, 77, 166, 0.8), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
