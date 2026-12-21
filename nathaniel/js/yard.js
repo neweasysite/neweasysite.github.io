@@ -1,9 +1,9 @@
-// Winter Yard (v2.0.4, layout from Kamil's sketch): porch, bronze Audi, Kajtek & Shrek pens, frozen pool, washing lines,
+// Winter Yard (v2.0.5, layout from Kamil's sketch): porch, bronze Audi, Kajtek & Shrek pens, frozen pool, washing lines,
 // tree-lined road with wild boars, sword fight, energy bar with auto-run home, Barn with 2 bear traps.
 (function (global) {
   'use strict';
   const W = 1500, H = 1100;
-  // v2.0.4: layout 1:1 from Kamil's sketch - DOM along the BOTTOM, flat porch at its right end (open to the LEFT, NO steps),
+  // v2.0.5: layout 1:1 from Kamil's sketch - DOM along the BOTTOM, flat porch at its right end (open to the LEFT, NO steps),
   // STODOLA on the right, AUDI in front of DOM, KAJTEK top-right, SHREK top-centre-left + 4 pines, clotheslines far left,
   // diagonal pine-lined forest road in the top-left corner.
   const DOOR = { x: 1180, y: 830 };
@@ -12,7 +12,7 @@
     { x: 500, y: 850, w: 740, h: 250, kind: 'house' },
     { x: 1236, y: 762, w: 10, h: 92 },               // porch right rail
     { x: 1110, y: 762, w: 136, h: 8 },               // porch top rail (flat porch, open to the LEFT, no steps)
-    { x: 610, y: 560, w: 176, h: 78, kind: 'audi' }, // v2.0.4: bronze Audi parked higher, starting the gravel road
+    { x: 782, y: 642, w: 176, h: 78, kind: 'audi' }, // v2.0.5: Audi centred on DOM, a bit lower, beside the curved driveway
     { x: 1270, y: 20, w: 212, h: 222, kind: 'pen' }, // Kajtek (top-right)
     { x: 740, y: 20, w: 212, h: 222, kind: 'pen' },  // Shrek (top, left of Kajtek)
     { x: 1310, y: 440, w: 172, h: 220, kind: 'barn' }, // Stodola (right edge)
@@ -32,7 +32,7 @@
     const px = RC.x + RU.x * tA + RN.x * off, py = RC.y + RU.y * tA + RN.y * off;
     if (px > 34 && px < 600 && py > 62 && py < 640) PINES.push({ x: px, y: py });
   }
-    for (let vy = 70, k = 0; vy <= 540; vy += 52, k++) PINES.push({ x: 660 + (k & 1) * 18, y: vy }); // v2.0.4: pines from the top edge (no vertical road)
+    for (let vy = 70, k = 0; vy <= 500; vy += 52, k++) PINES.push({ x: 660 + (k & 1) * 18, y: vy }); // v2.0.5: pines from the top edge (no vertical road)
   PINES.sort((a, b) => a.y - b.y);
 
   function circRect(cx, cy, r, s) {
@@ -69,7 +69,7 @@
       this.energy = 100;
       this.invuln = 0;
       this.hasSword = false;
-      this.sword = { x: 880, y: 720, onGround: true };
+      this.sword = { x: 640, y: 520, onGround: true };
       this.swing = 0;
       this.fleeing = false;
       this.fleePts = [];
@@ -249,7 +249,7 @@
         else {
           b.t -= dt;
           if (b.t <= 0) { const a = Math.random() * Math.PI * 2; b.vx = Math.cos(a); b.vy = Math.sin(a); b.t = 1 + Math.random() * 2; }
-          // v2.0.4: stay on the diagonal forest road
+          // v2.0.5: stay on the diagonal forest road
           const ox = b.x - RC.x, oy = b.y - RC.y, al = ox * RU.x + oy * RU.y, pe = ox * RN.x + oy * RN.y;
           const vn = b.vx * RN.x + b.vy * RN.y, vu = b.vx * RU.x + b.vy * RU.y;
           if ((pe > 34 && vn > 0) || (pe < -34 && vn < 0)) { b.vx -= 2 * vn * RN.x; b.vy -= 2 * vn * RN.y; }
@@ -318,12 +318,22 @@
       // diagonal forest road into the top-left corner (pines drawn along BOTH edges)
       ctx.save(); ctx.translate(RC.x, RC.y); ctx.rotate(Math.PI / 4);
       ctx.fillStyle = '#e2e8ee'; ctx.fillRect(-440, -ROAD_HALF - 12, 880, 2 * ROAD_HALF + 24);
-      ctx.fillStyle = '#9c8b74'; ctx.fillRect(-440, -ROAD_HALF, 880, 2 * ROAD_HALF); // v2.0.4: gravel (szuter), no markings
+      ctx.fillStyle = '#9c8b74'; ctx.fillRect(-440, -ROAD_HALF, 880, 2 * ROAD_HALF); // v2.0.5: gravel (szuter), no markings
       for (let i = 0; i < 260; i++) { const gx = -440 + ((i * 97) % 880), gy = -ROAD_HALF + 4 + ((i * 53) % (2 * ROAD_HALF - 8));
         ctx.fillStyle = i % 3 === 0 ? '#7a6b58' : (i % 3 === 1 ? '#b5a68f' : '#6d6253'); ctx.beginPath(); ctx.arc(gx, gy, 1.5 + (i % 3), 0, 7); ctx.fill(); }
       ctx.fillStyle = 'rgba(245,249,253,0.75)';
       for (let i = 0; i < 18; i++) { ctx.beginPath(); ctx.ellipse(-420 + ((i * 131) % 860), ((i * 29) % 90) - 45, 6 + (i % 4) * 3, 4 + (i % 3) * 2, i * 0.9, 0, 7); ctx.fill(); }
       ctx.restore();
+      // v2.0.5: curved gravel driveway: diagonal road end -> sweeps past Audi -> porch, with a branch up to the barn
+      const drive = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(560, 560); ctx.bezierCurveTo(640, 640, 690, 770, 870, 770); ctx.quadraticCurveTo(1010, 770, 1100, 800); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(1000, 772); ctx.bezierCurveTo(1150, 760, 1270, 720, 1284, 600); ctx.stroke(); };
+      drive(2 * ROAD_HALF + 24, '#e2e8ee'); drive(2 * ROAD_HALF - 20, '#9c8b74');
+      for (let i = 0; i < 160; i++) { const t = (i * 0.618) % 1, u = 1 - t;
+        const gx = u*u*u*560 + 3*u*u*t*640 + 3*u*t*t*690 + t*t*t*870 + ((i * 37) % 60) - 30, gy = u*u*u*560 + 3*u*u*t*640 + 3*u*t*t*770 + t*t*t*770 + ((i * 53) % 50) - 25;
+        ctx.fillStyle = i % 3 === 0 ? '#7a6b58' : (i % 3 === 1 ? '#b5a68f' : '#6d6253'); ctx.beginPath(); ctx.arc(gx, gy, 1.5 + (i % 3), 0, 7); ctx.fill(); }
+      ctx.fillStyle = 'rgba(245,249,253,0.75)';
+      for (let i = 0; i < 10; i++) { ctx.beginPath(); ctx.ellipse(900 + i * 38, 770 + ((i * 29) % 20) - 10, 7, 4, i, 0, 7); ctx.fill(); }
       // short fence divider left of DOM + clotheslines just past it
       ctx.fillStyle = '#7a5230'; ctx.fillRect(290, 846, 210, 5);
       for (let fx = 290; fx <= 500; fx += 30) ctx.fillRect(fx - 2, 838, 5, 20);
@@ -417,7 +427,7 @@
       if (this.fleeing) { ctx.fillStyle = '#ffe866'; ctx.font = '900 20px sans-serif'; ctx.fillText('🏃 RUN HOME!', vw / 2, by + 66); }
     }
     _door(ctx, cx, top, t) {
-      // v2.0.4: the same oak door as inside: wooden frame cut into the wall, 2 panels, brass knob, doormat, warm porch lamp
+      // v2.0.5: the same oak door as inside: wooden frame cut into the wall, 2 panels, brass knob, doormat, warm porch lamp
       ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - 31, top - 2, 62, 68);
       ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 25, top + 2, 50, 64);
       ctx.strokeStyle = '#5e3a1b'; ctx.lineWidth = 2;

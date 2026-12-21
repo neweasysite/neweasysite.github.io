@@ -1,4 +1,4 @@
-// Animals (v2.0.4): shared 4-directional quadruped renderer (dog, cat, boar) with real animated trotting legs.
+// Animals (v2.0.5): shared 4-directional quadruped renderer (dog, cat, boar) with real animated trotting legs.
 // draw(ctx, a): a = { kind, pal, dir:'left'|'right'|'up'|'down', ph (walk phase), moving, t (time), wag (tail speed) }
 // Drawn around the ground-ish centre (0,0) of the current transform; the caller translates to the animal.
 (function (global) {

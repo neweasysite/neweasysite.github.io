@@ -71,7 +71,7 @@
   // ===== v2.0.0: Winter Yard, house pets, kurde lock =====
   const yard = new global.WinterYard(audio);
   const housePets = new global.HousePets();
-  const HOUSE_DOOR = { x: 1408, y: 195 }; // v2.0.4: real door in the hallway's east wall
+  const HOUSE_DOOR = { x: 1408, y: 195 }; // v2.0.5: real door in the hallway's east wall
   const roomKurdeLock = {};
   yard.onExit = () => {
     player.x = 1398; player.y = 195; player.facing = Math.PI;
