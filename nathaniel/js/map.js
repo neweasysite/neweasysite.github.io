@@ -101,8 +101,8 @@
     },
     {
       id: 'curtain_hall', type: 'curtain', room: 'hallway', label: 'Behind Curtain', icon: '🪟',
-      x: 1265, y: 66, w: 118, h: 66,
-      hideX: 1324, hideY: 122, peekX: 1324, peekY: 98, exitX: 1324, exitY: 158,
+      x: 1205, y: 66, w: 118, h: 66,
+      hideX: 1264, hideY: 122, peekX: 1264, peekY: 98, exitX: 1264, exitY: 158,
     },
 
     // === LIGHTS NOOK / STUDY ===
@@ -1292,7 +1292,46 @@
     }
     return out;
   }
+  // v2.0.2: real exterior door set into the hallway's east wall (y 150..240) + doormat
+  function drawExteriorDoor(ctx, time, near) {
+    const x = 1440, y = 150, h = 90;
+    ctx.save();
+    // warm threshold glow spilling in from the porch light
+    const g = ctx.createRadialGradient(x, y + h / 2, 6, x, y + h / 2, 90);
+    g.addColorStop(0, 'rgba(255, 214, 130, 0.35)'); g.addColorStop(1, 'rgba(255, 214, 130, 0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 90, y - 30, 90, h + 60);
+    // doormat
+    ctx.fillStyle = '#6e4326'; drawRoundedRect(ctx, x - 50, y + 12, 42, h - 24, 5); ctx.fill();
+    ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 2; drawRoundedRect(ctx, x - 46, y + 16, 34, h - 32, 4); ctx.stroke();
+    ctx.save(); ctx.translate(x - 29, y + h / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#e6c27a'; ctx.font = '900 9px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('WELCOME', 0, 0); ctx.restore();
+    // gap in the wall: stone threshold + snowy outside step
+    ctx.fillStyle = '#cdbb9a'; ctx.fillRect(x, y, 40, h);
+    ctx.fillStyle = '#f3f7fc'; ctx.fillRect(x + 30, y, 10, h);
+    // door frame (jambs + header)
+    ctx.fillStyle = '#4a2a15';
+    ctx.fillRect(x - 4, y - 7, 44, 8); ctx.fillRect(x - 4, y + h - 1, 44, 8);
+    ctx.fillRect(x - 4, y - 7, 7, h + 14);
+    // door slab (solid oak with two panels)
+    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(x + 3, y + 1, 24, h - 2);
+    ctx.strokeStyle = '#5e3a1b'; ctx.lineWidth = 2;
+    ctx.strokeRect(x + 7, y + 7, 16, h / 2 - 11); ctx.strokeRect(x + 7, y + h / 2 + 4, 16, h / 2 - 11);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 4, y + 2, 3, h - 4);
+    // brass knob + plate
+    ctx.fillStyle = '#b8892c'; ctx.fillRect(x + 4, y + h * 0.62 - 7, 4, 14);
+    ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(x + 6, y + h * 0.62, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#8a6318'; ctx.lineWidth = 1; ctx.stroke();
+    // label
+    const a = near ? 1 : 0.75 + 0.2 * Math.sin(time * 3);
+    ctx.globalAlpha = a; ctx.font = '900 12px Nunito, sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#2d1e17'; ctx.strokeText('🚪 YARD ❄️', x - 30, y - 14);
+    ctx.fillStyle = near ? '#ffe866' : '#fff'; ctx.fillText('🚪 YARD ❄️', x - 30, y - 14);
+    ctx.restore();
+  }
+
   global.GameMap = {
+    drawExteriorDoor,
     treeLightsOff: false,
     studyLampOff: false,
     WORLD_W,

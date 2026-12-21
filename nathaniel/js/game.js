@@ -71,10 +71,10 @@
   // ===== v2.0.0: Winter Yard, house pets, kurde lock =====
   const yard = new global.WinterYard(audio);
   const housePets = new global.HousePets();
-  const HOUSE_DOOR = { x: 1405, y: 80 };
+  const HOUSE_DOOR = { x: 1408, y: 195 }; // v2.0.2: real door in the hallway's east wall
   const roomKurdeLock = {};
   yard.onExit = () => {
-    player.x = 1400; player.y = 96; player.facing = Math.PI / 2;
+    player.x = 1398; player.y = 195; player.facing = Math.PI;
     cam.x = player.x; cam.y = player.y;
     resetInputState();
     player.bubbleText = yard.fleeing ? 'Phew! Safe home!' : 'Warm inside!';
@@ -2104,13 +2104,7 @@
     global.GameMap.drawPrankProps(ctx, pranks, nearPrank ? nearPrank.id : null, elapsed);
     housePets.draw(ctx);
     // Back door to the Winter Yard (top-right corner)
-    ctx.save();
-    ctx.fillStyle = '#6b3d1e'; ctx.fillRect(HOUSE_DOOR.x - 26, 34, 52, 14);
-    ctx.fillStyle = 'rgba(255, 232, 102, ' + (0.25 + 0.2 * Math.sin(elapsed * 3)) + ')';
-    ctx.beginPath(); ctx.arc(HOUSE_DOOR.x, HOUSE_DOOR.y, 30, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('🚪 YARD ❄️', HOUSE_DOOR.x - 20, HOUSE_DOOR.y + 2);
-    ctx.restore();
+    global.GameMap.drawExteriorDoor(ctx, elapsed, findNearDoor());
 
     // Delicate tiptoe / Sugar Rush footprints
     for (const fp of footprints) {

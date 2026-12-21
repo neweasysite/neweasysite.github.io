@@ -17,6 +17,15 @@
   const POOL = { x: 640, y: 660, r: 105 };
   const ROAD = { x0: 50, y0: 50, x1: 330, y1: 360 };
   const BARN_DOOR = { x: 1284, y: 450 };
+  // v2.0.2: diagonal road axis (centre, along-vector, perpendicular) shared by road, pines and boars
+  const RC = { x: 190, y: 205 }, RU = { x: Math.SQRT1_2, y: -Math.SQRT1_2 }, RN = { x: Math.SQRT1_2, y: Math.SQRT1_2 };
+  const PINES = [];
+  for (let tA = -300; tA <= 300; tA += 46) for (const side of [-1, 1]) {
+    const off = (side > 0 ? 128 : -86) + side * ((tA / 46) & 1) * 10; // lower-right row pushed out so foliage (drawn upward) clears the road
+    const px = RC.x + RU.x * tA + RN.x * off, py = RC.y + RU.y * tA + RN.y * off;
+    if (px > 30 && px < 560 && py > 52 && py < 470) PINES.push({ x: px, y: py });
+  }
+  PINES.sort((a, b) => a.y - b.y);
 
   function circRect(cx, cy, r, s) {
     const nx = Math.max(s.x, Math.min(cx, s.x + s.w)), ny = Math.max(s.y, Math.min(cy, s.y + s.h));
@@ -70,7 +79,8 @@
       this.say("Brrr! It's snowy!");
     }
     _newBoar(i) {
-      return { x: ROAD.x0 + 40 + Math.random() * (ROAD.x1 - ROAD.x0 - 80), y: ROAD.y0 + 40 + Math.random() * (ROAD.y1 - ROAD.y0 - 80),
+      const tA = -150 + Math.random() * 300, pA = (Math.random() - 0.5) * 50;
+      return { x: RC.x + RU.x * tA + RN.x * pA, y: RC.y + RU.y * tA + RN.y * pA, walk: Math.random() * 6,
         vx: 0, vy: 0, t: Math.random() * 2, alive: true, respawn: 0, trapped: 0, facing: 1, id: i };
     }
     say(t) { this.bubble = t; this.bubbleT = 2.2; }
@@ -216,10 +226,14 @@
         else {
           b.t -= dt;
           if (b.t <= 0) { const a = Math.random() * Math.PI * 2; b.vx = Math.cos(a); b.vy = Math.sin(a); b.t = 1 + Math.random() * 2; }
-          if (b.x < ROAD.x0 + 20) b.vx = Math.abs(b.vx); if (b.x > ROAD.x1) b.vx = -Math.abs(b.vx);
-          if (b.y < ROAD.y0 + 20) b.vy = Math.abs(b.vy); if (b.y > ROAD.y1) b.vy = -Math.abs(b.vy);
+          // v2.0.2: stay on the diagonal forest road
+          const ox = b.x - RC.x, oy = b.y - RC.y, al = ox * RU.x + oy * RU.y, pe = ox * RN.x + oy * RN.y;
+          const vn = b.vx * RN.x + b.vy * RN.y, vu = b.vx * RU.x + b.vy * RU.y;
+          if ((pe > 34 && vn > 0) || (pe < -34 && vn < 0)) { b.vx -= 2 * vn * RN.x; b.vy -= 2 * vn * RN.y; }
+          if ((al > 200 && vu > 0) || (al < -200 && vu < 0)) { b.vx -= 2 * vu * RU.x; b.vy -= 2 * vu * RU.y; }
         }
         move(b, b.vx * sp * dt, b.vy * sp * dt, 16);
+        b.walk = (b.walk || 0) + dt * sp * 0.16;
         if (b.vx) b.facing = b.vx < 0 ? -1 : 1;
         for (const tr of this.traps) {
           if (!tr.shut && Math.hypot(tr.x - b.x, tr.y - b.y) < 24) {
@@ -280,14 +294,13 @@
       ctx.fillStyle = '#eef4fb'; ctx.fillRect(590, 8, 160, 12);
       ctx.fillStyle = '#5a3c22'; ctx.font = '900 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('EXIT ⬆', 670, 48);
       // road to the top-left with pine trees on both sides
-      ctx.save(); ctx.translate(190, 205); ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = '#b8a890'; ctx.fillRect(-260, -55, 520, 110);
+      ctx.save(); ctx.translate(RC.x, RC.y); ctx.rotate(-Math.PI / 4);
+      ctx.fillStyle = '#e2e8ee'; ctx.fillRect(-340, -66, 680, 132);
+      ctx.fillStyle = '#b8a890'; ctx.fillRect(-340, -55, 680, 110);
+      ctx.strokeStyle = 'rgba(120,100,80,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([18, 14]);
+      ctx.beginPath(); ctx.moveTo(-340, -18); ctx.lineTo(340, -18); ctx.moveTo(-340, 18); ctx.lineTo(340, 18); ctx.stroke(); ctx.setLineDash([]);
       ctx.restore();
-      for (let i = 0; i < 7; i++) {
-        const s = i * 52;
-        this._pine(ctx, 40 + s, 300 - s + 40);
-        this._pine(ctx, 150 + s, 380 - s + 20);
-      }
+      for (const pn of PINES) this._pine(ctx, pn.x, pn.y);
       // washing lines (left of the exit)
       for (const ly of [110, 190]) {
         ctx.fillStyle = '#6b4a2b'; ctx.fillRect(330, ly - 40, 6, 46); ctx.fillRect(540, ly - 40, 6, 46);
@@ -312,8 +325,8 @@
       ctx.fillStyle = '#b86b4b'; ctx.fillRect(hs.x, hs.y, hs.w, hs.h);
       ctx.fillStyle = '#fff'; ctx.fillRect(hs.x, hs.y, hs.w, 18);
       ctx.fillStyle = '#ffe9a8'; for (const wx of [830, 960, 1080]) ctx.fillRect(wx, 120, 60, 60);
-      ctx.fillStyle = '#5a3420'; ctx.fillRect(DOOR.x - 24, 190, 48, 60);
       ctx.fillStyle = '#c8a070'; ctx.fillRect(1120, 250, 120, 70);
+      this._door(ctx, DOOR.x, 250, t);
       ctx.fillStyle = '#7a5230'; ctx.fillRect(1236, 250, 10, 74); ctx.fillRect(1120, 318, 126, 8);
       ctx.fillStyle = '#5a3c22'; ctx.font = '900 13px sans-serif'; ctx.fillText('⬅ PORCH', 1172, 310);
       // pens
@@ -356,10 +369,27 @@
       ctx.fillText((this.hasSword ? '⚔️ ' : '') + '🪤 x' + this.trapsCarried + '   🐗 ' + this.kills, vw / 2, by + 46);
       if (this.fleeing) { ctx.fillStyle = '#ffe866'; ctx.font = '900 20px sans-serif'; ctx.fillText('🏃 RUN HOME!', vw / 2, by + 74); }
     }
+    _door(ctx, cx, by, t) {
+      // v2.0.2: same oak door as inside: frame, 2 panels, brass knob, doormat, warm porch lamp
+      ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - 30, by - 70, 60, 72);
+      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 24, by - 64, 48, 64);
+      ctx.strokeStyle = '#5e3a1b'; ctx.lineWidth = 2;
+      ctx.strokeRect(cx - 19, by - 59, 38, 24); ctx.strokeRect(cx - 19, by - 30, 38, 24);
+      ctx.fillStyle = '#b8892c'; ctx.fillRect(cx + 13, by - 36, 5, 14);
+      ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(cx + 15.5, by - 29, 3.6, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,214,130,' + (0.35 + 0.1 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.arc(cx + 40, by - 52, 16, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(cx + 40, by - 52, 5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#6e4326'; ctx.fillRect(cx - 26, by + 2, 52, 14);
+      ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - 22, by + 5, 44, 8);
+    }
     _pine(ctx, x, y) {
+      ctx.fillStyle = 'rgba(40,60,90,0.18)'; ctx.beginPath(); ctx.ellipse(x + 4, y + 12, 18, 6, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#5a3c22'; ctx.fillRect(x - 3, y, 6, 12);
-      ctx.fillStyle = '#1f6b3a'; ctx.beginPath(); ctx.moveTo(x, y - 40); ctx.lineTo(x - 20, y + 2); ctx.lineTo(x + 20, y + 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, y - 40); ctx.lineTo(x - 8, y - 24); ctx.lineTo(x + 8, y - 24); ctx.fill();
+      for (const [ty, hw, hh] of [[-6, 21, 22], [-20, 16, 20], [-33, 11, 17]]) {
+        ctx.fillStyle = '#1f6b3a'; ctx.beginPath(); ctx.moveTo(x, y + ty - hh); ctx.lineTo(x - hw, y + ty + 6); ctx.lineTo(x + hw, y + ty + 6); ctx.fill();
+        ctx.fillStyle = '#f4f8ff'; ctx.beginPath(); ctx.moveTo(x, y + ty - hh); ctx.lineTo(x - hw * 0.45, y + ty - hh * 0.45); ctx.lineTo(x + hw * 0.45, y + ty - hh * 0.45); ctx.fill();
+        ctx.fillRect(x - hw + 3, y + ty + 3, hw * 2 - 6, 2.5);
+      }
     }
     _pen(ctx, s, name) {
       ctx.fillStyle = '#dfe7ef'; ctx.fillRect(s.x, s.y, s.w, s.h);
@@ -417,19 +447,54 @@
       if (d.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble) global.Characters.drawSpeechBubble(ctx, 'WOOF! WOOF! 🐕', d.x, d.y - 34, 'normal');
     }
     _boar(ctx, b) {
+      // v2.0.2: bristly wild boar, 3/4 side view, 4 animated legs
+      const moving = !(b.trapped > 0) && (Math.abs(b.vx) + Math.abs(b.vy)) > 0.05;
+      const ph = b.walk || 0, bob = moving ? Math.abs(Math.sin(ph)) * 1.6 : 0;
       ctx.save(); ctx.translate(b.x, b.y);
       if (b.trapped > 0) ctx.rotate(Math.sin(this.time * 30) * 0.12);
       ctx.scale(b.facing, 1);
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(0, 12, 20, 6, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#5b3a24'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 12, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#3d2615'; for (let i = -12; i < 12; i += 5) { ctx.fillRect(i, -13, 3, 5); }
-      ctx.fillStyle = '#5b3a24'; ctx.beginPath(); ctx.arc(18, -2, 9, 0, 7); ctx.fill();
-      ctx.fillStyle = '#c98b7a'; ctx.beginPath(); ctx.ellipse(26, 0, 4, 5, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillRect(22, 3, 2, 5);
-      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(19, -5, 1.6, 0, 7); ctx.fill();
-      ctx.fillStyle = '#3d2615'; ctx.fillRect(-12, 8, 4, 7); ctx.fillRect(8, 8, 4, 7);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(2, 15, 24, 6, 0, 0, 7); ctx.fill();
+      const leg = (hx, phase, col) => {
+        const sw = moving ? Math.sin(ph + phase) * 0.55 : 0;
+        ctx.save(); ctx.translate(hx, 5 - bob); ctx.rotate(sw);
+        ctx.fillStyle = col; ctx.fillRect(-2.5, 0, 5, 10);
+        ctx.fillStyle = '#16100a'; ctx.fillRect(-3, 9, 6, 3);
+        ctx.restore();
+      };
+      // far legs (darker, opposite phase)
+      leg(-11, Math.PI, '#2c1c10'); leg(11, 0, '#2c1c10');
+      ctx.translate(0, -bob);
+      // curly tail
+      ctx.strokeStyle = '#3a2414'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(-20, -3); ctx.bezierCurveTo(-28, -8 + Math.sin(this.time * 9) * 2, -30, 2, -25, 0); ctx.stroke();
+      // body
+      ctx.fillStyle = '#4a2f1c'; ctx.beginPath(); ctx.ellipse(0, 0, 21, 12, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#6b4a31'; ctx.beginPath(); ctx.ellipse(2, 5, 15, 5, 0, 0, 7); ctx.fill();
+      // bristly mane along the back
+      ctx.fillStyle = '#24160b';
+      for (let i = -16; i <= 12; i += 4) { ctx.beginPath(); ctx.moveTo(i, -9); ctx.lineTo(i + 2, -15 - (i > -4 && i < 8 ? 2 : 0)); ctx.lineTo(i + 4, -9); ctx.fill(); }
+      // head wedge
+      ctx.fillStyle = '#3f2717'; ctx.beginPath();
+      ctx.moveTo(12, -10); ctx.quadraticCurveTo(24, -9, 31, -3); ctx.lineTo(31, 5); ctx.quadraticCurveTo(22, 10, 12, 8); ctx.closePath(); ctx.fill();
+      // pointy ear
+      ctx.fillStyle = '#2c1c10'; ctx.beginPath(); ctx.moveTo(14, -9); ctx.lineTo(16, -20); ctx.lineTo(21, -9); ctx.fill();
+      ctx.fillStyle = '#8a5a44'; ctx.beginPath(); ctx.moveTo(15.5, -10); ctx.lineTo(16.5, -16); ctx.lineTo(19, -10); ctx.fill();
+      // snout disc + nostrils
+      ctx.fillStyle = '#b77a6a'; ctx.beginPath(); ctx.ellipse(32, 1, 3.5, 5, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3a1f18'; ctx.beginPath(); ctx.arc(32.6, -0.8, 0.9, 0, 7); ctx.arc(32.6, 2.8, 0.9, 0, 7); ctx.fill();
+      // curved white tusks
+      ctx.strokeStyle = '#fffbea'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(26, 6); ctx.quadraticCurveTo(30, 6, 30, 0); ctx.stroke();
+      ctx.lineCap = 'butt';
+      // eye + angry brow
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(21, -3, 2.3, 0, 7); ctx.fill();
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(21.7, -3, 1.3, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#140c06'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(18, -7); ctx.lineTo(24, -5); ctx.stroke();
+      ctx.translate(0, bob);
+      // near legs
+      leg(-13, 0, '#3a2414'); leg(9, Math.PI, '#3a2414');
       ctx.restore();
-      if (b.trapped > 0) { ctx.fillStyle = '#ffe866'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', b.x, b.y - 22); }
+      if (b.trapped > 0) { ctx.fillStyle = '#ffe866'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', b.x, b.y - 24); }
     }
     _swordShape(ctx) {
       ctx.fillStyle = '#d9e2ea'; ctx.fillRect(-2, -30, 4, 30);
