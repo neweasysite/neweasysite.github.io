@@ -43,7 +43,7 @@
     { id: 'fireplace', type: 'fireplace', x: 48,   y: 665, w: 72,  h: 162 },
     { id: 'desk',      type: 'desk',      x: 1200, y: 540, w: 190, h: 82 },
     { id: 'tv_stand',  type: 'tv_stand',  x: 182,  y: 518, w: 106, h: 46 },
-    { id: 'aquarium',  type: 'aquarium',  x: 1012, y: 836, w: 226, h: 128 }, // v2.0.5: big glowing fish tank (drawn by pets.js)
+    { id: 'aquarium',  type: 'aquarium',  x: 1012, y: 836, w: 226, h: 128 }, // v2.0.6: big glowing fish tank (drawn by pets.js)
   ];
 
   // Physical COVER FURNITURE — Nathaniel physically hides BEHIND them (furniture renders ON TOP of his body!)
@@ -1294,7 +1294,7 @@
     }
     return out;
   }
-  // v2.0.5: real exterior door set into the hallway's east wall (y 150..240) + doormat
+  // v2.0.6: real exterior door set into the hallway's east wall (y 150..240) + doormat
   function drawExteriorDoor(ctx, time, near) {
     const x = 1440, y = 150, h = 90;
     ctx.save();
