@@ -156,7 +156,6 @@
     { text: 'Oh, kurde!',           voice: 'daddy_kurde1', setup: 'Come on, untangle...' },
     { text: 'Kurde, these lights!', voice: 'daddy_kurde2', setup: 'Why are these tangled...' },
     { text: 'Ah, kurde, my toe!',   voice: 'daddy_kurde3', setup: 'Whoa, watch the box...' },
-    { text: 'Darn it!',             voice: 'daddy_darn',   setup: 'Hold still, tape...' },
   ];
 
   // Safe open Room Hubs + 2-sided Doorway Transitions so NPCs NEVER snag on walls or furniture!
@@ -779,6 +778,11 @@
 
     const target = findPounceTarget();
     if (!target) {
+      if (npcs.some((n) => n.kurdeTimer > 0)) {
+        spawnFloatingText(player.x, player.y - 50, 'Too far! Get closer!', '#ffcf4a');
+        showToast('🏃 Too far! Get closer!');
+        return;
+      }
       if (player.hidingCoverId) exitCover();
       audio.sfxPounce();
       player.pounceTimer = 0.2;
@@ -794,7 +798,7 @@
     const wasHidden = !!player.hidingCoverId;
     if (player.hidingCoverId) exitCover();
 
-    const fastBonus = mode === 'kurde' && (npc.kurdeMax - npc.kurdeTimer) <= 2.3;
+    const fastBonus = mode === 'kurde' && (npc.kurdeMax - npc.kurdeTimer) <= 2.8;
     const isCiociCandy = mode === 'catch_cioci_sweets';
     const reward = isCiociCandy ? 5 : (fastBonus ? 2 : 1);
 
@@ -814,8 +818,9 @@
     euros += reward;
     combo += 1;
     if (combo > bestCombo) bestCombo = combo;
+    let streakBonus = 0;
     if (combo >= 3 && combo % 3 === 0) {
-      euros += 1;
+      euros += 1; streakBonus = 1;
       spawnFloatingText(player.x, player.y - 54, '🔥 x' + combo + ' STREAK +€1!', '#ff9f43');
       spawnBurst(player.x, player.y - 10, '#ff9f43', 14);
       audio.sfxCoin(true);
@@ -838,7 +843,7 @@
     npc.targetFacing = angle + Math.PI;
     npc.isWorking = false;
     npc.busyTimer = 1.6;
-    npc.taskLabel = '😄 Paid €' + reward + '!';
+    npc.taskLabel = '😄 Paid €' + (reward + streakBonus) + '!';
     setTimeout(() => {
       if (gameState === 'playing') advanceNpcItinerary(npc, true);
     }, 1500);
@@ -992,7 +997,7 @@
   function findNearestSweetsBowl() {
     if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null;
     let best = null;
-    let bestD = 115;
+    let bestD = 78;
     for (const b of sweetsBowls) {
       if (b.cooldown > 0) continue;
       const d = Math.hypot(b.x - player.x, b.y - player.y);
@@ -2042,7 +2047,7 @@
           pounceLabelEl.textContent = 'BOO!';
           pounceSubEl.textContent = '€1';
         } else {
-          const fastBonus = (target.npc.kurdeMax - target.npc.kurdeTimer) <= 2.3;
+          const fastBonus = (target.npc.kurdeMax - target.npc.kurdeTimer) <= 2.8;
           pounceLabelEl.textContent = 'POUNCE!';
           pounceSubEl.textContent = fastBonus ? 'BONUS €2!' : '€1';
         }
@@ -2273,9 +2278,15 @@
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#3b1d00';
       ctx.lineWidth = 4;
-      ctx.strokeText(ft.text, ft.x, ft.y);
+      // v2.0.1: clamp floating text inside viewport
+      let fx = ft.x, fy = ft.y;
+      { const m = ctx.getTransform(), s = m.a || 1, hw = ctx.measureText(ft.text).width / 2, mg = 10 * s;
+        const l = s * (fx - hw) + m.e, r = s * (fx + hw) + m.e, t = m.d * (fy - 20) + m.f;
+        if (l < mg) fx += (mg - l) / s; else if (r > ctx.canvas.width - mg) fx -= (r - (ctx.canvas.width - mg)) / s;
+        if (t < mg) fy += (mg - t) / s; }
+      ctx.strokeText(ft.text, fx, fy);
       ctx.fillStyle = ft.color;
-      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.fillText(ft.text, fx, fy);
       ctx.restore();
     }
 
@@ -2344,9 +2355,25 @@
     grad.addColorStop(0, `rgba(${npc.visionColor}, 0.28)`);
     grad.addColorStop(1, `rgba(${npc.visionColor}, 0.02)`);
     ctx.fillStyle = grad;
+    // v2.0.1: raycast polygon clipped to walls
+    const N = 22, R = npc.visionRange, ox = npc.x, oy = npc.y + 6;
+    const walls = global.GameMap.WALLS || [];
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, npc.visionRange, npc.facing - halfAng, npc.facing + halfAng);
+    for (let i = 0; i <= N; i++) {
+      const a = npc.facing - halfAng + (2 * halfAng * i) / N;
+      const dx = Math.cos(a), dy = Math.sin(a);
+      let tMax = R;
+      for (const w of walls) {
+        let t0 = 0, t1 = tMax, ok = true;
+        if (Math.abs(dx) < 1e-9) { if (ox < w.x || ox > w.x + w.w) ok = false; }
+        else { let ta = (w.x - ox) / dx, tb = (w.x + w.w - ox) / dx; if (ta > tb) { const q = ta; ta = tb; tb = q; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); }
+        if (ok && Math.abs(dy) < 1e-9) { if (oy < w.y || oy > w.y + w.h) ok = false; }
+        else if (ok) { let ta = (w.y - oy) / dy, tb = (w.y + w.h - oy) / dy; if (ta > tb) { const q = ta; ta = tb; tb = q; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); }
+        if (ok && t0 <= t1 && t0 > 0.5) tMax = t0;
+      }
+      ctx.lineTo(dx * tMax, dy * tMax);
+    }
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = `rgba(${npc.visionColor}, 0.34)`;

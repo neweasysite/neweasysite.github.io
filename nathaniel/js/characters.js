@@ -177,10 +177,9 @@
       ctx.fillStyle = '#e6c885';
       ctx.beginPath(); ctx.arc(-2, -23, 4.5, Math.PI, Math.PI * 2); ctx.fill();
     } else if (type === 'daddy') {
-      ctx.fillStyle = '#4a3121';
-      ctx.beginPath(); ctx.arc(0, -18, 12, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
-      ctx.fillStyle = 'rgba(74, 49, 33, 0.65)';
-      ctx.beginPath(); ctx.arc(0, -11.5, 9.5, 0.15, Math.PI - 0.15); ctx.fill();
+      // v2.0.1: almost bald buzzcut, clean-shaven
+      ctx.fillStyle = 'rgba(74, 49, 33, 0.16)';
+      ctx.beginPath(); ctx.arc(0, -16, 11.6, Math.PI * 1.08, Math.PI * 1.92); ctx.fill();
     } else if (type === 'anika') {
       ctx.fillStyle = '#6b3b26';
       ctx.beginPath(); ctx.arc(0, -18, 12.2, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
@@ -264,10 +263,11 @@
       ctx.fillStyle = '#f0be99';
       ctx.fillRect(-3.5, -5.5, 7, 2.5);
     } else if (type === 'daddy') {
-      ctx.fillStyle = '#4a3121';
+      // v2.0.1: bald back of head with faint buzz shadow
+      ctx.fillStyle = '#ffd6b5';
       ctx.beginPath(); ctx.arc(0, -15.5, 11.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#382417';
-      ctx.beginPath(); ctx.arc(0, -11.5, 10.5, 0.15, Math.PI - 0.15); ctx.fill();
+      ctx.fillStyle = 'rgba(74, 49, 33, 0.16)';
+      ctx.beginPath(); ctx.arc(0, -15.5, 11.8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#f0be99';
       ctx.fillRect(-4, -5.5, 8, 2.5);
     } else if (type === 'anika') {
@@ -366,11 +366,9 @@
       ctx.fillStyle = '#e6c885';
       ctx.beginPath(); ctx.arc(1, -23, 4, Math.PI, Math.PI * 2); ctx.fill();
     } else if (type === 'daddy') {
-      ctx.fillStyle = '#4a3121';
-      ctx.beginPath(); ctx.arc(-1.5, -17.5, 11.8, Math.PI * 0.65, Math.PI * 2.0); ctx.fill();
-      // Beard on front jaw!
-      ctx.fillStyle = 'rgba(74, 49, 33, 0.72)';
-      ctx.beginPath(); ctx.arc(5, -10.5, 6.2, -0.2, Math.PI * 0.85); ctx.fill();
+      // v2.0.1: almost bald, clean-shaven profile
+      ctx.fillStyle = 'rgba(74, 49, 33, 0.16)';
+      ctx.beginPath(); ctx.arc(-1.5, -16.5, 11.6, Math.PI * 0.85, Math.PI * 1.9); ctx.fill();
     } else if (type === 'anika') {
       ctx.fillStyle = '#5c3322';
       ctx.beginPath(); ctx.arc(-1.5, -17, 12.2, Math.PI * 0.65, Math.PI * 2.05); ctx.fill();
@@ -549,8 +547,14 @@
     const tw = ctx.measureText(text).width;
     const bw = Math.min(265, tw + paddingX * 2);
     const bh = 30;
-    const bx = x - bw / 2;
-    const by = y - 92;
+    let bx = x - bw / 2;
+    let by = y - 92;
+    // v2.0.1: clamp bubble inside the visible canvas (10px margin)
+    { const m = ctx.getTransform(); const s = m.a || 1; const mg = 10 * s;
+      const W = ctx.canvas.width, H = ctx.canvas.height;
+      const l = s * bx + m.e, r = s * (bx + bw) + m.e, t = m.d * by + m.f;
+      if (l < mg) bx += (mg - l) / s; else if (r > W - mg) bx -= (r - (W - mg)) / s;
+      if (t < mg) by += (mg - t) / m.d; }
 
     const isAlert = style === 'kurde';
     const isEuro = style === 'euro';
@@ -570,6 +574,7 @@
 
     ctx.shadowColor = 'transparent';
     ctx.beginPath();
+    x = Math.max(bx + 14, Math.min(bx + bw - 14, x));
     ctx.moveTo(x - 6, by + bh - 1);
     ctx.lineTo(x + 6, by + bh - 1);
     ctx.lineTo(x, by + bh + 8);
@@ -580,7 +585,7 @@
     ctx.fillStyle = isAlert ? '#b31b1d' : isEuro ? '#8f4f00' : '#1b2b23';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, by + bh / 2 + 0.5, bw - 12);
+    ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5, bw - 12);
     ctx.restore();
   }
 
