@@ -1223,6 +1223,75 @@
     ctx.restore();
   }
 
+
+  // ==================== v2.0.0 NAV GRID (BFS pathfinding around furniture) ====================
+  const NAV = 24;
+  let navGrid = null, NC = 0, NR = 0;
+  function buildNav() {
+    NC = Math.ceil(WORLD_W / NAV); NR = Math.ceil(WORLD_H / NAV);
+    navGrid = new Uint8Array(NC * NR);
+    for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) {
+      navGrid[r * NC + c] = isCircleFree(c * NAV + NAV / 2, r * NAV + NAV / 2, 19) ? 1 : 0;
+    }
+  }
+  function nearestFreeCell(x, y) {
+    const c0 = Math.floor(x / NAV), r0 = Math.floor(y / NAV);
+    for (let rad = 0; rad < 6; rad++) {
+      let best = -1, bd = 1e9;
+      for (let r = r0 - rad; r <= r0 + rad; r++) for (let c = c0 - rad; c <= c0 + rad; c++) {
+        if (r < 0 || c < 0 || r >= NR || c >= NC || !navGrid[r * NC + c]) continue;
+        const d = Math.hypot(c * NAV + NAV / 2 - x, r * NAV + NAV / 2 - y);
+        if (d < bd) { bd = d; best = r * NC + c; }
+      }
+      if (best >= 0) return best;
+    }
+    return -1;
+  }
+  function segmentFree(x0, y0, x1, y1, rad) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 8));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      if (!isCircleFree(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, rad)) return false;
+    }
+    return true;
+  }
+  function findPath(x0, y0, x1, y1) {
+    if (!navGrid) buildNav();
+    const s = nearestFreeCell(x0, y0), g = nearestFreeCell(x1, y1);
+    if (s < 0 || g < 0) return null;
+    const prev = new Int32Array(NC * NR).fill(-1);
+    prev[s] = s;
+    const q = [s]; let qi = 0;
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+    while (qi < q.length) {
+      const cur = q[qi++];
+      if (cur === g) break;
+      const cc = cur % NC, cr = (cur - cc) / NC;
+      for (const [dc, dr] of dirs) {
+        const nc = cc + dc, nr = cr + dr;
+        if (nc < 0 || nr < 0 || nc >= NC || nr >= NR) continue;
+        const ni = nr * NC + nc;
+        if (!navGrid[ni] || prev[ni] !== -1) continue;
+        if (dc && dr && (!navGrid[cr * NC + nc] || !navGrid[nr * NC + cc])) continue;
+        prev[ni] = cur; q.push(ni);
+      }
+    }
+    if (prev[g] === -1) return null;
+    const cells = [];
+    for (let c = g; c !== s; c = prev[c]) cells.push(c);
+    cells.reverse();
+    const pts = cells.map((i) => ({ x: (i % NC) * NAV + NAV / 2, y: Math.floor(i / NC) * NAV + NAV / 2 }));
+    pts.push({ x: x1, y: y1 });
+    // String-pull: skip waypoints while the straight segment stays clear
+    const out = [];
+    let ax = x0, ay = y0, i = 0;
+    while (i < pts.length) {
+      let j = pts.length - 1;
+      while (j > i && !segmentFree(ax, ay, pts[j].x, pts[j].y, 18)) j--;
+      out.push(pts[j]); ax = pts[j].x; ay = pts[j].y; i = j + 1;
+    }
+    return out;
+  }
   global.GameMap = {
     treeLightsOff: false,
     studyLampOff: false,
@@ -1241,6 +1310,7 @@
     isCircleFree,
     findDirectionalExit,
     resolveMovement,
+    findPath,
     hasLineOfSight,
     drawHouseFloorAndWalls,
     drawFurnitureItem,

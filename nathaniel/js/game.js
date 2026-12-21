@@ -68,6 +68,46 @@
     }
     updateHudUI();
   });
+  // ===== v2.0.0: Winter Yard, house pets, kurde lock =====
+  const yard = new global.WinterYard(audio);
+  const housePets = new global.HousePets();
+  const HOUSE_DOOR = { x: 1405, y: 80 };
+  const roomKurdeLock = {};
+  yard.onExit = () => {
+    player.x = 1400; player.y = 96; player.facing = Math.PI / 2;
+    cam.x = player.x; cam.y = player.y;
+    resetInputState();
+    player.bubbleText = yard.fleeing ? 'Phew! Safe home!' : 'Warm inside!';
+    player.bubbleTimer = 2;
+    yard.fleeing = false;
+    updateHudUI();
+  };
+  function findNearDoor() {
+    if (player.hidingCoverId) return false;
+    return Math.hypot(HOUSE_DOOR.x - player.x, HOUSE_DOOR.y - player.y) <= 62;
+  }
+  function enterYard() {
+    if (gameState !== 'playing' || yard.active) return false;
+    if (player.hidingCoverId) exitCover();
+    resetInputState();
+    yard.enter();
+    updateHudUI();
+    return true;
+  }
+  function navRouteTo(npc, x, y, extra) {
+    const pts = global.GameMap.findPath(npc.x, npc.y, x, y);
+    if (!pts || !pts.length) return null;
+    Object.assign(pts[pts.length - 1], extra || {}, { x, y });
+    return pts;
+  }
+  function isSpotReserved(npc, x, y) {
+    return npcs.some((o) => {
+      if (o === npc) return false;
+      const fin = o.route && o.route.length ? o.route[o.route.length - 1] : null;
+      if (fin && Math.hypot(fin.x - x, fin.y - y) < 44) return true;
+      return o.isWorking && Math.hypot(o.x - x, o.y - y) < 44;
+    });
+  }
   miniGames.onTvBank = (bonus) => {
     const actual = tvRewardCooldown > 0 ? 0 : bonus;
     if (actual > 0) {
@@ -499,10 +539,13 @@
       }
     }
 
+    for (let k = 0; k < list.length && isSpotReserved(npc, list[nextIdx].x, list[nextIdx].y); k++) {
+      nextIdx = (nextIdx + 1) % list.length;
+    }
     npc.stopIdx = nextIdx;
     const stop = list[nextIdx];
     npc.room = stop.room;
-    npc.route = buildRouteToStop(curRoom, stop);
+    npc.route = navRouteTo(npc, stop.x, stop.y, { finalSpot: stop }) || buildRouteToStop(curRoom, stop);
     npc.busyTimer = 0;
     npc.isWorking = false;
     npc.taskLabel = '';
@@ -730,6 +773,7 @@
   }
 
   function triggerPounce() {
+    if (yard.active) { yard.doSlash(); return; }
     if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return;
     audio.unlock();
 
@@ -1042,6 +1086,14 @@
   }
 
   function triggerContextualAction() {
+    if (yard.active) { yard.doAction(); updateHudUI(); return; }
+    if (findNearDoor()) return enterYard();
+    const pet = housePets.nearest(player.x, player.y);
+    if (pet && !findNearestSweetsBowl() && !findNearTv()) {
+      player.bubbleText = housePets.interact(pet.id);
+      player.bubbleTimer = 2.2;
+      return;
+    }
     const bowl = findNearestSweetsBowl();
     if (bowl) return startStealingSweets(bowl.id);
     if (findNearTv()) return openTvMiniGame();
@@ -1073,7 +1125,7 @@
     npc.investigateTimer = 0;
     npc.busyTimer = 0;
     npc.isWorking = false;
-    npc.route = [{ x: p.standX, y: p.standY }];
+    npc.route = navRouteTo(npc, p.standX, p.standY, {}) || [{ x: p.standX, y: p.standY }];
     npc.targetFacing = p.standFacing;
     npc.taskLabel = p.tidyText;
     if (!silent && npc.canCurse) {
@@ -1169,6 +1221,9 @@
 
   function triggerKurdeEvent(npc, forcedLineIdx) {
     if (!player.hidingCoverId) return; // HARD RULE: Daddy & Anika NEVER curse unless Nathaniel is hidden!
+    const kRoom = global.GameMap.getRoomAt(npc.x, npc.y);
+    if ((roomKurdeLock[kRoom] || 0) > elapsed) { npc.eavesdropTime = 0; return; } // only ONE kurde per room at a time
+    roomKurdeLock[kRoom] = elapsed + npc.kurdeMax + 3;
     const line = npc.id === 'anika'
       ? { text: 'Oh, kurde, the cookies!', voice: 'anika_kurde' }
       : DADDY_KURDE_LINES[
@@ -1257,7 +1312,14 @@
       const nearBowl = gameState === 'playing' ? findNearestSweetsBowl() : null;
       const nearTv = gameState === 'playing' ? findNearTv() : false;
       const nearP = gameState === 'playing' ? findNearestPrank() : null;
-      if (nearBowl) {
+      const yAct = yard.active ? yard.getAction() : null;
+      const nearDoorH = !yard.active && gameState === 'playing' && findNearDoor();
+      const nearPet = !yard.active && gameState === 'playing' ? housePets.nearest(player.x, player.y) : null;
+      if (yard.active) {
+        btnPrank.classList.remove('sweets-mode', 'tv-mode');
+        btnPrank.classList.toggle('hidden-prank', !yAct);
+        if (yAct) { prankIconEl.textContent = yAct.icon; prankTextEl.textContent = yAct.text; }
+      } else if (nearBowl) {
         btnPrank.classList.remove('hidden-prank', 'tv-mode');
         btnPrank.classList.add('sweets-mode');
         prankIconEl.textContent = '🍬';
@@ -1267,6 +1329,14 @@
         btnPrank.classList.add('tv-mode');
         prankIconEl.textContent = '📺';
         prankTextEl.textContent = 'PLAY TV';
+      } else if (nearDoorH) {
+        btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
+        prankIconEl.textContent = '🚪';
+        prankTextEl.textContent = 'GO OUTSIDE';
+      } else if (nearPet) {
+        btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
+        prankIconEl.textContent = nearPet.icon;
+        prankTextEl.textContent = nearPet.text;
       } else if (nearP) {
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
         prankIconEl.textContent = nearP.icon;
@@ -1388,6 +1458,16 @@
           return;
         }
       }
+    }
+
+    if (gameState === 'playing') housePets.update(dt);
+    if (yard.active && gameState === 'playing') {
+      yard.update(dt, getHeldDirection());
+      btnPounce.classList.toggle('ready', !!yard.hasSword);
+      pounceLabelEl.textContent = yard.hasSword ? 'SLASH!' : 'NO SWORD';
+      pounceSubEl.textContent = '⚔️';
+      updateHudUI();
+      return;
     }
 
     // 1. Update Player
@@ -1642,7 +1722,7 @@
               const standSpot = pick.id === 'kitchen_sweets'
                 ? { x: 348, y: 376 }
                 : { x: pick.x - 42, y: pick.y };
-              npc.route = [standSpot];
+              npc.route = navRouteTo(npc, standSpot.x, standSpot.y, standSpot) || [standSpot];
               npc.busyTimer = 0;
               npc.isWorking = false;
               ciociCandyCooldown = 32;
@@ -1698,7 +1778,7 @@
               advanceNpcItinerary(npc, false);
             }
           } else if (npc.route.length === 0) {
-            npc.route = [{ x: fp.standX, y: fp.standY }];
+            npc.route = navRouteTo(npc, fp.standX, fp.standY, {}) || [{ x: fp.standX, y: fp.standY }];
           }
         }
       }
@@ -1737,6 +1817,20 @@
         }
       } else if (npc.route.length > 0) {
         npc.isWorking = false;
+        // Corner-stuck watchdog: <10 px progress in 1.1 s -> re-path, then pick another goal
+        npc.wdT = (npc.wdT || 0) + dt;
+        if (npc.wdT >= 1.1) {
+          const stuck = npc.wdX !== undefined && Math.hypot(npc.x - npc.wdX, npc.y - npc.wdY) < 10;
+          npc.wdT = 0; npc.wdX = npc.x; npc.wdY = npc.y;
+          if (stuck) {
+            npc.wdFails = (npc.wdFails || 0) + 1;
+            const fin = npc.route[npc.route.length - 1];
+            const re = npc.wdFails < 2 ? navRouteTo(npc, fin.x, fin.y, fin) : null;
+            if (re) npc.route = re;
+            else { npc.wdFails = 0; npc.fixingPrankId = npc.fixingPrankId || null; advanceNpcItinerary(npc, true); }
+          } else npc.wdFails = 0;
+        }
+        if (!npc.route.length) { advanceNpcItinerary(npc, false); }
         const wp = npc.route[0];
         const dx = wp.x - npc.x;
         const dy = wp.y - npc.y;
@@ -1903,6 +1997,28 @@
       if (p.type === 'coin' || p.type === 'spark') p.vy += 150 * dt;
     }
 
+    // Soft separation: adults never stack, and they make room for Nathaniel
+    if (gameState === 'playing') {
+      for (let i = 0; i < npcs.length; i++) for (let j = i + 1; j < npcs.length; j++) {
+        const a = npcs[i], b = npcs[j];
+        let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        if (d >= 34) continue;
+        if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+        const push = (34 - d) * 0.5 * Math.min(1, dt * 8) + 0.4;
+        let r = global.GameMap.resolveMovement(a.x, a.y, -dx / d * push, -dy / d * push, a.r); a.x = r.x; a.y = r.y;
+        r = global.GameMap.resolveMovement(b.x, b.y, dx / d * push, dy / d * push, b.r); b.x = r.x; b.y = r.y;
+      }
+      if (!player.hidingCoverId && player.pounceTimer <= 0) {
+        for (const n of npcs) {
+          const dx = n.x - player.x, dy = n.y - player.y, d = Math.hypot(dx, dy);
+          if (d < 34 && d > 0.01) {
+            const push = (34 - d) * Math.min(1, dt * 6) + 0.3;
+            const r = global.GameMap.resolveMovement(n.x, n.y, dx / d * push, dy / d * push, n.r); n.x = r.x; n.y = r.y;
+          }
+        }
+      }
+    }
+
     for (let i = noiseRings.length - 1; i >= 0; i--) {
       const nr = noiseRings[i];
       nr.life -= dt;
@@ -1965,6 +2081,7 @@
     const vh = window.innerHeight;
     ctx.clearRect(0, 0, vw, vh);
 
+    if (yard.active) { yard.render(ctx, vw, vh, cam.zoom); return; }
     const halfW = (vw / cam.zoom) / 2;
     const halfH = (vh / cam.zoom) / 2;
     const cx = Math.max(halfW, Math.min(global.GameMap.WORLD_W - halfW, cam.x));
@@ -1980,6 +2097,15 @@
     // Draw expanding footstep sound-wave rings!
     const nearPrank = gameState === 'playing' ? findNearestPrank() : null;
     global.GameMap.drawPrankProps(ctx, pranks, nearPrank ? nearPrank.id : null, elapsed);
+    housePets.draw(ctx);
+    // Back door to the Winter Yard (top-right corner)
+    ctx.save();
+    ctx.fillStyle = '#6b3d1e'; ctx.fillRect(HOUSE_DOOR.x - 26, 34, 52, 14);
+    ctx.fillStyle = 'rgba(255, 232, 102, ' + (0.25 + 0.2 * Math.sin(elapsed * 3)) + ')';
+    ctx.beginPath(); ctx.arc(HOUSE_DOOR.x, HOUSE_DOOR.y, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('🚪 YARD ❄️', HOUSE_DOOR.x - 20, HOUSE_DOOR.y + 2);
+    ctx.restore();
 
     // Delicate tiptoe / Sugar Rush footprints
     for (const fp of footprints) {
@@ -2470,6 +2596,12 @@
 
   // Clean QA & Audit Hook
   global.__NATHANIEL_DEBUG__ = {
+    yard: () => yard,
+    pets: () => housePets,
+    enterYardNow: () => { player.x = HOUSE_DOOR.x; player.y = HOUSE_DOOR.y + 10; return enterYard(); },
+    contextAction: () => triggerContextualAction(),
+    slash: () => triggerPounce(),
+    npcPos: () => npcs.map((n) => ({ id: n.id, x: n.x, y: n.y, kurde: n.kurdeTimer > 0, room: global.GameMap.getRoomAt(n.x, n.y) })),
     getState: () => ({
       gameState,
       euros,

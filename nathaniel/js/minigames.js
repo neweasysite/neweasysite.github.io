@@ -31,8 +31,8 @@
       id: 'brick_racer',
       title: '🏎️ BRICK RACER',
       ribbon: '📺 5-IN-1 RETRO TV!',
-      desc: 'Dodge oncoming pixel cars with ◀ / ▶ and grab flashing € coins!',
-      duration: 20,
+      desc: 'Dodge oncoming pixel cars with ◀ / ▶ and grab flashing ★ stars for PTS!',
+      duration: 60,
       maxBonus: 3,
       isTv: true,
     },
@@ -41,7 +41,7 @@
       title: '🧱 BRICK TETRIS',
       ribbon: '📺 5-IN-1 RETRO TV!',
       desc: 'Move ◀ / ▶, rotate ↻ and drop ▼ falling blocks to clear lines!',
-      duration: 25,
+      duration: 60,
       maxBonus: 3,
       isTv: true,
     },
@@ -50,7 +50,7 @@
       title: '🐍 PIXEL SNAKE',
       ribbon: '📺 5-IN-1 RETRO TV!',
       desc: 'Steer the pixel snake with ▲ ▼ ◀ ▶ to eat flashing apples!',
-      duration: 22,
+      duration: 60,
       maxBonus: 3,
       isTv: true,
     },
@@ -59,7 +59,7 @@
       title: '🏓 BRICK BREAKOUT',
       ribbon: '📺 5-IN-1 RETRO TV!',
       desc: 'Slide the paddle ◀ / ▶ to bounce the pixel ball & smash bricks!',
-      duration: 22,
+      duration: 60,
       maxBonus: 3,
       isTv: true,
     },
@@ -68,7 +68,7 @@
       title: '🚀 SPACE SHOOTER',
       ribbon: '📺 5-IN-1 RETRO TV!',
       desc: 'Move ◀ / ▶ and tap 🔥 to blast descending pixel aliens!',
-      duration: 20,
+      duration: 60,
       maxBonus: 3,
       isTv: true,
     },
@@ -277,6 +277,7 @@
     }
 
     openTvMenu() {
+      if (this.cfg && this.cfg.isTv && this.score > this.getHi(this.currentId)) this._saveHi(this.currentId, this.score);
       this.active = true;
       this.phase = 'tv_menu';
       this.currentId = 'tv_menu';
@@ -290,6 +291,7 @@
       if (this.tvBar) this.tvBar.classList.add('hidden');
       if (this.tvBar) this.tvBar.classList.add('hidden');
       if (this.tvDoneActions) this.tvDoneActions.classList.add('hidden');
+      this._refreshTvMenuHi();
       this.overlay.classList.remove('hidden');
       this._armTvGuard(400);
     }
@@ -298,7 +300,6 @@
     _bankTvScore() {
       if (this.phase !== 'done' || !this.cfg || !this.cfg.isTv) return;
       const bonus = Math.max(0, Math.min(this.cfg.maxBonus, this.score));
-      if (bonus > 0 && this.onTvBank) this.onTvBank(bonus, this.currentId);
       this.score = 0;
     }
 
@@ -333,7 +334,7 @@
 
       this.hudTitleEl.textContent = this.cfg.title;
       this.hudTimerEl.textContent = String(Math.ceil(this.timeLeft)) + 's';
-      this.hudScoreEl.textContent = '€0 / €' + this.cfg.maxBonus;
+      if (this.cfg.isTv) this._tvHud(); else this.hudScoreEl.textContent = '€0 / €' + this.cfg.maxBonus;
 
       if (this.tvMenuBox) this.tvMenuBox.classList.add('hidden');
       if (this.tvDoneActions) this.tvDoneActions.classList.add('hidden');
@@ -463,7 +464,14 @@
       this.phase = 'done';
       if (this.rafId) cancelAnimationFrame(this.rafId);
       const bonus = Math.max(0, Math.min(this.cfg.maxBonus, this.score));
-      this.doneScoreEl.textContent = '+€' + bonus;
+      if (this.cfg.isTv) {
+        const prevHi = this.getHi(this.currentId);
+        if (this.score > prevHi) this._saveHi(this.currentId, this.score);
+        this.doneScoreEl.textContent = this.score + ' PTS';
+        this._tvDoneHi = this.score > prevHi ? '🏆 NEW HI-SCORE: ' + this.score + '!' : 'HI-SCORE: ' + prevHi;
+      } else {
+        this.doneScoreEl.textContent = '+€' + bonus;
+      }
       this.doneMsgEl.textContent = this.currentId === 'gift_rush'
         ? '🎄 Bonus Champion unlocked! Added to Nathaniel\'s Euro Jar!'
         : '✨ Awesome catching! Added straight to Nathaniel\'s Euro Jar!';
@@ -474,7 +482,7 @@
       if (this.tvBar) this.tvBar.classList.add('hidden');
       if (this.tvDoneActions) this.tvDoneActions.classList.toggle('hidden', !isTv);
       if (isTv) {
-        this.doneMsgEl.textContent = '📺 Round over! Keep playing TV or go back to the game?';
+        this.doneMsgEl.textContent = this._tvDoneHi + ' — Keep playing TV or go back to the game?';
       }
       this.doneBox.classList.remove('hidden');
       this._armTvGuard(400);
@@ -482,6 +490,10 @@
     }
 
     close(bonusEuros, completed) {
+      if (this.cfg && this.cfg.isTv) {
+        if (this.score > this.getHi(this.currentId)) this._saveHi(this.currentId, this.score);
+        bonusEuros = 0;
+      }
       this.active = false;
       this.phase = 'idle';
       if (this.rafId) cancelAnimationFrame(this.rafId);
@@ -681,12 +693,24 @@
       this.snFood = { x: 6, y: 4 };
     }
 
-    _awardTvPoint() {
-      if (this.score < this.cfg.maxBonus) {
-        this.score += 1;
-        this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
-        this.audio.sfxCoin(false);
-      }
+    _awardTvPoint(pts) {
+      this.score += (pts || 10);
+      this._tvHud();
+      this.audio.sfxCoin(false);
+    }
+    _hiKey(id) { return 'nath_tv_hi_' + id; }
+    getHi(id) { try { return parseInt(localStorage.getItem(this._hiKey(id)) || '0', 10) || 0; } catch (e) { return 0; } }
+    _saveHi(id, v) { try { localStorage.setItem(this._hiKey(id), String(v)); } catch (e) {} }
+    _tvHud() {
+      const hi = Math.max(this.getHi(this.currentId), this.score);
+      this.hudScoreEl.textContent = this.score + ' PTS • HI ' + hi;
+    }
+    _refreshTvMenuHi() {
+      if (!this.tvMenuBox) return;
+      this.tvMenuBox.querySelectorAll('.tv-game-btn').forEach((btn) => {
+        if (!btn.dataset.base) btn.dataset.base = btn.textContent;
+        btn.textContent = btn.dataset.base + '  •  HI ' + this.getHi(btn.getAttribute('data-tv-game'));
+      });
     }
 
     _update(dt) {
@@ -811,9 +835,7 @@
             const coin = this.brickCoins[i];
             if (coin.lane === this.brickLane && coin.y >= 14 && coin.y <= 19) {
               this.brickCoins.splice(i, 1);
-              this.score = Math.min(this.cfg.maxBonus, this.score + 1);
-              this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
-              this.audio.sfxCoin(false);
+              this._awardTvPoint(25);
             } else if (coin.y > 21) {
               this.brickCoins.splice(i, 1);
             }
@@ -823,11 +845,7 @@
             if (this.brickCars[i].y > 20) {
               this.brickCars.splice(i, 1);
               this.brickDodged += 1;
-              if (this.brickDodged % 5 === 0 && this.score < this.cfg.maxBonus) {
-                this.score += 1;
-                this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
-                this.audio.sfxCoin(false);
-              }
+              this.score += 5; this._tvHud();
             }
           }
           // Spawn new opponent car if highest car is past row 6
@@ -882,7 +900,7 @@
           this.snake.unshift(head);
           if (this.snFood && head.x === this.snFood.x && head.y === this.snFood.y) {
             this.snApples += 1;
-            if (this.snApples % 2 === 1) this._awardTvPoint();
+            this._awardTvPoint(10);
             this._spawnSnakeFood();
           } else {
             this.snake.pop();
@@ -902,7 +920,7 @@
             this.bkBall.dy *= -1;
             this.bkBroken += 1;
             this.audio.sfxStep(true);
-            if (this.bkBroken % 4 === 0) this._awardTvPoint();
+            this._awardTvPoint(5);
           }
           if (ny === this.bkRows - 2 && nx >= this.bkPadX && nx <= this.bkPadX + 2) {
             this.bkBall.dy = -1;
@@ -935,7 +953,7 @@
               this.spBullets.splice(i, 1);
               this.spKills += 1;
               this.audio.sfxStep(true);
-              if (this.spKills % 4 === 0) this._awardTvPoint();
+              this._awardTvPoint(10);
             } else if (b.y < 0) {
               this.spBullets.splice(i, 1);
             }
@@ -1191,7 +1209,7 @@
             c.font = '900 13px monospace';
             c.textAlign = 'center';
             c.textBaseline = 'middle';
-            c.fillText('€', ox + (cx + 0.5) * cell, oy + (coin.y + 0.5) * cell);
+            c.fillText('★', ox + (cx + 0.5) * cell, oy + (coin.y + 0.5) * cell);
           }
         }
         drawBrickCar(this.brickLane, 15);
