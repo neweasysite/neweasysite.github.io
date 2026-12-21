@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcf4a' stroke='%239e5d00' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='34' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%234d2c00'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=1.6.1" />
+  <link rel="stylesheet" href="style.css?v=1.7.1" />
 </head>
 <body>
   <div id="app">
@@ -88,7 +88,7 @@
     <!-- START SCREEN -->
     <section id="start-screen" class="overlay">
       <div class="card start-card">
-        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v1.7.0 🇮🇪</div>
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v1.7.1 🇮🇪</div>
         <h1 class="game-title">
           <span class="title-top">NATHANIEL</span>
           <span class="title-sub">the Stalker</span>
@@ -216,19 +216,23 @@
         </div>
 
         <div id="mg-done" class="hidden">
-          <div class="festive-ribbon">✨ BONUS COMPLETE! ✨</div>
+          <div id="mg-done-ribbon" class="festive-ribbon">✨ BONUS COMPLETE! ✨</div>
           <div class="jar-big-amount" id="mg-done-score">+€5</div>
-          <p class="modal-desc" id="mg-done-msg">Added to Nathaniel's Euro Jar!</p>
-          <button id="mg-btn-back" class="primary-btn" type="button">BACK TO HOUSE! 🏠</button>
+          <p class="modal-desc" id="mg-done-msg">Keep playing TV or go back to the game?</p>
+          <div id="mg-tv-done-actions" class="hidden" style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:300px;margin:0 auto 10px;">
+            <button id="mg-btn-play-again" class="primary-btn" type="button">▶ PLAY AGAIN</button>
+            <button id="mg-btn-other-games" class="secondary-btn" type="button">📺 OTHER GAMES</button>
+          </div>
+          <button id="mg-btn-back" class="primary-btn" type="button">🏠 BACK TO GAME</button>
         </div>
       </div>
     </section>
   </div>
 
-  <script src="js/audio.js?v=1.6.1"></script>
-  <script src="js/map.js?v=1.6.1"></script>
-  <script src="js/characters.js?v=1.6.1"></script>
-  <script src="js/minigames.js?v=1.6.1"></script>
-  <script src="js/game.js?v=1.6.1"></script>
+  <script src="js/audio.js?v=1.7.1"></script>
+  <script src="js/map.js?v=1.7.1"></script>
+  <script src="js/characters.js?v=1.7.1"></script>
+  <script src="js/minigames.js?v=1.7.1"></script>
+  <script src="js/game.js?v=1.7.1"></script>
 </body>
 </html>

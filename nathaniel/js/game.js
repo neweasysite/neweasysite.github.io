@@ -68,6 +68,16 @@
     }
     updateHudUI();
   });
+  miniGames.onTvBank = (bonus) => {
+    const actual = tvRewardCooldown > 0 ? 0 : bonus;
+    if (actual > 0) {
+      tvRewardCooldown = 25;
+      euros += actual;
+      audio.sfxCoin(true);
+      showToast('🎉 +€' + actual + ' Bonus Euros!');
+      updateHudUI();
+    }
+  };
   global.Characters.renderStartPortraits();
 
   const GOALS = [
@@ -2415,10 +2425,16 @@
   }
 
   if (btnPrank) {
+    // One action per tap: pointerdown fires it, the trailing touchend/click (ghost click) is swallowed
     btnPrank.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       triggerContextualAction();
     });
+    ['click', 'touchstart', 'touchend'].forEach((t) => btnPrank.addEventListener(t, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    }, { passive: false }));
   }
 
   btnMenuPause.addEventListener('click', () => {

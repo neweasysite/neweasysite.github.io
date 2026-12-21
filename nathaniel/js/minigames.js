@@ -104,6 +104,10 @@
       this.tvBar = document.getElementById('mg-tv-bar');
       this.btnTvMenu = document.getElementById('mg-btn-tv-menu');
       this.btnTvQuit = document.getElementById('mg-btn-tv-quit');
+      this.tvDoneActions = document.getElementById('mg-tv-done-actions');
+      this.btnPlayAgainTv = document.getElementById('mg-btn-play-again');
+      this.btnOtherGames = document.getElementById('mg-btn-other-games');
+      this.tvGuardUntil = 0;
       this.brickControls = document.getElementById('mg-brick-controls');
       this.btnLeft = document.getElementById('mg-btn-left');
       this.btnRight = document.getElementById('mg-btn-right');
@@ -138,7 +142,26 @@
       this._bindEvents();
     }
 
+    _armTvGuard(ms) { this.tvGuardUntil = performance.now() + (ms || 400); }
+    _tvGuarded() { return performance.now() < this.tvGuardUntil; }
+
     _bindEvents() {
+      // Ghost-click shield: swallow stray taps/clicks on the overlay right after the TV opens or changes screen
+      const shield = (e) => {
+        if (!this.active || !this._tvGuarded()) return;
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      ['click', 'touchend', 'pointerup', 'mouseup'].forEach((t) => this.overlay.addEventListener(t, shield, true));
+      const safeTap = (el, fn) => {
+        if (!el) return;
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (this._tvGuarded()) return;
+          fn(e);
+        });
+      };
       this.btnStart.addEventListener('click', () => {
         this.audio.unlock();
         this.startPlay();
@@ -148,14 +171,14 @@
         this.close(0, false);
       });
 
-      this.btnBack.addEventListener('click', () => {
+      safeTap(this.btnBack, () => {
         const finalBonus = Math.max(0, Math.min(this.cfg ? this.cfg.maxBonus : 5, this.score));
         this.close(finalBonus, true);
       });
 
       if (this.tvMenuBox) {
         this.tvMenuBox.querySelectorAll('.tv-game-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          safeTap(btn, () => {
             this.audio.unlock();
             const gid = btn.getAttribute('data-tv-game');
             if (gid && CONFIGS[gid]) {
@@ -167,20 +190,30 @@
         });
       }
       if (this.btnTvExit) {
-        this.btnTvExit.addEventListener('click', () => this.close(0, false));
+        safeTap(this.btnTvExit, () => this.close(0, false));
       }
       if (this.btnTvMenu) {
-        this.btnTvMenu.addEventListener('click', () => {
+        safeTap(this.btnTvMenu, () => {
           if (this.rafId) cancelAnimationFrame(this.rafId);
           this.openTvMenu();
         });
       }
       if (this.btnTvQuit) {
-        this.btnTvQuit.addEventListener('click', () => {
+        safeTap(this.btnTvQuit, () => {
           const finalBonus = Math.max(0, Math.min(this.cfg ? this.cfg.maxBonus : 3, this.score));
           this.close(finalBonus, true);
         });
       }
+      safeTap(this.btnPlayAgainTv, () => {
+        if (!this.cfg || !this.cfg.isTv) return;
+        this.audio.unlock();
+        this._bankTvScore();
+        this.startPlay();
+      });
+      safeTap(this.btnOtherGames, () => {
+        this._bankTvScore();
+        this.openTvMenu();
+      });
       const bindHold = (el, fn) => {
         if (!el) return;
         el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); });
@@ -256,7 +289,17 @@
       if (this.brickControls) this.brickControls.classList.add('hidden');
       if (this.tvBar) this.tvBar.classList.add('hidden');
       if (this.tvBar) this.tvBar.classList.add('hidden');
+      if (this.tvDoneActions) this.tvDoneActions.classList.add('hidden');
       this.overlay.classList.remove('hidden');
+      this._armTvGuard(400);
+    }
+
+    // Euro won in a TV round is banked when the player plays again / picks another game
+    _bankTvScore() {
+      if (this.phase !== 'done' || !this.cfg || !this.cfg.isTv) return;
+      const bonus = Math.max(0, Math.min(this.cfg.maxBonus, this.score));
+      if (bonus > 0 && this.onTvBank) this.onTvBank(bonus, this.currentId);
+      this.score = 0;
     }
 
     open(gameId) {
@@ -293,6 +336,8 @@
       this.hudScoreEl.textContent = '€0 / €' + this.cfg.maxBonus;
 
       if (this.tvMenuBox) this.tvMenuBox.classList.add('hidden');
+      if (this.tvDoneActions) this.tvDoneActions.classList.add('hidden');
+      this._armTvGuard(400);
       this.introBox.classList.add('hidden');
       this.playBox.classList.remove('hidden');
       this.doneBox.classList.add('hidden');
@@ -425,7 +470,14 @@
 
       this.playBox.classList.add('hidden');
       if (this.brickControls) this.brickControls.classList.add('hidden');
+      const isTv = !!(this.cfg && this.cfg.isTv);
+      if (this.tvBar) this.tvBar.classList.add('hidden');
+      if (this.tvDoneActions) this.tvDoneActions.classList.toggle('hidden', !isTv);
+      if (isTv) {
+        this.doneMsgEl.textContent = '📺 Round over! Keep playing TV or go back to the game?';
+      }
       this.doneBox.classList.remove('hidden');
+      this._armTvGuard(400);
       this.audio.sfxFanfare();
     }
 
