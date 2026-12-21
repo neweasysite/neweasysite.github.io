@@ -1,4 +1,4 @@
-// House pets (v2.0.3): Sky (dog), Wednesday (cat stalking the aquarium), Eve (hamster running in her wheel),
+// House pets (v2.0.4): Sky (dog), Wednesday (cat stalking the aquarium), Eve (hamster running in her wheel),
 // big glowing fish tank. All walkers use the shared 4-direction animated renderer from animals.js.
 (function (global) {
   'use strict';

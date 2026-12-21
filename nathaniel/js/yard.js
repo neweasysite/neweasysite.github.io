@@ -1,9 +1,9 @@
-// Winter Yard (v2.0.3, layout from Kamil's sketch): porch, bronze Audi, Kajtek & Shrek pens, frozen pool, washing lines,
+// Winter Yard (v2.0.4, layout from Kamil's sketch): porch, bronze Audi, Kajtek & Shrek pens, frozen pool, washing lines,
 // tree-lined road with wild boars, sword fight, energy bar with auto-run home, Barn with 2 bear traps.
 (function (global) {
   'use strict';
   const W = 1500, H = 1100;
-  // v2.0.3: layout 1:1 from Kamil's sketch - DOM along the BOTTOM, flat porch at its right end (open to the LEFT, NO steps),
+  // v2.0.4: layout 1:1 from Kamil's sketch - DOM along the BOTTOM, flat porch at its right end (open to the LEFT, NO steps),
   // STODOLA on the right, AUDI in front of DOM, KAJTEK top-right, SHREK top-centre-left + 4 pines, clotheslines far left,
   // diagonal pine-lined forest road in the top-left corner.
   const DOOR = { x: 1180, y: 830 };
@@ -12,27 +12,27 @@
     { x: 500, y: 850, w: 740, h: 250, kind: 'house' },
     { x: 1236, y: 762, w: 10, h: 92 },               // porch right rail
     { x: 1110, y: 762, w: 136, h: 8 },               // porch top rail (flat porch, open to the LEFT, no steps)
-    { x: 836, y: 744, w: 176, h: 78, kind: 'audi' }, // bronze Audi parked horizontally in front of DOM
+    { x: 610, y: 560, w: 176, h: 78, kind: 'audi' }, // v2.0.4: bronze Audi parked higher, starting the gravel road
     { x: 1270, y: 20, w: 212, h: 222, kind: 'pen' }, // Kajtek (top-right)
-    { x: 960, y: 20, w: 212, h: 222, kind: 'pen' },  // Shrek (top, left of Kajtek)
+    { x: 740, y: 20, w: 212, h: 222, kind: 'pen' },  // Shrek (top, left of Kajtek)
     { x: 1310, y: 440, w: 172, h: 220, kind: 'barn' }, // Stodola (right edge)
     { x: 290, y: 846, w: 210, h: 10 },               // short fence divider left of DOM
   ];
-  const POOL = { x: 1030, y: 482, r: 98 };
+  const POOL = { x: 850, y: 405, r: 92 };
   const BARN_DOOR = { x: 1284, y: 550 };
   // diagonal forest road into the top-left corner: centre, along-vector (down-right), perpendicular (up-right)
   const SQ = Math.SQRT1_2;
-  const RC = { x: 240, y: 240 }, RU = { x: SQ, y: SQ }, RN = { x: SQ, y: -SQ };
+  const RC = { x: 300, y: 300 }, RU = { x: SQ, y: SQ }, RN = { x: SQ, y: -SQ };
   const ROAD_HALF = 55;
   const PINES = [];
   let pi = 0;
-  for (let tA = -300; tA <= 300; tA += 46, pi++) for (const side of [-1, 1]) {
+  for (let tA = -380; tA <= 330; tA += 46, pi++) for (const side of [-1, 1]) {
     const zig = (pi & 1) * 8;
     const off = side > 0 ? ROAD_HALF + 42 + zig : -(ROAD_HALF + 62 + zig); // lower-left row pushed out: foliage is drawn upward
     const px = RC.x + RU.x * tA + RN.x * off, py = RC.y + RU.y * tA + RN.y * off;
-    if (px > 34 && px < 560 && py > 62 && py < 600) PINES.push({ x: px, y: py });
+    if (px > 34 && px < 600 && py > 62 && py < 640) PINES.push({ x: px, y: py });
   }
-  [745, 797, 849, 901].forEach((x, i) => PINES.push({ x, y: 128 + (i & 1) * 12 })); // row of 4 pines left of Shrek
+    for (let vy = 70, k = 0; vy <= 540; vy += 52, k++) PINES.push({ x: 660 + (k & 1) * 18, y: vy }); // v2.0.4: pines from the top edge (no vertical road)
   PINES.sort((a, b) => a.y - b.y);
 
   function circRect(cx, cy, r, s) {
@@ -69,7 +69,7 @@
       this.energy = 100;
       this.invuln = 0;
       this.hasSword = false;
-      this.sword = { x: 770, y: 640, onGround: true };
+      this.sword = { x: 880, y: 720, onGround: true };
       this.swing = 0;
       this.fleeing = false;
       this.fleePts = [];
@@ -81,7 +81,7 @@
       this.boars = Array.from({ length: 5 }, (_, i) => this._newBoar(i));
       this.dogs = [
         { name: 'Kajtek', pen: SOLIDS[4], x: 1380, y: 130, tx: 1380, ty: 130, pal: 'kajtek', dir: 'down', walk: 0, moving: false, barkCd: 0, bubbleT: 0, wag: 0 },
-        { name: 'Shrek',  pen: SOLIDS[5], x: 1066, y: 130, tx: 1066, ty: 130, pal: 'shrek', dir: 'down', walk: 0, moving: false, barkCd: 0, bubbleT: 0, wag: 0 },
+        { name: 'Shrek',  pen: SOLIDS[5], x: 846, y: 130, tx: 846, ty: 130, pal: 'shrek', dir: 'down', walk: 0, moving: false, barkCd: 0, bubbleT: 0, wag: 0 },
       ];
       this.cam.x = this.p.x; this.cam.y = this.p.y;
       this.say("Brrr! It's snowy!");
@@ -249,7 +249,7 @@
         else {
           b.t -= dt;
           if (b.t <= 0) { const a = Math.random() * Math.PI * 2; b.vx = Math.cos(a); b.vy = Math.sin(a); b.t = 1 + Math.random() * 2; }
-          // v2.0.3: stay on the diagonal forest road
+          // v2.0.4: stay on the diagonal forest road
           const ox = b.x - RC.x, oy = b.y - RC.y, al = ox * RU.x + oy * RU.y, pe = ox * RN.x + oy * RN.y;
           const vn = b.vx * RN.x + b.vy * RN.y, vu = b.vx * RU.x + b.vy * RU.y;
           if ((pe > 34 && vn > 0) || (pe < -34 && vn < 0)) { b.vx -= 2 * vn * RN.x; b.vy -= 2 * vn * RN.y; }
@@ -315,17 +315,14 @@
       for (let i = 0; i < 40; i++) { ctx.beginPath(); ctx.ellipse((i * 137) % W, (i * 251) % H, 40, 10, 0, 0, 7); ctx.fill(); }
       // plot fence
       ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 6; ctx.strokeRect(14, 14, W - 28, H - 28);
-      // driveway (gravel strip from the top gate down to the house)
-      ctx.fillStyle = '#c9cfd6'; ctx.fillRect(580, 0, 120, 846);
-      ctx.fillStyle = '#b6bdc6'; ctx.fillRect(580, 0, 6, 846); ctx.fillRect(694, 0, 6, 846);
-      ctx.fillStyle = '#eef4fb'; ctx.fillRect(580, 8, 120, 12);
-      ctx.fillStyle = '#5a3c22'; ctx.font = '900 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('EXIT ⬆', 640, 48);
       // diagonal forest road into the top-left corner (pines drawn along BOTH edges)
       ctx.save(); ctx.translate(RC.x, RC.y); ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = '#e2e8ee'; ctx.fillRect(-340, -ROAD_HALF - 12, 680, 2 * ROAD_HALF + 24);
-      ctx.fillStyle = '#b8a890'; ctx.fillRect(-340, -ROAD_HALF, 680, 2 * ROAD_HALF);
-      ctx.strokeStyle = 'rgba(120,100,80,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([18, 14]);
-      ctx.beginPath(); ctx.moveTo(-340, -18); ctx.lineTo(340, -18); ctx.moveTo(-340, 18); ctx.lineTo(340, 18); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#e2e8ee'; ctx.fillRect(-440, -ROAD_HALF - 12, 880, 2 * ROAD_HALF + 24);
+      ctx.fillStyle = '#9c8b74'; ctx.fillRect(-440, -ROAD_HALF, 880, 2 * ROAD_HALF); // v2.0.4: gravel (szuter), no markings
+      for (let i = 0; i < 260; i++) { const gx = -440 + ((i * 97) % 880), gy = -ROAD_HALF + 4 + ((i * 53) % (2 * ROAD_HALF - 8));
+        ctx.fillStyle = i % 3 === 0 ? '#7a6b58' : (i % 3 === 1 ? '#b5a68f' : '#6d6253'); ctx.beginPath(); ctx.arc(gx, gy, 1.5 + (i % 3), 0, 7); ctx.fill(); }
+      ctx.fillStyle = 'rgba(245,249,253,0.75)';
+      for (let i = 0; i < 18; i++) { ctx.beginPath(); ctx.ellipse(-420 + ((i * 131) % 860), ((i * 29) % 90) - 45, 6 + (i % 4) * 3, 4 + (i % 3) * 2, i * 0.9, 0, 7); ctx.fill(); }
       ctx.restore();
       // short fence divider left of DOM + clotheslines just past it
       ctx.fillStyle = '#7a5230'; ctx.fillRect(290, 846, 210, 5);
@@ -420,7 +417,7 @@
       if (this.fleeing) { ctx.fillStyle = '#ffe866'; ctx.font = '900 20px sans-serif'; ctx.fillText('🏃 RUN HOME!', vw / 2, by + 66); }
     }
     _door(ctx, cx, top, t) {
-      // v2.0.3: the same oak door as inside: wooden frame cut into the wall, 2 panels, brass knob, doormat, warm porch lamp
+      // v2.0.4: the same oak door as inside: wooden frame cut into the wall, 2 panels, brass knob, doormat, warm porch lamp
       ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - 31, top - 2, 62, 68);
       ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 25, top + 2, 50, 64);
       ctx.strokeStyle = '#5e3a1b'; ctx.lineWidth = 2;
