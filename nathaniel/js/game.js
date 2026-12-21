@@ -71,7 +71,7 @@
   // ===== v2.0.0: Winter Yard, house pets, kurde lock =====
   const yard = new global.WinterYard(audio);
   const housePets = new global.HousePets();
-  const HOUSE_DOOR = { x: 1408, y: 195 }; // v2.0.2: real door in the hallway's east wall
+  const HOUSE_DOOR = { x: 1408, y: 195 }; // v2.0.3: real door in the hallway's east wall
   const roomKurdeLock = {};
   yard.onExit = () => {
     player.x = 1398; player.y = 195; player.facing = Math.PI;
@@ -1090,6 +1090,14 @@
     return true;
   }
 
+  let lastPetVoiceAt = 0;
+  function playPetVoice(key) { // Nathaniel talks to the pets (short anti-spam cooldown)
+    const now = performance.now();
+    if (!key || now - lastPetVoiceAt < 2200) return;
+    lastPetVoiceAt = now;
+    audio.speak(key, true, null, 1.0);
+  }
+
   function triggerContextualAction() {
     if (yard.active) { yard.doAction(); updateHudUI(); return; }
     if (findNearDoor()) return enterYard();
@@ -1097,6 +1105,7 @@
     if (pet && !findNearestSweetsBowl() && !findNearTv()) {
       player.bubbleText = housePets.interact(pet.id);
       player.bubbleTimer = 2.2;
+      playPetVoice(housePets.voiceFor(pet.id));
       return;
     }
     const bowl = findNearestSweetsBowl();
@@ -2061,8 +2070,10 @@
 
     const targetCamX = gameState === 'menu' ? 740 + Math.sin(elapsed * 0.25) * 180 : player.x;
     const targetCamY = gameState === 'menu' ? 520 + Math.cos(elapsed * 0.2) * 120 : player.y;
+    if (!cam.frozen) {
     cam.x += (targetCamX - cam.x) * Math.min(1, dt * 6);
     cam.y += (targetCamY - cam.y) * Math.min(1, dt * 6);
+    }
   }
 
   // ==================== RENDER LOOP ====================
@@ -2102,7 +2113,7 @@
     // Draw expanding footstep sound-wave rings!
     const nearPrank = gameState === 'playing' ? findNearestPrank() : null;
     global.GameMap.drawPrankProps(ctx, pranks, nearPrank ? nearPrank.id : null, elapsed);
-    housePets.draw(ctx);
+    housePets.draw(ctx, gameState === 'playing' && !yard.active && !player.hidingCoverId && (function () { const n = housePets.nearest(player.x, player.y); return n && n.id === 'fish'; })());
     // Back door to the Winter Yard (top-right corner)
     global.GameMap.drawExteriorDoor(ctx, elapsed, findNearDoor());
 
@@ -2745,6 +2756,7 @@
       const steps = Math.ceil(seconds / 0.04);
       for (let i = 0; i < steps; i++) update(0.04);
     },
+    freezeCam: (x, y, zoom) => { if (x == null) { cam.frozen = false; resizeCanvas(); return; } cam.frozen = true; cam.x = x; cam.y = y; if (zoom) cam.zoom = zoom; if (yard.active) { yard.camFrozen = true; yard.cam.x = x; yard.cam.y = y; } },
     movePlayerOpen: (x, y, facing = -Math.PI / 2) => {
       player.hidingCoverId = null;
       player.x = x;

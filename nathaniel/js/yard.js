@@ -1,30 +1,38 @@
-// Winter Yard (v2.0.0): porch, bronze Audi, Kajtek & Shrek pens, frozen pool, washing lines,
+// Winter Yard (v2.0.3, layout from Kamil's sketch): porch, bronze Audi, Kajtek & Shrek pens, frozen pool, washing lines,
 // tree-lined road with wild boars, sword fight, energy bar with auto-run home, Barn with 2 bear traps.
 (function (global) {
   'use strict';
   const W = 1500, H = 1100;
-  const DOOR = { x: 1185, y: 262 };
-  const SPAWN = { x: 1185, y: 290 };
+  // v2.0.3: layout 1:1 from Kamil's sketch - DOM along the BOTTOM, flat porch at its right end (open to the LEFT, NO steps),
+  // STODOLA on the right, AUDI in front of DOM, KAJTEK top-right, SHREK top-centre-left + 4 pines, clotheslines far left,
+  // diagonal pine-lined forest road in the top-left corner.
+  const DOOR = { x: 1180, y: 830 };
+  const SPAWN = { x: 1180, y: 806 };
   const SOLIDS = [
-    { x: 760, y: 0, w: 480, h: 250, kind: 'house' },
-    { x: 1236, y: 250, w: 10, h: 74 },              // porch right rail
-    { x: 1120, y: 318, w: 126, h: 8 },              // porch bottom rail (exit is to the LEFT)
-    { x: 1150, y: 420, w: 76, h: 170, kind: 'audi' },
-    { x: 1270, y: 20, w: 212, h: 222, kind: 'pen' }, // Kajtek
-    { x: 20, y: 480, w: 212, h: 240, kind: 'pen' },  // Shrek
-    { x: 1310, y: 340, w: 172, h: 220, kind: 'barn' },
+    { x: 500, y: 850, w: 740, h: 250, kind: 'house' },
+    { x: 1236, y: 762, w: 10, h: 92 },               // porch right rail
+    { x: 1110, y: 762, w: 136, h: 8 },               // porch top rail (flat porch, open to the LEFT, no steps)
+    { x: 836, y: 744, w: 176, h: 78, kind: 'audi' }, // bronze Audi parked horizontally in front of DOM
+    { x: 1270, y: 20, w: 212, h: 222, kind: 'pen' }, // Kajtek (top-right)
+    { x: 960, y: 20, w: 212, h: 222, kind: 'pen' },  // Shrek (top, left of Kajtek)
+    { x: 1310, y: 440, w: 172, h: 220, kind: 'barn' }, // Stodola (right edge)
+    { x: 290, y: 846, w: 210, h: 10 },               // short fence divider left of DOM
   ];
-  const POOL = { x: 640, y: 660, r: 105 };
-  const ROAD = { x0: 50, y0: 50, x1: 330, y1: 360 };
-  const BARN_DOOR = { x: 1284, y: 450 };
-  // v2.0.2: diagonal road axis (centre, along-vector, perpendicular) shared by road, pines and boars
-  const RC = { x: 190, y: 205 }, RU = { x: Math.SQRT1_2, y: -Math.SQRT1_2 }, RN = { x: Math.SQRT1_2, y: Math.SQRT1_2 };
+  const POOL = { x: 1030, y: 482, r: 98 };
+  const BARN_DOOR = { x: 1284, y: 550 };
+  // diagonal forest road into the top-left corner: centre, along-vector (down-right), perpendicular (up-right)
+  const SQ = Math.SQRT1_2;
+  const RC = { x: 240, y: 240 }, RU = { x: SQ, y: SQ }, RN = { x: SQ, y: -SQ };
+  const ROAD_HALF = 55;
   const PINES = [];
-  for (let tA = -300; tA <= 300; tA += 46) for (const side of [-1, 1]) {
-    const off = (side > 0 ? 128 : -86) + side * ((tA / 46) & 1) * 10; // lower-right row pushed out so foliage (drawn upward) clears the road
+  let pi = 0;
+  for (let tA = -300; tA <= 300; tA += 46, pi++) for (const side of [-1, 1]) {
+    const zig = (pi & 1) * 8;
+    const off = side > 0 ? ROAD_HALF + 42 + zig : -(ROAD_HALF + 62 + zig); // lower-left row pushed out: foliage is drawn upward
     const px = RC.x + RU.x * tA + RN.x * off, py = RC.y + RU.y * tA + RN.y * off;
-    if (px > 30 && px < 560 && py > 52 && py < 470) PINES.push({ x: px, y: py });
+    if (px > 34 && px < 560 && py > 62 && py < 600) PINES.push({ x: px, y: py });
   }
+  [745, 797, 849, 901].forEach((x, i) => PINES.push({ x, y: 128 + (i & 1) * 12 })); // row of 4 pines left of Shrek
   PINES.sort((a, b) => a.y - b.y);
 
   function circRect(cx, cy, r, s) {
@@ -61,19 +69,19 @@
       this.energy = 100;
       this.invuln = 0;
       this.hasSword = false;
-      this.sword = { x: 930, y: 480, onGround: true };
+      this.sword = { x: 770, y: 640, onGround: true };
       this.swing = 0;
       this.fleeing = false;
       this.fleePts = [];
       this.kills = 0;
       this.bubble = ''; this.bubbleT = 0;
-      this.audiCd = 0;
+      this.audiCd = 0; this.petVoiceCd = 0; this.camFrozen = false;
       this.trapsInBarn = 2; this.trapsCarried = 0; this.traps = [];
       this.fx = []; this.texts = []; this.prints = [];
       this.boars = Array.from({ length: 5 }, (_, i) => this._newBoar(i));
       this.dogs = [
-        { name: 'Kajtek', pen: SOLIDS[4], x: 1380, y: 130, tx: 1380, ty: 130, col: '#c8642a', ear: '#8a3d14', barkCd: 0, bubbleT: 0, wag: 0 },
-        { name: 'Shrek',  pen: SOLIDS[5], x: 125, y: 600, tx: 125, ty: 600, col: '#1d1d22', ear: '#000', barkCd: 0, bubbleT: 0, wag: 0 },
+        { name: 'Kajtek', pen: SOLIDS[4], x: 1380, y: 130, tx: 1380, ty: 130, pal: 'kajtek', dir: 'down', walk: 0, moving: false, barkCd: 0, bubbleT: 0, wag: 0 },
+        { name: 'Shrek',  pen: SOLIDS[5], x: 1066, y: 130, tx: 1066, ty: 130, pal: 'shrek', dir: 'down', walk: 0, moving: false, barkCd: 0, bubbleT: 0, wag: 0 },
       ];
       this.cam.x = this.p.x; this.cam.y = this.p.y;
       this.say("Brrr! It's snowy!");
@@ -81,7 +89,7 @@
     _newBoar(i) {
       const tA = -150 + Math.random() * 300, pA = (Math.random() - 0.5) * 50;
       return { x: RC.x + RU.x * tA + RN.x * pA, y: RC.y + RU.y * tA + RN.y * pA, walk: Math.random() * 6,
-        vx: 0, vy: 0, t: Math.random() * 2, alive: true, respawn: 0, trapped: 0, facing: 1, id: i };
+        vx: 0, vy: 0, t: Math.random() * 2, alive: true, respawn: 0, trapped: 0, facing: 1, id: i, dir: 'down', moving: false };
     }
     say(t) { this.bubble = t; this.bubbleT = 2.2; }
     float(x, y, t, c) { this.texts.push({ x, y, t, c: c || '#fff', life: 1.4 }); }
@@ -90,9 +98,10 @@
     nearDoor() { return Math.hypot(this.p.x - DOOR.x, this.p.y - DOOR.y) < 55; }
     nearSword() { return this.sword.onGround && Math.hypot(this.p.x - this.sword.x, this.p.y - this.sword.y) < 48; }
     nearBarn() { return Math.hypot(this.p.x - BARN_DOOR.x, this.p.y - BARN_DOOR.y) < 60; }
+    nearDog() { let best = null, bd = 78; for (const d of this.dogs) { const k = Math.hypot(d.x - this.p.x, d.y - this.p.y); if (k < bd) { bd = k; best = d; } } return best; }
     canSetTrap() {
       if (this.trapsCarried <= 0 || this.nearBarn()) return false;
-      if (this.p.x > 1110 && this.p.y < 330) return false; // not on the porch
+      if (this.p.x > 1100 && this.p.y > 752) return false; // not on the porch
       return true;
     }
     getAction() {
@@ -100,6 +109,7 @@
       if (this.nearDoor()) return { icon: '🚪', text: 'GO INSIDE' };
       if (this.nearSword()) return { icon: '⚔️', text: 'PICK UP SWORD' };
       if (this.nearBarn() && this.trapsInBarn > 0 && this.trapsCarried < 2) return { icon: '🪤', text: 'TAKE TRAP' };
+      const dg = this.nearDog(); if (dg) return { icon: '🐕', text: 'PET ' + dg.name.toUpperCase() };
       if (this.canSetTrap()) return { icon: '🪤', text: 'SET TRAP (' + this.trapsCarried + ')' };
       return null;
     }
@@ -113,6 +123,15 @@
       if (this.nearBarn() && this.trapsInBarn > 0 && this.trapsCarried < 2) {
         this.trapsInBarn--; this.trapsCarried++;
         this.say(this.trapsCarried === 2 ? 'Two traps! Hehe!' : 'A bear trap!'); this._clank(); return;
+      }
+      const dg = this.nearDog();
+      if (dg) {
+        dg.wagBoost = 2; dg.dir = global.Animals.dirFrom(this.p.x - dg.x, this.p.y - dg.y, dg.dir);
+        this.say('Hey ' + dg.name + (dg.name === 'Kajtek' ? ', good boy!' : '! Who\'s a good dog?'));
+        for (let i = 0; i < 4; i++) this.fx.push({ x: dg.x + (Math.random() - 0.5) * 30, y: dg.y - 24, vx: (Math.random() - 0.5) * 60, vy: -80 - Math.random() * 60, life: 0.9, c: '#ff6fa5' });
+        this.float(dg.x, dg.y - 40, '❤️', '#ff6fa5');
+        if (this.petVoiceCd <= 0) { this.petVoiceCd = 2.2; this.audio.speak && this.audio.speak('nath_pet_' + dg.name.toLowerCase(), true, null, 1.0); }
+        return;
       }
       if (this.canSetTrap()) {
         const a = this.p.facing;
@@ -171,6 +190,7 @@
       if (this.invuln > 0) this.invuln -= dt;
       if (this.swing > 0) this.swing = Math.max(0, this.swing - dt);
       if (this.audiCd > 0) this.audiCd -= dt;
+      if (this.petVoiceCd > 0) this.petVoiceCd -= dt;
 
       let mx = 0, my = 0, speed = 200;
       if (this.fleeing) {
@@ -212,28 +232,34 @@
         if (near) { dg.tx = Math.max(pen.x + 24, Math.min(pen.x + pen.w - 24, p.x)); dg.ty = Math.max(pen.y + 24, Math.min(pen.y + pen.h - 24, p.y)); }
         else if (Math.hypot(dg.tx - dg.x, dg.ty - dg.y) < 6) { dg.tx = pen.x + 30 + Math.random() * (pen.w - 60); dg.ty = pen.y + 30 + Math.random() * (pen.h - 60); }
         const dx = dg.tx - dg.x, dy = dg.ty - dg.y, d = Math.hypot(dx, dy);
-        if (d > 2) { dg.x += dx / d * Math.min(d, (near ? 140 : 55) * dt); dg.y += dy / d * Math.min(d, (near ? 140 : 55) * dt); dg.face = dx < 0 ? -1 : 1; }
+        dg.moving = d > 2;
+        if (dg.moving) { dg.x += dx / d * Math.min(d, (near ? 140 : 55) * dt); dg.y += dy / d * Math.min(d, (near ? 140 : 55) * dt); dg.dir = global.Animals.dirFrom(dx, dy, dg.dir); dg.walk += dt * (near ? 20 : 11); }
+        else if (near) dg.dir = global.Animals.dirFrom(p.x - dg.x, p.y - dg.y, dg.dir);
+        if (dg.wagBoost > 0) dg.wagBoost -= dt;
         if (near && dg.barkCd <= 0) { dg.barkCd = 4.5; dg.bubbleT = 1.4; this._bark(); }
       }
 
       // Boars
       for (const b of this.boars) {
         if (!b.alive) { b.respawn -= dt; if (b.respawn <= 0) Object.assign(b, this._newBoar(b.id)); continue; }
-        if (b.trapped > 0) { b.trapped -= dt; if (b.trapped <= 0) { this._defeat(b, '+1 BOAR! 🪤'); } continue; }
+        if (b.trapped > 0) { b.moving = false; b.trapped -= dt; if (b.trapped <= 0) { this._defeat(b, '+1 BOAR! 🪤'); } continue; }
         const dpx = p.x - b.x, dpy = p.y - b.y, dp = Math.hypot(dpx, dpy);
         let sp = 60;
         if (!this.fleeing && dp < 250) { b.vx = dpx / dp; b.vy = dpy / dp; sp = 115; }
         else {
           b.t -= dt;
           if (b.t <= 0) { const a = Math.random() * Math.PI * 2; b.vx = Math.cos(a); b.vy = Math.sin(a); b.t = 1 + Math.random() * 2; }
-          // v2.0.2: stay on the diagonal forest road
+          // v2.0.3: stay on the diagonal forest road
           const ox = b.x - RC.x, oy = b.y - RC.y, al = ox * RU.x + oy * RU.y, pe = ox * RN.x + oy * RN.y;
           const vn = b.vx * RN.x + b.vy * RN.y, vu = b.vx * RU.x + b.vy * RU.y;
           if ((pe > 34 && vn > 0) || (pe < -34 && vn < 0)) { b.vx -= 2 * vn * RN.x; b.vy -= 2 * vn * RN.y; }
-          if ((al > 200 && vu > 0) || (al < -200 && vu < 0)) { b.vx -= 2 * vu * RU.x; b.vy -= 2 * vu * RU.y; }
+          if ((al > 230 && vu > 0) || (al < -230 && vu < 0)) { b.vx -= 2 * vu * RU.x; b.vy -= 2 * vu * RU.y; }
         }
+        const bx0 = b.x, by0 = b.y;
         move(b, b.vx * sp * dt, b.vy * sp * dt, 16);
-        b.walk = (b.walk || 0) + dt * sp * 0.16;
+        b.moving = Math.hypot(b.x - bx0, b.y - by0) > 0.05;
+        if (b.vx || b.vy) b.dir = global.Animals.dirFrom(b.vx, b.vy, b.dir);
+        if (b.moving) b.walk = (b.walk || 0) + dt * sp * 0.17;
         if (b.vx) b.facing = b.vx < 0 ? -1 : 1;
         for (const tr of this.traps) {
           if (!tr.shut && Math.hypot(tr.x - b.x, tr.y - b.y) < 24) {
@@ -261,15 +287,15 @@
 
       // Camera follows Nathaniel (also during the run home)
       const k = Math.min(1, dt * (this.fleeing ? 8 : 6));
-      this.cam.x += (p.x - this.cam.x) * k; this.cam.y += (p.y - this.cam.y) * k;
+      if (!this.camFrozen) { this.cam.x += (p.x - this.cam.x) * k; this.cam.y += (p.y - this.cam.y) * k; }
     }
     _startFlee() {
       this.fleeing = true;
       if (this.hasSword) { this.hasSword = false; this.sword = { x: this.p.x + 18, y: this.p.y + 14, onGround: true }; }
       this.say('Whoa! Run home!');
       const p = this.p, pts = [];
-      if (p.x > 1100 && p.y > 400) pts.push({ x: 1060, y: p.y });
-      pts.push({ x: 1060, y: 360 }, { x: 1100, y: 290 }, { x: SPAWN.x, y: SPAWN.y }, { x: DOOR.x, y: DOOR.y + 4 });
+      if (p.x > 1130 && p.y < 700) pts.push({ x: 1200, y: 700 }); // barn side: come down along the right edge first
+      pts.push({ x: 1070, y: 700 }, { x: 1070, y: 800 }, { x: 1130, y: 806 }, { x: SPAWN.x, y: SPAWN.y }, { x: DOOR.x, y: DOOR.y + 4 });
       this.fleePts = pts;
     }
 
@@ -289,28 +315,34 @@
       for (let i = 0; i < 40; i++) { ctx.beginPath(); ctx.ellipse((i * 137) % W, (i * 251) % H, 40, 10, 0, 0, 7); ctx.fill(); }
       // plot fence
       ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 6; ctx.strokeRect(14, 14, W - 28, H - 28);
-      // driveway exit (where the house ends) + gate gap
-      ctx.fillStyle = '#c9cfd6'; ctx.fillRect(590, 0, 160, 330);
-      ctx.fillStyle = '#eef4fb'; ctx.fillRect(590, 8, 160, 12);
-      ctx.fillStyle = '#5a3c22'; ctx.font = '900 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('EXIT ⬆', 670, 48);
-      // road to the top-left with pine trees on both sides
-      ctx.save(); ctx.translate(RC.x, RC.y); ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = '#e2e8ee'; ctx.fillRect(-340, -66, 680, 132);
-      ctx.fillStyle = '#b8a890'; ctx.fillRect(-340, -55, 680, 110);
+      // driveway (gravel strip from the top gate down to the house)
+      ctx.fillStyle = '#c9cfd6'; ctx.fillRect(580, 0, 120, 846);
+      ctx.fillStyle = '#b6bdc6'; ctx.fillRect(580, 0, 6, 846); ctx.fillRect(694, 0, 6, 846);
+      ctx.fillStyle = '#eef4fb'; ctx.fillRect(580, 8, 120, 12);
+      ctx.fillStyle = '#5a3c22'; ctx.font = '900 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('EXIT ⬆', 640, 48);
+      // diagonal forest road into the top-left corner (pines drawn along BOTH edges)
+      ctx.save(); ctx.translate(RC.x, RC.y); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#e2e8ee'; ctx.fillRect(-340, -ROAD_HALF - 12, 680, 2 * ROAD_HALF + 24);
+      ctx.fillStyle = '#b8a890'; ctx.fillRect(-340, -ROAD_HALF, 680, 2 * ROAD_HALF);
       ctx.strokeStyle = 'rgba(120,100,80,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([18, 14]);
       ctx.beginPath(); ctx.moveTo(-340, -18); ctx.lineTo(340, -18); ctx.moveTo(-340, 18); ctx.lineTo(340, 18); ctx.stroke(); ctx.setLineDash([]);
       ctx.restore();
-      for (const pn of PINES) this._pine(ctx, pn.x, pn.y);
-      // washing lines (left of the exit)
-      for (const ly of [110, 190]) {
-        ctx.fillStyle = '#6b4a2b'; ctx.fillRect(330, ly - 40, 6, 46); ctx.fillRect(540, ly - 40, 6, 46);
-        ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(333, ly - 36); ctx.quadraticCurveTo(438, ly - 22, 543, ly - 36); ctx.stroke();
-        const cols = ['#d33', '#2a6', '#fff', '#36c', '#d33'];
-        for (let k = 0; k < 5; k++) {
-          const x = 355 + k * 38, sw = Math.sin(t * 2 + k) * 3;
-          ctx.fillStyle = cols[k]; ctx.fillRect(x + sw, ly - 30, 22, k % 2 ? 26 : 18);
+      // short fence divider left of DOM + clotheslines just past it
+      ctx.fillStyle = '#7a5230'; ctx.fillRect(290, 846, 210, 5);
+      for (let fx = 290; fx <= 500; fx += 30) ctx.fillRect(fx - 2, 838, 5, 20);
+      ctx.fillStyle = '#fff'; ctx.fillRect(290, 843, 210, 3);
+      for (const ly of [940, 1022]) {
+        ctx.fillStyle = '#6b4a2b'; ctx.fillRect(116, ly - 44, 6, 50); ctx.fillRect(436, ly - 44, 6, 50);
+        ctx.strokeStyle = '#e8e8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(119, ly - 40); ctx.quadraticCurveTo(279, ly - 26, 439, ly - 40); ctx.stroke();
+        const cols = ['#d33', '#2a6', '#fff', '#36c', '#ffb300', '#d33'];
+        for (let k = 0; k < 6; k++) {
+          const x = 134 + k * 50, sw = Math.sin(t * 2 + k) * 3;
+          ctx.fillStyle = cols[k]; ctx.fillRect(x + sw, ly - 34, 24, k % 2 ? 28 : 19);
+          ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x + sw + 10, ly - 37, 3, 5);
         }
       }
+      ctx.fillStyle = '#5a3c22'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🧺 CLOTHESLINES', 279, 892);
+      for (const pn of PINES) this._pine(ctx, pn.x, pn.y);
       // footprints
       for (const f of this.prints) { ctx.fillStyle = 'rgba(120,140,170,' + Math.min(0.4, f.life / 6) + ')'; ctx.beginPath(); ctx.ellipse(f.x, f.y, 4, 2.5, 0, 0, 7); ctx.fill(); }
       // frozen round pool
@@ -320,17 +352,35 @@
       ctx.beginPath(); ctx.arc(POOL.x, POOL.y, POOL.r, 0, 7); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(POOL.x - 50, POOL.y - 20); ctx.lineTo(POOL.x + 10, POOL.y - 55); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,' + (0.4 + 0.4 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.arc(POOL.x + 30, POOL.y - 40, 4, 0, 7); ctx.fill();
-      // house + porch
+      // DOM along the bottom: snowy roof + front wall band facing the yard
       const hs = SOLIDS[0];
-      ctx.fillStyle = '#b86b4b'; ctx.fillRect(hs.x, hs.y, hs.w, hs.h);
-      ctx.fillStyle = '#fff'; ctx.fillRect(hs.x, hs.y, hs.w, 18);
-      ctx.fillStyle = '#ffe9a8'; for (const wx of [830, 960, 1080]) ctx.fillRect(wx, 120, 60, 60);
-      ctx.fillStyle = '#c8a070'; ctx.fillRect(1120, 250, 120, 70);
-      this._door(ctx, DOOR.x, 250, t);
-      ctx.fillStyle = '#7a5230'; ctx.fillRect(1236, 250, 10, 74); ctx.fillRect(1120, 318, 126, 8);
-      ctx.fillStyle = '#5a3c22'; ctx.font = '900 13px sans-serif'; ctx.fillText('⬅ PORCH', 1172, 310);
+      ctx.fillStyle = '#6d4034'; ctx.fillRect(hs.x, hs.y, hs.w, hs.h);
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 2;
+      for (let ry = hs.y + 86; ry < hs.y + hs.h; ry += 24) { ctx.beginPath(); ctx.moveTo(hs.x, ry); ctx.lineTo(hs.x + hs.w, ry); ctx.stroke(); }
+      ctx.fillStyle = '#f4f8ff';
+      for (const [sx, sy, sw, sh] of [[520, 930, 200, 40], [780, 960, 260, 50], [560, 1030, 300, 40], [1000, 1040, 200, 36], [1060, 930, 120, 30]]) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(sx, sy, sw, sh, 16); else ctx.rect(sx, sy, sw, sh); ctx.fill(); }
+      ctx.fillStyle = '#d28a62'; ctx.fillRect(hs.x, hs.y, hs.w, 66);               // wall facing the yard
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(hs.x, hs.y + 66, hs.w, 6);  // eave shadow
+      ctx.fillStyle = '#fff'; ctx.fillRect(hs.x - 4, hs.y - 5, hs.w + 8, 7);       // snow along the wall base
+      for (const wx of [540, 660, 780, 900, 1030]) {
+        ctx.fillStyle = '#4a2a15'; ctx.fillRect(wx - 3, hs.y + 12, 58, 40);
+        ctx.fillStyle = 'rgba(255,226,140,' + (0.85 + 0.1 * Math.sin(t * 2 + wx)) + ')'; ctx.fillRect(wx, hs.y + 15, 52, 34);
+        ctx.fillStyle = '#4a2a15'; ctx.fillRect(wx + 24, hs.y + 15, 4, 34); ctx.fillRect(wx, hs.y + 30, 52, 3);
+        ctx.fillStyle = '#fff'; ctx.fillRect(wx - 4, hs.y + 52, 60, 4);
+      }
+      // flat porch at the right end of DOM: same level as the house, no steps, open to the LEFT
+      const px0 = 1112, py0 = 766, pw = 128, ph = 84;
+      ctx.fillStyle = '#c8a070'; ctx.fillRect(px0, py0, pw, ph);
+      ctx.strokeStyle = 'rgba(90,60,30,0.35)'; ctx.lineWidth = 1.5;
+      for (let ix = px0 + 16; ix < px0 + pw; ix += 16) { ctx.beginPath(); ctx.moveTo(ix, py0); ctx.lineTo(ix, py0 + ph); ctx.stroke(); }
+      ctx.fillStyle = '#7a5230'; ctx.fillRect(1236, 762, 10, 92); ctx.fillRect(1110, 762, 136, 8);
+      ctx.fillStyle = '#9a6a3c'; for (const rx of [1114, 1160, 1206]) ctx.fillRect(rx, 758, 6, 16); ctx.fillRect(1236, 850, 10, 6);
+      ctx.fillStyle = '#fff'; ctx.fillRect(1110, 758, 136, 4); ctx.fillRect(1238, 762, 6, 90);
+      ctx.fillStyle = 'rgba(90,60,30,0.75)'; ctx.font = '900 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⬅', 1138, 826);
+      this._door(ctx, DOOR.x, hs.y, t);
       // pens
       this._pen(ctx, SOLIDS[4], 'Kajtek'); this._pen(ctx, SOLIDS[5], 'Shrek');
+      ctx.fillStyle = '#5a3c22'; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center';
       // barn
       this._barn(ctx, SOLIDS[6]);
       // bronze Audi (perpendicular to house)
@@ -358,29 +408,31 @@
       ctx.restore();
 
       // HUD: energy bar + traps + boars
-      const bw = Math.min(260, vw - 40), bx = (vw - bw) / 2, by = 104;
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(bx - 6, by - 6, bw + 12, 34);
+      const bw = Math.min(200, vw - 60), bx = (vw - bw) / 2, by = 92;
+      ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.fillRect(bx - 5, by - 4, bw + 10, 26);
       const e = this.energy / 100;
       ctx.fillStyle = this.energy <= 30 ? '#ff5a5a' : this.energy <= 55 ? '#ffc83d' : '#5be37d';
-      ctx.fillRect(bx, by, bw * e, 22);
-      ctx.fillStyle = '#fff'; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('⚡ ENERGY ' + Math.round(this.energy) + '%', vw / 2, by + 16);
+      ctx.globalAlpha = 0.9; ctx.fillRect(bx, by, bw * e, 18); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⚡ ENERGY ' + Math.round(this.energy) + '%', vw / 2, by + 14);
       ctx.font = '900 13px sans-serif';
-      ctx.fillText((this.hasSword ? '⚔️ ' : '') + '🪤 x' + this.trapsCarried + '   🐗 ' + this.kills, vw / 2, by + 46);
-      if (this.fleeing) { ctx.fillStyle = '#ffe866'; ctx.font = '900 20px sans-serif'; ctx.fillText('🏃 RUN HOME!', vw / 2, by + 74); }
+      ctx.fillText((this.hasSword ? '⚔️ ' : '') + '🪤 x' + this.trapsCarried + '   🐗 ' + this.kills, vw / 2, by + 40);
+      if (this.fleeing) { ctx.fillStyle = '#ffe866'; ctx.font = '900 20px sans-serif'; ctx.fillText('🏃 RUN HOME!', vw / 2, by + 66); }
     }
-    _door(ctx, cx, by, t) {
-      // v2.0.2: same oak door as inside: frame, 2 panels, brass knob, doormat, warm porch lamp
-      ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - 30, by - 70, 60, 72);
-      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 24, by - 64, 48, 64);
+    _door(ctx, cx, top, t) {
+      // v2.0.3: the same oak door as inside: wooden frame cut into the wall, 2 panels, brass knob, doormat, warm porch lamp
+      ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - 31, top - 2, 62, 68);
+      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 25, top + 2, 50, 64);
       ctx.strokeStyle = '#5e3a1b'; ctx.lineWidth = 2;
-      ctx.strokeRect(cx - 19, by - 59, 38, 24); ctx.strokeRect(cx - 19, by - 30, 38, 24);
-      ctx.fillStyle = '#b8892c'; ctx.fillRect(cx + 13, by - 36, 5, 14);
-      ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(cx + 15.5, by - 29, 3.6, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,214,130,' + (0.35 + 0.1 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.arc(cx + 40, by - 52, 16, 0, 7); ctx.fill();
-      ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(cx + 40, by - 52, 5, 0, 7); ctx.fill();
-      ctx.fillStyle = '#6e4326'; ctx.fillRect(cx - 26, by + 2, 52, 14);
-      ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - 22, by + 5, 44, 8);
+      ctx.strokeRect(cx - 19, top + 8, 38, 22); ctx.strokeRect(cx - 19, top + 35, 38, 24);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - 24, top + 3, 4, 62);
+      ctx.fillStyle = '#b8892c'; ctx.fillRect(cx + 12, top + 28, 6, 14);
+      ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(cx + 15, top + 36, 3.8, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,214,130,' + (0.35 + 0.1 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.arc(cx + 46, top + 16, 17, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(cx + 46, top + 16, 5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#6e4326'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(cx - 27, top - 20, 54, 16, 4); else ctx.rect(cx - 27, top - 20, 54, 16); ctx.fill();
+      ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - 23, top - 17, 46, 10);
+      ctx.fillStyle = '#e6c27a'; ctx.font = '900 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('WELCOME', cx, top - 10);
     }
     _pine(ctx, x, y) {
       ctx.fillStyle = 'rgba(40,60,90,0.18)'; ctx.beginPath(); ctx.ellipse(x + 4, y + 12, 18, 6, 0, 0, 7); ctx.fill();
@@ -403,7 +455,7 @@
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(s.x - 10, s.y + 34); ctx.lineTo(s.x + s.w / 2, s.y - 10); ctx.lineTo(s.x + s.w + 10, s.y + 34); ctx.fill();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.strokeRect(s.x + 10, s.y + 60, s.w - 20, s.h - 80);
       ctx.fillStyle = '#3a2416'; ctx.fillRect(s.x - 4, BARN_DOOR.y - 40, 16, 80); // open doorway on the left side
-      ctx.fillStyle = '#fff'; ctx.font = '900 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BARN', s.x + s.w / 2, s.y + 52);
+      ctx.fillStyle = '#fff'; ctx.font = '900 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BARN · STODOŁA', s.x + s.w / 2, s.y + 52);
       for (let i = 0; i < this.trapsInBarn; i++) this._trap(ctx, BARN_DOOR.x - 6, BARN_DOOR.y - 20 + i * 36, false, 0.75);
     }
     _trap(ctx, x, y, shut, sc = 1) {
@@ -418,83 +470,43 @@
       ctx.restore();
     }
     _audi(ctx, s) {
+      // dark bronze Audi parked horizontally in front of DOM (nose pointing LEFT)
       ctx.save();
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(s.x + 4, s.y + 6, s.w, s.h);
-      ctx.fillStyle = '#8a6a32'; if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(s.x, s.y, s.w, s.h, 18); ctx.fill(); } else ctx.fillRect(s.x, s.y, s.w, s.h);
-      ctx.fillStyle = '#a8853f'; ctx.fillRect(s.x + 8, s.y + 50, s.w - 16, 70);
-      ctx.fillStyle = '#2a3b4c'; ctx.fillRect(s.x + 10, s.y + 34, s.w - 20, 18); ctx.fillRect(s.x + 10, s.y + 120, s.w - 20, 14);
-      ctx.fillStyle = '#fff'; ctx.fillRect(s.x + 6, s.y + 4, s.w - 12, 8); // snow on bonnet edge
-      ctx.strokeStyle = '#d9d9d9'; ctx.lineWidth = 2;
-      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(s.x + 22 + i * 11, s.y + 20, 6, 0, 7); ctx.stroke(); }
-      ctx.fillStyle = '#ffe9a8'; ctx.fillRect(s.x + 6, s.y + 1, 14, 5); ctx.fillRect(s.x + s.w - 20, s.y + 1, 14, 5);
-      ctx.fillStyle = '#5a3c22'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('AUDI', s.x + s.w / 2, s.y + s.h + 16);
+      const rr = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(s.x + 6, s.y + 8, s.w, s.h, 20); ctx.fill();
+      ctx.fillStyle = '#16171b';
+      for (const wx of [s.x + 24, s.x + s.w - 52]) { ctx.fillRect(wx, s.y - 4, 28, 8); ctx.fillRect(wx, s.y + s.h - 4, 28, 8); }
+      ctx.fillStyle = '#8a6a32'; rr(s.x, s.y, s.w, s.h, 22); ctx.fill();
+      ctx.fillStyle = '#a8853f'; rr(s.x + 8, s.y + 6, s.w - 16, 12, 6); ctx.fill();                 // roofline highlight
+      ctx.fillStyle = '#9a783a'; rr(s.x + 8, s.y + 12, 46, s.h - 24, 10); ctx.fill();               // hood
+      ctx.fillStyle = '#a8853f'; rr(s.x + 60, s.y + 9, 70, s.h - 18, 12); ctx.fill();               // cabin roof
+      ctx.fillStyle = '#2a3b4c'; rr(s.x + 54, s.y + 10, 14, s.h - 20, 5); ctx.fill();               // windscreen
+      ctx.fillStyle = '#2a3b4c'; rr(s.x + 124, s.y + 11, 12, s.h - 22, 5); ctx.fill();              // rear window
+      ctx.fillStyle = '#f4f8ff'; rr(s.x + 74, s.y + 16, 42, s.h - 32, 8); ctx.fill();               // snow on the roof
+      ctx.fillStyle = '#ffe9a8'; ctx.fillRect(s.x + 1, s.y + 7, 6, 15); ctx.fillRect(s.x + 1, s.y + s.h - 22, 6, 15); // headlights
+      ctx.fillStyle = '#c0392b'; ctx.fillRect(s.x + s.w - 6, s.y + 8, 5, 12); ctx.fillRect(s.x + s.w - 6, s.y + s.h - 20, 5, 12);
+      ctx.strokeStyle = '#e4e4e4'; ctx.lineWidth = 1.8;
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(s.x + 18 + i * 5.6, s.y + s.h / 2, 4.4, 0, 7); ctx.stroke(); } // four rings
+      ctx.fillStyle = '#5a3c22'; ctx.font = '900 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('AUDI', s.x + s.w / 2, s.y - 10);
       ctx.restore();
     }
     _dog(ctx, d) {
-      const wag = Math.sin(d.wag) * 0.6;
-      ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.face || 1, 1);
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(0, 12, 20, 6, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = d.col; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-16, -2); ctx.lineTo(-26, -12 + wag * 8); ctx.stroke();
-      ctx.fillStyle = d.col; ctx.beginPath(); ctx.ellipse(0, 0, 18, 10, 0, 0, 7); ctx.fill();
-      ctx.fillRect(-12, 6, 4, 8); ctx.fillRect(8, 6, 4, 8);
-      ctx.beginPath(); ctx.arc(16, -8, 9, 0, 7); ctx.fill();
-      ctx.fillStyle = d.ear; ctx.beginPath(); ctx.ellipse(12, -14, 4, 7, -0.4, 0, 7); ctx.fill();
-      ctx.fillStyle = d.name === 'Shrek' ? '#9f9' : '#000'; ctx.beginPath(); ctx.arc(19, -10, 1.8, 0, 7); ctx.fill();
-      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(25, -7, 2.2, 0, 7); ctx.fill();
+      const A = global.Animals;
+      ctx.save(); ctx.translate(d.x, d.y);
+      A.draw(ctx, { kind: 'dog', pal: A.PAL[d.pal], dir: d.dir, ph: d.walk, moving: d.moving, t: this.time, wag: d.wagBoost > 0 ? 24 : (d.moving ? 12 : 7) });
       ctx.restore();
       ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center';
-      ctx.strokeText(d.name, d.x, d.y - 24); ctx.fillText(d.name, d.x, d.y - 24);
-      if (d.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble) global.Characters.drawSpeechBubble(ctx, 'WOOF! WOOF! 🐕', d.x, d.y - 34, 'normal');
+      ctx.strokeText(d.name, d.x, d.y - 28); ctx.fillText(d.name, d.x, d.y - 28);
+      if (d.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble) global.Characters.drawSpeechBubble(ctx, 'WOOF! WOOF! 🐕', d.x, d.y - 38, 'normal');
     }
     _boar(ctx, b) {
-      // v2.0.2: bristly wild boar, 3/4 side view, 4 animated legs
-      const moving = !(b.trapped > 0) && (Math.abs(b.vx) + Math.abs(b.vy)) > 0.05;
-      const ph = b.walk || 0, bob = moving ? Math.abs(Math.sin(ph)) * 1.6 : 0;
+      const A = global.Animals;
+      const trapped = b.trapped > 0;
       ctx.save(); ctx.translate(b.x, b.y);
-      if (b.trapped > 0) ctx.rotate(Math.sin(this.time * 30) * 0.12);
-      ctx.scale(b.facing, 1);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(2, 15, 24, 6, 0, 0, 7); ctx.fill();
-      const leg = (hx, phase, col) => {
-        const sw = moving ? Math.sin(ph + phase) * 0.55 : 0;
-        ctx.save(); ctx.translate(hx, 5 - bob); ctx.rotate(sw);
-        ctx.fillStyle = col; ctx.fillRect(-2.5, 0, 5, 10);
-        ctx.fillStyle = '#16100a'; ctx.fillRect(-3, 9, 6, 3);
-        ctx.restore();
-      };
-      // far legs (darker, opposite phase)
-      leg(-11, Math.PI, '#2c1c10'); leg(11, 0, '#2c1c10');
-      ctx.translate(0, -bob);
-      // curly tail
-      ctx.strokeStyle = '#3a2414'; ctx.lineWidth = 2; ctx.beginPath();
-      ctx.moveTo(-20, -3); ctx.bezierCurveTo(-28, -8 + Math.sin(this.time * 9) * 2, -30, 2, -25, 0); ctx.stroke();
-      // body
-      ctx.fillStyle = '#4a2f1c'; ctx.beginPath(); ctx.ellipse(0, 0, 21, 12, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#6b4a31'; ctx.beginPath(); ctx.ellipse(2, 5, 15, 5, 0, 0, 7); ctx.fill();
-      // bristly mane along the back
-      ctx.fillStyle = '#24160b';
-      for (let i = -16; i <= 12; i += 4) { ctx.beginPath(); ctx.moveTo(i, -9); ctx.lineTo(i + 2, -15 - (i > -4 && i < 8 ? 2 : 0)); ctx.lineTo(i + 4, -9); ctx.fill(); }
-      // head wedge
-      ctx.fillStyle = '#3f2717'; ctx.beginPath();
-      ctx.moveTo(12, -10); ctx.quadraticCurveTo(24, -9, 31, -3); ctx.lineTo(31, 5); ctx.quadraticCurveTo(22, 10, 12, 8); ctx.closePath(); ctx.fill();
-      // pointy ear
-      ctx.fillStyle = '#2c1c10'; ctx.beginPath(); ctx.moveTo(14, -9); ctx.lineTo(16, -20); ctx.lineTo(21, -9); ctx.fill();
-      ctx.fillStyle = '#8a5a44'; ctx.beginPath(); ctx.moveTo(15.5, -10); ctx.lineTo(16.5, -16); ctx.lineTo(19, -10); ctx.fill();
-      // snout disc + nostrils
-      ctx.fillStyle = '#b77a6a'; ctx.beginPath(); ctx.ellipse(32, 1, 3.5, 5, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#3a1f18'; ctx.beginPath(); ctx.arc(32.6, -0.8, 0.9, 0, 7); ctx.arc(32.6, 2.8, 0.9, 0, 7); ctx.fill();
-      // curved white tusks
-      ctx.strokeStyle = '#fffbea'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(26, 6); ctx.quadraticCurveTo(30, 6, 30, 0); ctx.stroke();
-      ctx.lineCap = 'butt';
-      // eye + angry brow
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(21, -3, 2.3, 0, 7); ctx.fill();
-      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(21.7, -3, 1.3, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#140c06'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(18, -7); ctx.lineTo(24, -5); ctx.stroke();
-      ctx.translate(0, bob);
-      // near legs
-      leg(-13, 0, '#3a2414'); leg(9, Math.PI, '#3a2414');
+      if (trapped) ctx.rotate(Math.sin(this.time * 30) * 0.12);
+      A.draw(ctx, { kind: 'boar', pal: A.PAL.boar, dir: b.dir || 'right', ph: b.walk || 0, moving: !trapped && b.moving, t: this.time, wag: 9 });
       ctx.restore();
-      if (b.trapped > 0) { ctx.fillStyle = '#ffe866'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', b.x, b.y - 24); }
+      if (trapped) { ctx.fillStyle = '#ffe866'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', b.x, b.y - 28); }
     }
     _swordShape(ctx) {
       ctx.fillStyle = '#d9e2ea'; ctx.fillRect(-2, -30, 4, 30);
