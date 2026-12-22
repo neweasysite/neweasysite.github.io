@@ -640,6 +640,21 @@ html, body {
   color: rgba(226, 240, 232, 0.72);
 }
 
+/* v2.0.17: discreet developer credits, small print at the foot of the
+   main menu and the end-of-round screen, like credits in real games */
+.credits-line {
+  margin-top: 10px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-align: center;
+  color: rgba(226, 240, 232, 0.55);
+}
+.credits-line a {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
 .modal-title {
   font-family: var(--font-display);
   font-size: 28px;
@@ -987,3 +1002,131 @@ html, body {
   font-size: 12px;
   cursor: pointer;
 }
+
+/* ==================== v2.0.9 WORLD PADDING ====================
+   The game fills the whole screen again. HUD, joystick and buttons overlay
+   the world normally; the padding lives OUTSIDE the board in world space
+   (snow around the house / yard) and the camera overscrolls past the board
+   edge, so at the top/bottom/left/right edge the controls sit on that snow
+   instead of covering Nathaniel. Control sizes scale with viewport width:
+   joystick + 3 buttons + gaps always fit inside the screen (previously
+   fixed 132+246+28=406px, which clipped the right button on 360-390px
+   phones). */
+:root {
+  --joy: clamp(96px, 32vw, 132px);
+  --btn-pounce: clamp(76px, 23.5vw, 96px);
+  --btn-hide: clamp(56px, 18vw, 74px);
+  --btn-tiptoe: clamp(46px, 14.5vw, 60px);
+}
+
+#app {
+  background: linear-gradient(180deg, #dcebf7 0%, #c3d9ec 55%, #aecbe4 100%);
+}
+
+#hud {
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+}
+
+.toast-banner {
+  top: calc(max(8px, env(safe-area-inset-top)) + 84px);
+  max-width: calc(100vw - 24px);
+  white-space: normal;
+  text-align: center;
+}
+
+#touch-controls {
+  left: 0;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom), var(--bottom-padding, 0px));
+  height: auto;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  align-items: flex-end;
+}
+
+.joystick-zone {
+  width: var(--joy);
+  height: var(--joy);
+  flex: 0 0 auto;
+}
+
+.joystick-base {
+  width: calc(var(--joy) - 20px);
+  height: calc(var(--joy) - 20px);
+  flex: 0 0 auto;
+}
+
+.joystick-knob {
+  width: calc(var(--joy) * 0.38);
+  height: calc(var(--joy) * 0.38);
+  margin-left: calc(var(--joy) * -0.19);
+  margin-top: calc(var(--joy) * -0.19);
+}
+
+.action-buttons {
+  gap: clamp(5px, 1.8vw, 9px);
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+
+.pounce-btn {
+  width: var(--btn-pounce);
+  height: var(--btn-pounce);
+  flex: 0 0 auto;
+}
+
+.sneak-btn {
+  width: var(--btn-hide);
+  height: var(--btn-hide);
+  flex: 0 0 auto;
+}
+
+.tiptoe-btn {
+  width: var(--btn-tiptoe);
+  height: var(--btn-tiptoe);
+  flex: 0 0 auto;
+}
+
+@media (max-width: 380px) {
+  .goal-wrap { min-width: 92px; }
+  .pill { font-size: 14px; padding: 5px 9px; }
+  .euro-pill { font-size: 16px; }
+  .timer-pill { font-size: 15px; }
+  .stealth-pill { font-size: 10.5px; padding: 4px 8px; }
+  .icon-btn { width: 34px; height: 34px; font-size: 15px; }
+  .pounce-btn .btn-label { font-size: 12px; }
+  .sneak-btn .btn-label { font-size: 10px; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --joy: 104px;
+    --btn-pounce: 80px;
+    --btn-hide: 62px;
+    --btn-tiptoe: 52px;
+  }
+}
+
+/* v2.0.18: modal credits popup over the end-of-round screen */
+.credits-popup { z-index: 60; }
+.credits-card { max-width: 360px; animation: creditsPop 0.28s ease-out; }
+@keyframes creditsPop {
+  from { transform: scale(0.82) translateY(18px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .credits-card { animation: none; } }
+.credits-role {
+  margin-top: 12px; font-size: 12px; font-weight: 700;
+  letter-spacing: 1.6px; text-transform: uppercase; color: rgba(226, 240, 232, 0.65);
+}
+.credits-name {
+  font-family: var(--font-display); font-size: 26px; font-weight: 700;
+  color: var(--gold-bright); line-height: 1.15;
+}
+.credits-name a { color: inherit; text-decoration: none; }
+.credits-contact { margin: 14px 0 18px; font-size: 14px; line-height: 1.55; color: #d9e6df; }
+.credits-contact a { color: var(--gold-bright); font-weight: 800; }
+#btn-credits-gotit { width: 100%; }

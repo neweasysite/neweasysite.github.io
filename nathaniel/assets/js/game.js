@@ -11,6 +11,8 @@
   const startScreen = document.getElementById('start-screen');
   const pauseScreen = document.getElementById('pause-screen');
   const endScreen = document.getElementById('end-screen');
+  const creditsPopup = document.getElementById('credits-popup'); // v2.0.18 modal credits over the end screen
+  const btnCreditsGotIt = document.getElementById('btn-credits-gotit');
 
   const euroPillEl = document.getElementById('euro-pill');
   const euroCountEl = document.getElementById('euro-count');
@@ -71,15 +73,16 @@
   // ===== v2.0.0: Winter Yard, house pets, kurde lock =====
   const yard = new global.WinterYard(audio);
   const housePets = new global.HousePets();
-  const HOUSE_DOOR = { x: 1408, y: 195 }; // v2.0.6: real door in the hallway's east wall
+  const HOUSE_DOOR = { x: 600, y: 52 }; // v2.0.14: front door, top wall, left of centre (wall restored)
   const roomKurdeLock = {};
   yard.onExit = () => {
-    player.x = 1398; player.y = 195; player.facing = Math.PI;
+    player.x = 600; player.y = 104; player.facing = Math.PI / 2; // v2.0.14: back in through the top door, facing into the house
     cam.x = player.x; cam.y = player.y;
     resetInputState();
     player.bubbleText = yard.fleeing ? 'Phew! Safe home!' : 'Warm inside!';
     player.bubbleTimer = 2;
     yard.fleeing = false;
+    resizeCanvas(); // v2.0.9: top world padding shrinks back after the yard
     updateHudUI();
   };
   function findNearDoor() {
@@ -91,6 +94,7 @@
     if (player.hidingCoverId) exitCover();
     resetInputState();
     yard.enter();
+    resizeCanvas(); // v2.0.9: top world padding grows to hold the yard energy HUD
     updateHudUI();
     return true;
   }
@@ -149,6 +153,78 @@
     { voice: 'babci_ambient_2', text: 'Where is my knitting?' },
     { voice: 'babci_ambient_3', text: 'Ah, peace and quiet.' },
   ];
+
+  // v2.0.11: spotting Nathaniel used to put the same "ha"-style bubble over
+  // everyone's head. Bubble TEXTS now vary per character and situation
+  // (recorded voices are unchanged); the picker never repeats the same
+  // line twice in a row for the same character+situation.
+  const SPOT_LINES = {
+    daddy: [
+      'Oi, I see you, champ!',
+      'There he is! Sneaky lad!',
+      'Caught in the act, son!',
+      'Nice try, little stalker!',
+      'Eyes on you, Nathaniel!',
+    ],
+    anika: [
+      'I see you, sweetheart!',
+      'There you are, sneaky boy!',
+      'No hiding from Mummy!',
+      'Spotted you, Nathaniel!',
+      'Ah-ah, I saw that!',
+    ],
+    cioci: [
+      'Gotcha, little stalker!',
+      'I see you, cheeky monkey!',
+      'Nice try, Nathaniel!',
+      'Peekaboo — I see YOU!',
+      'Caught you sneaking!',
+    ],
+    babci: [
+      'There you are, kochanie!',
+      'Babci sees you, dear!',
+      'Oh! Hello, Nathaniel!',
+      'I spy a little stalker!',
+      'No hiding from Babci!',
+    ],
+  };
+  const HEAR_LINES = {
+    daddy: ['👂 What was that?', '👂 Hmm, footsteps?', '👂 Who is sneaking?', '👂 I heard that!'],
+    anika: ['👂 Was that you, love?', '👂 Little feet?', '👂 Hmm, sneaky sounds...', '👂 Nathaniel?'],
+    cioci: ['👂 Ooh, sneaky feet!', '👂 I hear a stalker!', '👂 Tip-tap, tip-tap...', '👂 Who goes there?'],
+    babci: ['👂 Oh? Little footsteps?', '👂 Is that my Nathaniel?', '👂 Hmm, what a rustle...', '👂 Someone is sneaking!'],
+  };
+  const TIDY_LINES = {
+    daddy: ['There! All tidy!', 'Fixed it. Again!', 'Sorted, champ-proof!', 'Tidy as new!'],
+    anika: ['There, all tidy!', 'Fixed, sweetheart!', 'Nice and neat again!', 'All sorted now!'],
+  };
+  const GIVEBACK_LINES = {
+    daddy: ['Hey! Give me back one euro!', 'Oi, sweets thief! One euro back!', 'Caught you! Euro, please!'],
+    anika: ['Hey! Give me back one euro!', 'Nathaniel! Sweets first? Euro back!', 'Caught you, love! One euro!'],
+    cioci: ['Aha! Give me back one euro!', 'Sweets bandit! One euro back!', 'Gotcha! Euro, cheeky!'],
+  };
+  const MESS_LINES = {
+    daddy: [
+      'Hey! Nathaniel, stop messing around! Give me one euro!',
+      'Oi! Who made this mess? One euro, champ!',
+      'Caught messing! Euro, please!',
+    ],
+    anika: [
+      'Nathaniel! Stop making a mess! Give me one euro!',
+      'Oh no, what a mess! One euro, love!',
+      'Caught you, sneaky boy! Euro back!',
+    ],
+  };
+  const lastBubblePick = {};
+  function pickVariant(key, list) {
+    if (!list || !list.length) return '';
+    if (list.length === 1) return list[0];
+    let idx = Math.floor(Math.random() * list.length);
+    if (idx === lastBubblePick[key]) idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    lastBubblePick[key] = idx;
+    return list[idx];
+  }
+  function spotLine(npc) { return pickVariant('spot:' + npc.id, SPOT_LINES[npc.id] || SPOT_LINES.cioci); }
   const MINIGAME_CYCLE = ['euro_rain', 'gift_rush', 'light_tree'];
   const MINIGAME_ICONS = { euro_rain: '🪙', gift_rush: '🎁', light_tree: '🎄' };
 
@@ -320,7 +396,7 @@
       {
         id: 'kitchen_fridge', room: 'kitchen', icon: '❄️', sfx: 'tree',
         btnLabel: 'OPEN FRIDGE',
-        x: 643, y: 134, standX: 643, standY: 162, standFacing: -Math.PI / 2,
+        x: 73, y: 276, standX: 142, standY: 276, standFacing: Math.PI, // v2.0.15: fridge low on the left wall, front right — stand east of it, facing west
         angryText: '😤 Who left the fridge open?!',
         tidyText: '❄️ Closing the fridge!',
         state: 'clean', cooldown: 0, fixerNpcId: null,
@@ -877,7 +953,7 @@
       player.bubbleStyle = 'euro';
 
       if (npc.id === 'babci') {
-        const react = BABCI_REACTS[Math.floor(Math.random() * BABCI_REACTS.length)];
+        const react = pickVariant('babci-react', BABCI_REACTS);
         npc.bubbleText = 'Oh my heart! Nathaniel!';
         npc.bubbleTimer = 2.2;
         npc.bubbleStyle = 'normal';
@@ -966,7 +1042,7 @@
         npc.investigateTimer = 2.6;
         npc.investigateAngle = Math.atan2(y - npc.y, x - npc.x);
         npc.isWorking = false;
-        npc.bubbleText = '👂 Huh?';
+        npc.bubbleText = pickVariant('hear:' + npc.id, HEAR_LINES[npc.id] || HEAR_LINES.cioci);
         npc.bubbleTimer = 1.6;
         npc.bubbleStyle = 'normal';
       }
@@ -1044,7 +1120,7 @@
         witness.bubbleStyle = 'kurde';
         audio.speak(pick.voice, true, null, getSpeakerVolume(witness));
       } else {
-        witness.bubbleText = 'Give me back one euro!';
+        witness.bubbleText = pickVariant('giveback:' + witness.id, GIVEBACK_LINES[witness.id] || GIVEBACK_LINES.cioci);
         witness.bubbleTimer = 2.6;
         witness.bubbleStyle = 'kurde';
         audio.speak(witness.id + '_giveback', true, null, getSpeakerVolume(witness));
@@ -1098,6 +1174,52 @@
     audio.speak(key, true, null, 1.0);
   }
 
+  // v2.0.10: the animal answers being petted, each species in its own voice.
+  // Delayed ~0.55 s so Nathaniel's line starts first and the animal reply
+  // lands on top of its tail instead of being drowned by it.
+  // v2.0.15 (user correction): Sky indoors does NOT bark — only a quiet
+  // "wrr" growl with the wrr bubble, petted or reacting to Nathaniel. The
+  // full recorded MP3 bark belongs to Kajtek & Shrek outside, who are fine.
+  // Wednesday meows only. Calls: sky->growl, wed->cat, checked not swapped.
+  let lastPetSoundAt = 0;
+  let skyGrowlCd = 0;
+  let skyWasNear = false;
+  let skyGrowlCount = 0;
+  function skyQuietGrowl(volume, delay) {
+    const sky = housePets.sky;
+    sky.wrrT = 2.0;
+    sky.wagBoost = 2;
+    sky.alertT = 2.2; // lifts his head / stands even out of a nap
+    sky.dir = global.Animals.dirFrom(player.x - sky.x, player.y - sky.y, sky.dir);
+    skyGrowlCd = 7;
+    skyGrowlCount++;
+    if (audio.sfxDogGrowl) audio.sfxDogGrowl({ pitch: 1.08, volume, delay: delay || 0, dur: 0.65 });
+  }
+  // Sky notices Nathaniel nearby (same room / line of sight) and growls
+  // quietly — tiptoeing shrinks the radius, hiding keeps him calm. Repeat
+  // at most every 7 s while Nathaniel stays close, like the yard dogs' cd.
+  function updateSkyReaction(dt) {
+    if (skyGrowlCd > 0) skyGrowlCd -= dt;
+    const sky = housePets.sky;
+    const dist = Math.hypot(player.x - sky.x, player.y - sky.y);
+    const radius = player.isTiptoe ? 85 : 165;
+    const near = !player.hidingCoverId && dist < radius &&
+      global.GameMap.hasLineOfSight(sky.x, sky.y, player.x, player.y);
+    if (near && skyGrowlCd <= 0) {
+      skyQuietGrowl(Math.max(0.35, 0.55 - (dist / radius) * 0.2), 0);
+    }
+    skyWasNear = near;
+  }
+  function playPetAnimalSound(id) {
+    const now = performance.now();
+    if (now - lastPetSoundAt < 1600) return;
+    lastPetSoundAt = now;
+    if (id === 'sky') skyQuietGrowl(0.5, 0.55); // quiet wrr only, NO bark indoors
+    else if (id === 'wed' && audio.sfxCatPet) audio.sfxCatPet({ volume: 1, delay: 0.55 });
+    else if (id === 'eve' && audio.sfxHamsterSqueak) audio.sfxHamsterSqueak({ volume: 1, delay: 0.5 });
+    else if (id === 'fish' && audio.sfxFishBloop) audio.sfxFishBloop({ volume: 1, delay: 0.45 });
+  }
+
   function triggerContextualAction() {
     if (yard.active) { yard.doAction(); updateHudUI(); return; }
     if (findNearDoor()) return enterYard();
@@ -1106,6 +1228,7 @@
       player.bubbleText = housePets.interact(pet.id);
       player.bubbleTimer = 2.2;
       playPetVoice(housePets.voiceFor(pet.id));
+      playPetAnimalSound(pet.id);
       return;
     }
     const bowl = findNearestSweetsBowl();
@@ -1208,9 +1331,7 @@
       combo = 0;
       parentWitness.facing = Math.atan2(player.y - parentWitness.y, player.x - parentWitness.x);
       const isDaddy = parentWitness.id === 'daddy';
-      parentWitness.bubbleText = isDaddy
-        ? 'Hey! Nathaniel, stop messing around! Give me one euro!'
-        : 'Nathaniel! Stop making a mess! Give me one euro!';
+      parentWitness.bubbleText = pickVariant('mess:' + parentWitness.id, MESS_LINES[parentWitness.id]);
       parentWitness.bubbleTimer = 3.2;
       parentWitness.bubbleStyle = 'kurde';
       audio.speak(isDaddy ? 'daddy_caught_mess' : 'anika_caught_mess', true, null, getSpeakerVolume(parentWitness));
@@ -1399,12 +1520,19 @@
     startScreen.classList.toggle('hidden', state !== 'menu');
     pauseScreen.classList.toggle('hidden', state !== 'paused');
     endScreen.classList.toggle('hidden', state !== 'ended');
+    if (state !== 'ended' && creditsPopup) creditsPopup.classList.add('hidden'); // v2.0.18: popup only over the end screen
     hudEl.classList.toggle('hidden', state === 'menu');
     touchEl.classList.toggle('hidden', state !== 'playing');
   }
 
   function finishRound() {
     setScreen('ended');
+    // v2.0.18: modal credits popup pops over the results; "Got it"
+    // dismisses it and reveals the end screen underneath.
+    if (creditsPopup) {
+      creditsPopup.classList.remove('hidden');
+      if (btnCreditsGotIt) setTimeout(() => btnCreditsGotIt.focus(), 60);
+    }
     audio.sfxFanfare();
 
     let stars = 1;
@@ -1474,7 +1602,9 @@
       }
     }
 
-    if (gameState === 'playing') housePets.update(dt);
+    // v2.0.11: pets get the people's positions so they step aside instead of stacking
+    if (gameState === 'playing') housePets.update(dt, [player].concat(npcs));
+    if (gameState === 'playing' && !yard.active) updateSkyReaction(dt); // v2.0.15: Sky's quiet wrr
     if (yard.active && gameState === 'playing') {
       yard.update(dt, getHeldDirection());
       btnPounce.classList.toggle('ready', !!yard.hasSword);
@@ -1626,7 +1756,7 @@
             witness.bubbleStyle = 'kurde';
             audio.speak(pick.voice, true);
           } else {
-            witness.bubbleText = 'Give me back one euro!';
+            witness.bubbleText = pickVariant('giveback:' + witness.id, GIVEBACK_LINES[witness.id] || GIVEBACK_LINES.cioci);
             witness.bubbleTimer = 2.6;
             witness.bubbleStyle = 'kurde';
             audio.speak(witness.id + '_giveback', true);
@@ -1691,7 +1821,7 @@
           babciAmbientCooldown = 26 + Math.random() * 10;
           const sameRoomBabci = global.GameMap.getRoomAt(npc.x, npc.y) === global.GameMap.getRoomAt(player.x, player.y);
           if (sameRoomBabci) {
-            const amb = BABCI_AMBIENTS[Math.floor(Math.random() * BABCI_AMBIENTS.length)];
+            const amb = pickVariant('babci-ambient', BABCI_AMBIENTS);
             npc.bubbleText = amb.text;
             npc.bubbleTimer = 2.6;
             npc.bubbleStyle = 'normal';
@@ -1781,7 +1911,7 @@
               if (fp.id === 'study_lamp') global.GameMap.studyLampOff = false;
               spawnBurst(fp.x, fp.y, '#79f2c8', 12);
               if (npc.canCurse) {
-                npc.bubbleText = 'There! All tidy!';
+                npc.bubbleText = pickVariant('tidy:' + npc.id, TIDY_LINES[npc.id] || TIDY_LINES.daddy);
                 npc.bubbleTimer = 1.6;
                 npc.bubbleStyle = 'normal';
               }
@@ -1921,7 +2051,7 @@
           npc.setupSaid = false;
           if (distToPlayer < 135 && hasLOS && npc.politeCooldown <= 0 && npc.bubbleTimer <= 0) {
             npc.politeCooldown = 8;
-            npc.bubbleText = npc.id === 'daddy' ? 'Be a good boy, Nathaniel!' : 'No peeking at cookies!';
+            npc.bubbleText = spotLine(npc); // v2.0.11: own spotting line per character
             npc.bubbleTimer = 2.4;
             npc.bubbleStyle = 'normal';
           }
@@ -1968,7 +2098,7 @@
           if (npc.id === 'cioci') {
             combo = 0;
             if (canSpeakSpot) {
-              npc.bubbleText = 'Aha! Caught you, little stalker!';
+              npc.bubbleText = spotLine(npc); // v2.0.11 bubble text varies; cioci_caught voice unchanged
               npc.bubbleTimer = 2.8;
               npc.bubbleStyle = 'normal';
               audio.sfxCaught();
@@ -1982,8 +2112,8 @@
             });
           } else if (npc.id === 'babci') {
             if (canSpeakSpot) {
-              const sp = BABCI_SPOTS[Math.floor(Math.random() * BABCI_SPOTS.length)];
-              npc.bubbleText = sp.text;
+              const sp = pickVariant('babci-spot-voice', BABCI_SPOTS);
+              npc.bubbleText = spotLine(npc); // v2.0.11 bubble text varies; Babci voice unchanged
               npc.bubbleTimer = 2.8;
               npc.bubbleStyle = 'normal';
               audio.speak(sp.voice, false, null, getSpeakerVolume(npc));
@@ -2011,7 +2141,7 @@
       if (p.type === 'coin' || p.type === 'spark') p.vy += 150 * dt;
     }
 
-    // Soft separation: adults never stack, and they make room for Nathaniel
+    // Soft separation: adults never stack, they make room for Nathaniel, and so do the animals (v2.0.7)
     if (gameState === 'playing') {
       for (let i = 0; i < npcs.length; i++) for (let j = i + 1; j < npcs.length; j++) {
         const a = npcs[i], b = npcs[j];
@@ -2031,6 +2161,25 @@
           }
         }
       }
+      // v2.0.7: animals are NOT a carpet — same collision as people.
+      // Sky/Wednesday shift aside when Nathaniel bumps them (like adults do),
+      // and Nathaniel himself is stopped if the animal has nowhere to go.
+      const pets = housePets.list();
+      const separatePair = (a, b, minD, aShare) => {
+        let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        if (d >= minD) return;
+        if (d < 0.01) { dx = 1; dy = 0.35; d = Math.hypot(dx, dy); }
+        const push = (minD - d) * Math.min(1, dt * 10) + 0.4;
+        let r = global.GameMap.resolveMovement(a.x, a.y, -dx / d * push * aShare, -dy / d * push * aShare, a.r);
+        a.x = r.x; a.y = r.y;
+        r = global.GameMap.resolveMovement(b.x, b.y, dx / d * push * (1 - aShare), dy / d * push * (1 - aShare), b.r);
+        b.x = r.x; b.y = r.y;
+      };
+      if (player.pounceTimer <= 0) {
+        for (const pet of pets) separatePair(player, pet, player.r + pet.r, 0.3);
+      }
+      for (const n of npcs) for (const pet of pets) separatePair(n, pet, n.r + pet.r, 0.5);
+      if (pets.length > 1) separatePair(pets[0], pets[1], pets[0].r + pets[1].r, 0.5);
     }
 
     for (let i = noiseRings.length - 1; i >= 0; i--) {
@@ -2077,6 +2226,32 @@
   }
 
   // ==================== RENDER LOOP ====================
+  // v2.0.9: full-screen world with padding OUTSIDE the board. The HUD,
+  // joystick and buttons overlay the world normally, but the camera may
+  // overscroll past every board edge by the pad* amounts (screen px), so
+  // when Nathaniel stands at the very top/bottom/left/right of the house or
+  // yard, the board edge moves inward and the controls land on the snow
+  // outside the board instead of covering him. No inset frame, no clipping.
+  const view = {
+    w: 300, h: 400, dpr: 1,
+    padTop: 92, padBottom: 160, padLeft: 145, padRight: 252,
+  };
+  let safeProbe = null;
+  function safeAreaInsets() {
+    if (!safeProbe) {
+      safeProbe = document.createElement('div');
+      safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+        'padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);' +
+        'padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);';
+      document.body.appendChild(safeProbe);
+    }
+    const cs = getComputedStyle(safeProbe);
+    return {
+      top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0,
+      left: parseFloat(cs.paddingLeft) || 0, right: parseFloat(cs.paddingRight) || 0,
+    };
+  }
+
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = window.innerWidth;
@@ -2084,6 +2259,38 @@
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    view.dpr = dpr;
+    view.w = w;
+    view.h = h;
+
+    const safe = safeAreaInsets();
+    const landscapeShort = h < 500 && w > h;
+    // Control sizes mirror the CSS clamps in style.css (v2.0.8 scaling kept),
+    // so the world padding always matches the real joystick/button extents.
+    const joy = landscapeShort ? 104 : Math.max(96, Math.min(132, w * 0.32));
+    const btnPounce = landscapeShort ? 80 : Math.max(76, Math.min(96, w * 0.235));
+    const btnHide = landscapeShort ? 62 : Math.max(56, Math.min(74, w * 0.18));
+    const btnTiptoe = landscapeShort ? 52 : Math.max(46, Math.min(60, w * 0.145));
+    const btnGap = Math.max(5, Math.min(9, w * 0.018));
+    const actionW = btnTiptoe + btnHide + btnPounce + btnGap * 2;
+    const shellBottom = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue('--bottom-padding')) || 0;
+    const bottomOffset = Math.max(12, safe.bottom, shellBottom);
+
+    // How far past each board edge the camera may overscroll (screen px).
+    // Top: clear of the HUD (yard adds its energy bar). Bottom: clear of the
+    // joystick and of the prank pill that pops up above the action buttons.
+    // Left/right on phones: clear of the joystick / the whole button cluster,
+    // so those controls sit on the snow outside the board at the side edges.
+    view.padTop = safe.top + (yard.active ? 165 : landscapeShort ? 70 : 92);
+    view.padBottom = bottomOffset + Math.max(joy, btnPounce + 48) + 10;
+    if (w < 900) {
+      view.padLeft = Math.min(170, safe.left + 20 + joy);
+      view.padRight = Math.min(280, safe.right + 20 + actionW);
+    } else {
+      view.padLeft = safe.left + 64;
+      view.padRight = safe.right + 72;
+    }
 
     if (w < 600) {
       cam.zoom = Math.max(0.76, Math.min(0.95, w / 460));
@@ -2092,21 +2299,98 @@
     }
   }
 
+  // Camera centre clamped to the board EXPANDED by the world padding: the
+  // view may slide past the edge until the board edge is pad* px inside the
+  // screen, which is exactly where the HUD/controls stop covering Nathaniel.
+  function cameraCenter(camX, camY, worldW, worldH) {
+    const halfW = (view.w / cam.zoom) / 2;
+    const halfH = (view.h / cam.zoom) / 2;
+    const axis = (value, half, world, padStart, padEnd) => {
+      const min = half - padStart / cam.zoom;
+      const max = world - half + padEnd / cam.zoom;
+      if (min > max) return world / 2; // whole board fits: centre it
+      return Math.max(min, Math.min(max, value));
+    };
+    return {
+      x: axis(camX, halfW, worldW, view.padLeft, view.padRight),
+      y: axis(camY, halfH, worldH, view.padTop, view.padBottom),
+      halfW, halfH,
+    };
+  }
+
+  // Snowy padding in world space, drawn under the board: drifts, sparkles
+  // and the odd pine outside the walls/fence. Deterministic per grid cell so
+  // it scrolls with the world instead of swimming across the screen.
+  function drawExteriorSnow(left, top, right, bottom, worldW, worldH, base, shade) {
+    ctx.fillStyle = base;
+    ctx.fillRect(left, top, right - left, bottom - top);
+    const step = 92;
+    const x0 = Math.floor(left / step) * step;
+    const y0 = Math.floor(top / step) * step;
+    for (let gy = y0; gy < bottom + step; gy += step) {
+      for (let gx = x0; gx < right + step; gx += step) {
+        const seed = Math.sin(gx * 0.371 + gy * 0.917) * 43758.5453;
+        const rnd = seed - Math.floor(seed);
+        const px = gx + 18 + rnd * 56;
+        const py = gy + 16 + ((rnd * 7.13) % 1) * 58;
+        ctx.fillStyle = shade;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 30 + rnd * 26, 9 + rnd * 7, rnd * 0.6 - 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(px - 14 + rnd * 28, py - 12, 1.6, 0, Math.PI * 2);
+        ctx.arc(px + 10 - rnd * 18, py + 9, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        // a pine here and there, only well clear of the board itself
+        const outside = px < -42 || px > worldW + 42 || py < -42 || py > worldH + 42;
+        if (outside && rnd > 0.68) {
+          ctx.fillStyle = '#5a3c22';
+          ctx.fillRect(px - 3, py + 8, 6, 12);
+          ctx.fillStyle = '#1d5c38';
+          for (const [ty, hw, hh] of [[8, 22, 24], [-8, 17, 22], [-22, 12, 18]]) {
+            ctx.beginPath();
+            ctx.moveTo(px, py + ty - hh);
+            ctx.lineTo(px - hw, py + ty + 6);
+            ctx.lineTo(px + hw, py + ty + 6);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(244, 248, 255, 0.9)';
+          ctx.beginPath();
+          ctx.moveTo(px, py - 40);
+          ctx.lineTo(px - 6, py - 30);
+          ctx.lineTo(px + 6, py - 30);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+  }
+  view.drawExteriorSnow = drawExteriorSnow;
+  view.cameraCenter = cameraCenter;
+
   function render(dt) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     ctx.clearRect(0, 0, vw, vh);
 
-    if (yard.active) { yard.render(ctx, vw, vh, cam.zoom); return; }
-    const halfW = (vw / cam.zoom) / 2;
-    const halfH = (vh / cam.zoom) / 2;
-    const cx = Math.max(halfW, Math.min(global.GameMap.WORLD_W - halfW, cam.x));
-    const cy = Math.max(halfH, Math.min(global.GameMap.WORLD_H - halfH, cam.y));
+    if (yard.active) {
+      yard.render(ctx, vw, vh, cam.zoom, view);
+      return;
+    }
+    const centre = cameraCenter(cam.x, cam.y, global.GameMap.WORLD_W, global.GameMap.WORLD_H);
+    const cx = centre.x;
+    const cy = centre.y;
 
     ctx.save();
     ctx.translate(vw / 2, vh / 2);
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cx, -cy);
+
+    // snow outside the house walls (the world padding), then the house itself
+    drawExteriorSnow(cx - centre.halfW, cy - centre.halfH, cx + centre.halfW, cy + centre.halfH,
+      global.GameMap.WORLD_W, global.GameMap.WORLD_H, '#dcebf7', 'rgba(150, 185, 220, 0.35)');
 
     global.GameMap.drawHouseFloorAndWalls(ctx, elapsed, dt);
 
@@ -2114,7 +2398,7 @@
     const nearPrank = gameState === 'playing' ? findNearestPrank() : null;
     global.GameMap.drawPrankProps(ctx, pranks, nearPrank ? nearPrank.id : null, elapsed);
     housePets.draw(ctx, gameState === 'playing' && !yard.active && !player.hidingCoverId && (function () { const n = housePets.nearest(player.x, player.y); return n && n.id === 'fish'; })());
-    // Back door to the Winter Yard (top-right corner)
+    // Front door to the Winter Yard (top wall, left of centre)
     global.GameMap.drawExteriorDoor(ctx, elapsed, findNearDoor());
 
     // Delicate tiptoe / Sugar Rush footprints
@@ -2283,12 +2567,13 @@
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#3b1d00';
       ctx.lineWidth = 4;
-      // v2.0.1: clamp floating text inside viewport
+      // v2.0.1: clamp floating text inside viewport; v2.0.9: below the HUD too
       let fx = ft.x, fy = ft.y;
-      { const m = ctx.getTransform(), s = m.a || 1, hw = ctx.measureText(ft.text).width / 2, mg = 10 * s;
+      { const m = ctx.getTransform(), s = m.a || 1, hw = ctx.measureText(ft.text).width / 2;
         const l = s * (fx - hw) + m.e, r = s * (fx + hw) + m.e, t = m.d * (fy - 20) + m.f;
-        if (l < mg) fx += (mg - l) / s; else if (r > ctx.canvas.width - mg) fx -= (r - (ctx.canvas.width - mg)) / s;
-        if (t < mg) fy += (mg - t) / s; }
+        const minX = 6 * view.dpr, maxX = (view.w - 6) * view.dpr, minY = (view.padTop + 6) * view.dpr;
+        if (l < minX) fx += (minX - l) / s; else if (r > maxX) fx -= (r - maxX) / s;
+        if (t < minY) fy += (minY - t) / s; }
       ctx.strokeText(ft.text, fx, fy);
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, fx, fy);
@@ -2418,16 +2703,19 @@
   }
 
   function drawOffscreenKurdeIndicators(ctx, cx, cy, vw, vh) {
+    // v2.0.9: full-screen view; indicators stay clear of HUD and controls
+    const pcx = vw / 2, pcy = vh / 2;
     for (const npc of npcs) {
       if (npc.kurdeTimer <= 0) continue;
-      const sx = (npc.x - cx) * cam.zoom + vw / 2;
-      const sy = (npc.y - cy) * cam.zoom + vh / 2;
+      const sx = (npc.x - cx) * cam.zoom + pcx;
+      const sy = (npc.y - cy) * cam.zoom + pcy;
       const margin = 48;
-      if (sx > margin && sx < vw - margin && sy > 90 && sy < vh - 140) continue;
+      if (sx > margin && sx < vw - margin && sy > view.padTop + 30 && sy < vh - view.padBottom - 30) continue;
 
-      const ang = Math.atan2(sy - vh / 2, sx - vw / 2);
-      const ix = Math.max(82, Math.min(vw - 82, vw / 2 + Math.cos(ang) * (vw / 2 - 72)));
-      const iy = Math.max(108, Math.min(vh - 160, vh / 2 + Math.sin(ang) * (vh / 2 - 110)));
+      const ang = Math.atan2(sy - pcy, sx - pcx);
+      const ix = Math.max(82, Math.min(vw - 82, pcx + Math.cos(ang) * (vw / 2 - 72)));
+      const iy = Math.max(view.padTop + 26,
+        Math.min(vh - view.padBottom - 26, pcy + Math.sin(ang) * (vh / 2 - 30)));
       const meters = Math.max(1, Math.round(Math.hypot(npc.x - player.x, npc.y - player.y) / 45));
 
       ctx.save();
@@ -2600,6 +2888,17 @@
     setScreen('menu');
   });
 
+  if (btnCreditsGotIt) btnCreditsGotIt.addEventListener('click', () => {
+    creditsPopup.classList.add('hidden');
+    btnPlayAgain.focus();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && creditsPopup && !creditsPopup.classList.contains('hidden')) {
+      creditsPopup.classList.add('hidden');
+      btnPlayAgain.focus();
+    }
+  });
+
   btnPlayAgain.addEventListener('click', () => {
     audio.unlock();
     resetRound();
@@ -2665,12 +2964,33 @@
     }),
     getAudioState: () => ({
       activeVoiceKey: audio.activeVoiceKey,
+      lastAnimalSound: audio.lastAnimalSound || null,
+      barkBufferLoaded: !!audio.barkBuffer, // v2.0.13: real bark MP3 decoded
+      voiceMix: audio.getVoiceMix ? audio.getVoiceMix() : [],
       sneakyActiveOrQueued: audio.isVoicePlaying('nath_sneaky'),
       sneakyCooldown: Number(sneakyCooldown.toFixed(2)),
       playerBubble: player.bubbleText,
       playerHiding: !!player.hidingCoverId,
     }),
     triggerSneakyLineNow: () => maybePlaySneakyLine(true),
+    dogBarkNow: (pitch) => audio.sfxDogBark({ pitch: pitch || 1, volume: 1, count: 2, growl: true }), // v2.0.13 QA
+    // v2.0.15 QA: Sky growls quietly indoors, never barks; fridge geometry
+    getSkyGrowlState: () => ({ growls: skyGrowlCount, cd: Number(skyGrowlCd.toFixed(2)), wasNear: skyWasNear,
+      sky: { x: Math.round(housePets.sky.x), y: Math.round(housePets.sky.y), state: housePets.sky.state,
+        wrrT: Number((housePets.sky.wrrT || 0).toFixed(2)), alertT: Number((housePets.sky.alertT || 0).toFixed(2)) },
+      lastAnimalSound: audio.lastAnimalSound || null }),
+    getFridgeState: () => {
+      const f = global.GameMap.STATIC_PROPS.find((p) => p.id === 'fridge');
+      const counter = global.GameMap.STATIC_PROPS.find((p) => p.id === 'counter');
+      const prank = pranks.find((p) => p.id === 'kitchen_fridge');
+      return { fridge: { ...f }, counter: { ...counter }, stoveBottom: counter.y + 56,
+        gapBelowStove: f.y - (counter.y + 56),
+        prank: { x: prank.x, y: prank.y, standX: prank.standX, standY: prank.standY, standFacing: prank.standFacing, state: prank.state },
+        standFree: global.GameMap.isCircleFree(prank.standX, prank.standY, 15) };
+    },
+    // v2.0.10 QA: fire a voice line / inspect the ducking mix directly
+    speakVoiceNow: (key, vol) => audio.speak(key, true, null, typeof vol === 'number' ? vol : 1.0),
+    getVoiceMix: () => (audio.getVoiceMix ? audio.getVoiceMix() : []),
     exitCoverNow: (dx, dy) => exitCover(dx, dy),
     setTiptoe: (on) => { player.tiptoeToggle = !!on; player.isTiptoe = !!on; updateHudUI(); },
     emitNoiseNow: () => emitFootstepNoise(player.x, player.y),
@@ -2792,6 +3112,85 @@
       }
     },
     triggerPounce,
+    // v2.0.9 test hooks: full-screen view + world padding (camera overscroll)
+    getViewInsets: () => ({
+      w: view.w, h: view.h, dpr: view.dpr,
+      padTop: Math.round(view.padTop), padBottom: Math.round(view.padBottom),
+      padLeft: Math.round(view.padLeft), padRight: Math.round(view.padRight),
+      zoom: cam.zoom, vw: window.innerWidth, vh: window.innerHeight,
+    }),
+    getPlayerScreenPos: () => {
+      const centre = cameraCenter(cam.x, cam.y, global.GameMap.WORLD_W, global.GameMap.WORLD_H);
+      const toScreen = (x, y) => ({
+        x: Math.round((x - centre.x) * cam.zoom + view.w / 2),
+        y: Math.round((y - centre.y) * cam.zoom + view.h / 2),
+      });
+      const pos = toScreen(player.x, player.y);
+      return {
+        x: pos.x, y: pos.y,
+        cam: { x: Math.round(centre.x), y: Math.round(centre.y) },
+        board: {
+          left: toScreen(0, 0).x, top: toScreen(0, 0).y,
+          right: toScreen(global.GameMap.WORLD_W, global.GameMap.WORLD_H).x,
+          bottom: toScreen(global.GameMap.WORLD_W, global.GameMap.WORLD_H).y,
+        },
+        view: { w: view.w, h: view.h },
+      };
+    },
+    getYardState: () => {
+      const centre = cameraCenter(yard.cam.x, yard.cam.y, 1500, 1100);
+      const toScreen = (x, y) => ({
+        x: Math.round((x - centre.x) * cam.zoom + view.w / 2),
+        y: Math.round((y - centre.y) * cam.zoom + view.h / 2),
+      });
+      return {
+        active: yard.active,
+        // v2.0.10 test hooks: sword spot + dog bark state
+        sword: yard.sword ? { x: Math.round(yard.sword.x), y: Math.round(yard.sword.y), onGround: yard.sword.onGround } : null,
+        hasSword: !!yard.hasSword,
+        laundry: yard.laundryState ? yard.laundryState() : null, // v2.0.14 QA
+        yardDoor: yard.doorState ? yard.doorState() : null, // v2.0.14 QA
+        porch: yard.porchState ? yard.porchState() : null, // v2.0.15 QA
+        yard16: yard.qaState ? yard.qaState() : null, // v2.0.16 QA: barn/shed/hammock/secret/audi cd
+        dogs: (yard.dogs || []).map((d) => ({ name: d.name, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, bubbleT: Number((d.bubbleT || 0).toFixed(2)), barkCd: Number((d.barkCd || 0).toFixed(2)) })),
+        p: yard.p ? { x: Math.round(yard.p.x), y: Math.round(yard.p.y) } : null,
+        cam: { x: Math.round(yard.cam.x), y: Math.round(yard.cam.y) },
+        screen: yard.p ? toScreen(yard.p.x, yard.p.y) : null,
+        board: {
+          left: toScreen(0, 0).x, top: toScreen(0, 0).y,
+          right: toScreen(1500, 1100).x, bottom: toScreen(1500, 1100).y,
+        },
+      };
+    },
+    yardTeleport: (x, y) => { if (yard.p) { yard.p.x = x; yard.p.y = y; yard.cam.x = x; yard.cam.y = y; } },
+    // v2.0.11 test hooks: house-pet navigation state + spotting-bubble variants
+    getPetsState: () => housePets.list().map((p) => ({
+      id: p.id, x: Math.round(p.x), y: Math.round(p.y), r: p.r, state: p.state,
+      moving: !!p.moving, dest: p.dest ? { x: Math.round(p.dest.x), y: Math.round(p.dest.y) } : null,
+      pathLen: p.path.length, gaveUp: p.gaveUp || 0,
+      free: global.GameMap.isCircleFree(p.x, p.y, p.r),
+    })),
+    getPetSpots: () => (global.HousePets.SPOTS || []).map((s) => ({
+      x: s.x, y: s.y,
+      freeWed: global.GameMap.isCircleFree(s.x, s.y, 18),
+      freeSky: global.GameMap.isCircleFree(s.x, s.y, 20),
+    })),
+    routePetNow: (id, x, y) => {
+      const pet = housePets.list().find((p) => p.id === id);
+      if (!pet) return false;
+      const ok = housePets._route(pet, { x, y });
+      if (ok) pet.state = id === 'sky' ? 'walk' : 'roam';
+      return ok;
+    },
+    getBubbleVariants: () => ({ spot: SPOT_LINES, hear: HEAR_LINES, tidy: TIDY_LINES, giveback: GIVEBACK_LINES, mess: MESS_LINES }),
+    simulateSpotBubbles: (rounds) => {
+      const out = {};
+      for (const id of Object.keys(SPOT_LINES)) {
+        out[id] = [];
+        for (let i = 0; i < (rounds || 12); i++) out[id].push(spotLine({ id }));
+      }
+      return out;
+    },
     finishRoundNow: () => {
       timeLeft = 0;
       finishRound();

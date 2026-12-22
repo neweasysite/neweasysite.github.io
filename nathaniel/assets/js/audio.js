@@ -1,0 +1,1030 @@
+// AudioManager — Christmas Stealth Soundtrack, SFX & Spoken Voice Lines (.mp3 + speechSynthesis fallback)
+(function (global) {
+  'use strict';
+
+  const VOICE_FILES = {
+    nath_euro:    { src: 'assets/audio/nath_euro.mp3?v=2.0.7',    text: 'Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_boo:     { src: 'assets/audio/nath_boo.mp3?v=2.0.7',     text: 'Boo! Give me one euro!', pitch: 1.4, rate: 1.08 },
+    nath_boo_euro:  { src: 'assets/audio/nath_boo_euro.mp3?v=2.0.7',  text: 'BOO! Give me one euro!', pitch: 1.38, rate: 1.06 },
+    nath_boo_cioci: { src: 'assets/audio/nath_boo_cioci.mp3?v=2.0.7', text: 'BOO! Cioci, give me one euro!', pitch: 1.38, rate: 1.06 },
+    nath_boo_babci: { src: 'assets/audio/nath_boo_babci.mp3?v=2.0.7', text: 'BOO! Babci, give me one euro!', pitch: 1.38, rate: 1.06 },
+    nath_babci:      { src: 'assets/audio/nath_babci.mp3?v=2.0.7',      text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_babci_euro: { src: 'assets/audio/nath_babci_euro.mp3?v=2.0.7', text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_audi:    { src: 'assets/audio/nath_audi.mp3?v=2.0.7',    text: 'Oh, Audi! Cioci is rich!', pitch: 1.35, rate: 1.05 },
+    nath_cioci_euro: { src: 'assets/audio/nath_cioci_euro.mp3?v=2.0.7', text: 'Cioci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_gotcha:  { src: 'assets/audio/nath_gotcha.mp3?v=2.0.7',  text: 'Haha, gotcha!', pitch: 1.4, rate: 1.1 },
+    nath_sneaky:  { src: 'assets/audio/nath_sneaky.mp3?v=2.0.7',  text: 'Shhh, sneaky time!', pitch: 1.3, rate: 1.0 },
+    nath_pet_sky: { src: 'assets/audio/nath_pet_sky.mp3?v=2.0.7', text: 'Good boy, Sky!', pitch: 1.35, rate: 1.05 },
+    nath_pet_wednesday: { src: 'assets/audio/nath_pet_wednesday.mp3?v=2.0.7', text: 'Hey Wednesday, good kitty!', pitch: 1.35, rate: 1.05 },
+    nath_pet_eve: { src: 'assets/audio/nath_pet_eve.mp3?v=2.0.7', text: 'Hi Eve! Look at you go!', pitch: 1.35, rate: 1.05 },
+    nath_pet_fish: { src: 'assets/audio/nath_pet_fish.mp3?v=2.0.7', text: 'Whoa, cool fishies!', pitch: 1.35, rate: 1.05 },
+    nath_pet_kajtek: { src: 'assets/audio/nath_pet_kajtek.mp3?v=2.0.7', text: 'Hey Kajtek, good boy!', pitch: 1.35, rate: 1.05 },
+    nath_pet_shrek: { src: 'assets/audio/nath_pet_shrek.mp3?v=2.0.7', text: "Hey Shrek! Who's a good dog?", pitch: 1.35, rate: 1.05 },
+
+    daddy_kurde1: { src: 'assets/audio/daddy_kurde1.mp3?v=2.0.7', text: 'Oh, kurde!', pitch: 0.85, rate: 1.0 },
+    daddy_kurde2: { src: 'assets/audio/daddy_kurde2.mp3?v=2.0.7', text: 'Kurde, these lights!', pitch: 0.85, rate: 1.0 },
+    daddy_kurde3: { src: 'assets/audio/daddy_kurde3.mp3?v=2.0.7', text: 'Ah, kurde, my toe!', pitch: 0.88, rate: 1.05 },
+    daddy_darn:   { src: 'assets/audio/daddy_darn.mp3?v=2.0.7',   text: 'Darn it!', pitch: 0.85, rate: 1.0 },
+    daddy_giveback: { src: 'assets/audio/daddy_giveback.mp3?v=2.0.7', text: 'Hey! Give me back one euro!', pitch: 0.88, rate: 1.04 },
+    daddy_caught_mess: { src: 'assets/audio/daddy_caught_mess.mp3?v=2.0.7', text: 'Hey! Nathaniel, stop messing around! Give me one euro!', pitch: 0.88, rate: 1.02 },
+    daddy_pay:    { src: 'assets/audio/daddy_pay.mp3?v=2.0.7',    text: "Alright, alright, here's one euro!", pitch: 0.88, rate: 1.0 },
+
+    anika_kurde:  { src: 'assets/audio/anika_kurde.mp3?v=2.0.7',  text: 'Oh, kurde, the cookies!', pitch: 1.08, rate: 1.02 },
+    anika_giveback: { src: 'assets/audio/anika_giveback.mp3?v=2.0.7', text: 'Hey! Give me back one euro!', pitch: 1.08, rate: 1.04 },
+    anika_caught_mess: { src: 'assets/audio/anika_caught_mess.mp3?v=2.0.7', text: 'Nathaniel! Stop making a mess! Give me one euro!', pitch: 1.08, rate: 1.02 },
+    anika_pay:    { src: 'assets/audio/anika_pay.mp3?v=2.0.7',    text: "Okay, sneaky boy, here's one euro!", pitch: 1.08, rate: 1.0 },
+
+    cioci_caught: { src: 'assets/audio/cioci_caught.mp3?v=2.0.7', text: 'Aha! Caught you, little stalker!', pitch: 1.15, rate: 1.05 },
+    cioci_tidy:   { src: 'assets/audio/cioci_tidy.mp3?v=2.0.7',   text: 'Oh Nathaniel, what a cheeky mess! Let me put this back.', pitch: 1.15, rate: 1.04 },
+    cioci_giveback: { src: 'assets/audio/cioci_giveback.mp3?v=2.0.7', text: 'Aha! Give me back one euro!', pitch: 1.15, rate: 1.05 },
+    cioci_pay:    { src: 'assets/audio/cioci_pay.mp3?v=2.0.7',    text: "Haha, okay, here's one euro!", pitch: 1.15, rate: 1.04 },
+
+    cioci_caught_sweets: { src: 'assets/audio/cioci_caught_sweets.mp3?v=2.0.7', text: "Oops! You caught me, Nathaniel! Here's 5 euro, don't tell Babci!", pitch: 1.15, rate: 1.04 },
+
+    babci_kurde:        { src: 'assets/audio/babci_kurde.mp3?v=2.0.7',        text: 'Kurde!', pitch: 0.95, rate: 0.92 },
+    babci_oh_sugar:     { src: 'assets/audio/babci_oh_sugar.mp3?v=2.0.7',     text: 'Oh, sugar!', pitch: 0.95, rate: 0.92 },
+    babci_fiddlesticks: { src: 'assets/audio/babci_fiddlesticks.mp3?v=2.0.7', text: 'Fiddlesticks!', pitch: 0.95, rate: 0.92 },
+    babci_blast_it:     { src: 'assets/audio/babci_blast_it.mp3?v=2.0.7',     text: 'Blast it!', pitch: 0.95, rate: 0.92 },
+    babci_oh_my:        { src: 'assets/audio/babci_oh_my.mp3?v=2.0.7',        text: 'Oh my!', pitch: 0.95, rate: 0.92 },
+    babci_react_1:      { src: 'assets/audio/babci_react_1.mp3?v=2.0.7',      text: 'Oh my stars! One euro, kochanie.', pitch: 0.95, rate: 0.92 },
+    babci_react_2:      { src: 'assets/audio/babci_react_2.mp3?v=2.0.7',      text: 'Babci pays up!', pitch: 0.95, rate: 0.92 },
+    babci_react_3:      { src: 'assets/audio/babci_react_3.mp3?v=2.0.7',      text: 'You clever little stalker!', pitch: 0.95, rate: 0.92 },
+    babci_spot_1:       { src: 'assets/audio/babci_spot_1.mp3?v=2.0.7',       text: 'I can see you, Nathaniel!', pitch: 0.95, rate: 0.92 },
+    babci_spot_2:       { src: 'assets/audio/babci_spot_2.mp3?v=2.0.7',       text: 'Nathaniel! I can see you!', pitch: 0.95, rate: 0.92 },
+    babci_spot_3:       { src: 'assets/audio/babci_spot_3.mp3?v=2.0.7',       text: 'There you are, Nathaniel!', pitch: 0.95, rate: 0.92 },
+    babci_ambient_1:    { src: 'assets/audio/babci_ambient_1.mp3?v=2.0.7',    text: 'Such a nice Christmas.', pitch: 0.95, rate: 0.92 },
+    babci_ambient_2:    { src: 'assets/audio/babci_ambient_2.mp3?v=2.0.7',    text: 'Where is my knitting?', pitch: 0.95, rate: 0.92 },
+    babci_ambient_3:    { src: 'assets/audio/babci_ambient_3.mp3?v=2.0.7',    text: 'Ah, peace and quiet.', pitch: 0.95, rate: 0.92 },
+    babci_scared:       { src: 'assets/audio/babci_scared.mp3?v=2.0.7',       text: 'Oh my heart! Nathaniel!', pitch: 0.95, rate: 0.92 },
+    babci_test:         { src: 'assets/audio/babci_test.mp3?v=2.0.7',         text: 'Babci has a euro for you, kochanie.', pitch: 0.95, rate: 0.92 },
+  };
+
+  class AudioManager {
+    constructor() {
+      this.ctx = null;
+      this.masterGain = null;
+      this.musicGain = null;
+      this.sfxGain = null;
+      this.muted = false;
+      this.unlocked = false;
+      this.musicPlaying = false;
+      this.musicTimer = null;
+      this.stepIndex = 0;
+
+      this.voiceElements = {};
+      this.voiceBuffers = {};
+      this.voiceBufferPromises = {};
+      this.activeVoiceKey = null; // newest foreground voice (v2.0.10 mixer)
+      this.usingWebAudioGain = false;
+      this.voiceQueue = []; // kept for compat; voices no longer wait in a queue
+      this.voiceBusy = false;
+      this.activeVoices = []; // all currently talking, ducked by age
+      this._voiceSeq = 0;
+      this.animalGain = null;
+      this.barkBuffer = null; // v2.0.13: real dog bark recording
+      this.barkBufferPromise = null;
+
+      this._preloadVoices();
+    }
+
+    _preloadVoices() {
+      for (const [key, info] of Object.entries(VOICE_FILES)) {
+        const el = new Audio();
+        el.preload = 'auto';
+        el.src = info.src;
+        el.volume = 0.95;
+        this.voiceElements[key] = el;
+      }
+    }
+
+    unlock() {
+      if (!this.ctx) {
+        const AudioCtx = global.AudioContext || global.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.muted ? 0 : 0.85;
+          this.masterGain.connect(this.ctx.destination);
+
+          this.musicGain = this.ctx.createGain();
+          this.musicGain.gain.value = 0.24;
+          this.musicGain.connect(this.masterGain);
+
+          this.sfxGain = this.ctx.createGain();
+          this.sfxGain.gain.value = 0.55;
+          this.sfxGain.connect(this.masterGain);
+
+          // Animal voices on their own bus so they duck under spoken lines.
+          this.animalGain = this.ctx.createGain();
+          this.animalGain.gain.value = 1.0;
+          this.animalGain.connect(this.masterGain);
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this._loadBarkBuffer();
+      this.unlocked = true;
+    }
+
+    setMuted(muted) {
+      this.muted = !!muted;
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime, 0.04);
+      }
+      if (this.muted) this._stopAllVoices();
+      if (this.muted && global.speechSynthesis) {
+        try { global.speechSynthesis.cancel(); } catch (_) {}
+      }
+    }
+
+    toggleMute() {
+      this.setMuted(!this.muted);
+      return this.muted;
+    }
+
+    // ==================== CHRISTMAS STEALTH MUSIC ====================
+    startMusic() {
+      this.unlock();
+      if (this.musicPlaying) return;
+      this.musicPlaying = true;
+      this.stepIndex = 0;
+
+      // Jaunty playful Christmas-stealth loop (16th-note grid at ~118 BPM)
+      // D minor / F major festive caper (pizzicato bass + celesta bells + sleigh shimmer)
+      const bassNotes = [
+        146.83, 0, 174.61, 0, 220.00, 0, 174.61, 0,
+        130.81, 0, 164.81, 0, 196.00, 0, 164.81, 0,
+        116.54, 0, 146.83, 0, 174.61, 0, 146.83, 0,
+        110.00, 0, 138.59, 0, 164.81, 0, 138.59, 0,
+      ];
+      const bellNotes = [
+        587.33, 0, 659.25, 698.46, 880.00, 0, 698.46, 0,
+        523.25, 0, 587.33, 659.25, 783.99, 0, 0,      0,
+        587.33, 0, 698.46, 880.00, 932.33, 0, 880.00, 698.46,
+        659.25, 0, 587.33, 554.37, 587.33, 0, 0,      0,
+      ];
+
+      const tickMs = 245;
+      const playStep = () => {
+        if (!this.musicPlaying) return;
+        if (this.ctx && !this.muted && this.ctx.state === 'running') {
+          const now = this.ctx.currentTime;
+          const idx = this.stepIndex % bassNotes.length;
+
+          // Pizzicato stealth bass
+          const bFreq = bassNotes[idx];
+          if (bFreq > 0) {
+            this._playPizz(bFreq, now, 0.16, 0.35);
+          }
+
+          // Festive music-box bell melody
+          const mFreq = bellNotes[idx];
+          if (mFreq > 0) {
+            this._playBell(mFreq, now, 0.34, 0.22);
+          }
+
+          // Soft sleigh-bell shimmer on off-beats
+          if (idx % 4 === 2) {
+            this._playSleighShimmer(now, 0.06);
+          }
+
+          this.stepIndex++;
+        }
+        this.musicTimer = setTimeout(playStep, tickMs);
+      };
+      playStep();
+    }
+
+    stopMusic() {
+      this.musicPlaying = false;
+      if (this.musicTimer) {
+        clearTimeout(this.musicTimer);
+        this.musicTimer = null;
+      }
+    }
+
+    _playPizz(freq, time, dur, vol) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+    }
+
+    _playBell(freq, time, dur, vol) {
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc2.type = 'sine';
+      osc.frequency.setValueAtTime(freq, time);
+      osc2.frequency.setValueAtTime(freq * 2, time);
+
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+      const g2 = this.ctx.createGain();
+      g2.gain.value = 0.22;
+      osc2.connect(g2);
+      g2.connect(gain);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+
+      osc.start(time);
+      osc2.start(time);
+      osc.stop(time + dur + 0.03);
+      osc2.stop(time + dur + 0.03);
+    }
+
+    _playSleighShimmer(time, vol) {
+      const bufferSize = Math.floor(this.ctx.sampleRate * 0.06);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 6200;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
+
+      noise.connect(hp);
+      hp.connect(gain);
+      gain.connect(this.musicGain);
+      noise.start(time);
+    }
+
+    // ==================== SPOKEN VOICE LINES ====================
+    // v2.0.10 voice priority (user's rule): the LAST voice is the important
+    // one. A new foreground line starts immediately at full volume — it never
+    // waits in a queue and never brutally cuts the others off. Earlier lines
+    // keep playing, ducked by age: newest 100%, then 38%, 22%, 14%. When the
+    // newest line ends, the next one swells back up. Background/ambient
+    // lines (Babci humming to herself) are always the quietest: they never
+    // steal the top slot, and drop to 16% under any foreground voice.
+    // Music and animal sounds duck gently under foreground voices too.
+    _voiceCategory(key) {
+      return key.indexOf('_ambient_') >= 0 ? 'background' : 'foreground';
+    }
+
+    playVoice(key, opts = {}) {
+      const priority = !!opts.priority;
+      const guardFn = typeof opts.guardFn === 'function' ? opts.guardFn : null;
+      const volume = typeof opts.volume === 'number' ? opts.volume : 1.0;
+      return this.speak(key, priority, guardFn, volume);
+    }
+
+    speak(key, priority = false, guardFn = null, volume = 1.0) {
+      if (this.muted || !VOICE_FILES[key]) return false;
+      if (guardFn && !guardFn()) return false;
+      const rawVol = typeof volume === 'number' ? volume : 1.0;
+      if (rawVol <= 0.01) return false; // Silent / too far away!
+      const entry = {
+        id: ++this._voiceSeq,
+        key,
+        category: this._voiceCategory(key),
+        priority: !!priority,
+        guardFn,
+        baseVol: Math.max(0.05, Math.min(1.0, rawVol)),
+        targetVol: 0,
+        node: null, gain: null, el: null, tts: false,
+        started: false, finished: false,
+      };
+      this.activeVoices.push(entry);
+      // One background murmur at a time; at most 4 foreground voices overlap
+      // (the oldest, already ducked to near-inaudible, fades out gently).
+      const bg = this.activeVoices.filter((v) => v.category === 'background');
+      if (entry.category === 'background' && bg.length > 1) this._fadeOutVoice(bg[0]);
+      const fg = this.activeVoices.filter((v) => v.category === 'foreground');
+      if (fg.length > 4) this._fadeOutVoice(fg[0]);
+      this.lastVoiceKey = key;
+      this.lastVoiceVolume = entry.baseVol;
+      this._applyVoiceMix(); // older voices duck right away, new one takes the top
+      this._startVoice(entry);
+      return true;
+    }
+
+    stopVoice(key) {
+      for (const entry of this.activeVoices.filter((v) => v.key === key)) {
+        this._finishVoice(entry, true);
+      }
+      this._applyVoiceMix();
+    }
+
+    isVoicePlaying(key) {
+      return this.activeVoices.some((v) => v.key === key && !v.finished);
+    }
+
+    // Snapshot for QA: who is talking, in which order, at what volume.
+    getVoiceMix() {
+      return this.activeVoices
+        .filter((v) => !v.finished)
+        .map((v) => ({
+          key: v.key, category: v.category, seq: v.id,
+          baseVol: Number(v.baseVol.toFixed(2)),
+          targetVol: Number(v.targetVol.toFixed(3)),
+          started: v.started,
+        }));
+    }
+
+    _applyVoiceMix() {
+      const DUCK = [1.0, 0.38, 0.22, 0.14]; // by age: newest first
+      const live = this.activeVoices.filter((v) => !v.finished);
+      const fg = live.filter((v) => v.category === 'foreground').sort((a, b) => b.id - a.id);
+      fg.forEach((entry, rank) => {
+        this._setVoiceVolume(entry, 0.95 * entry.baseVol * DUCK[Math.min(rank, DUCK.length - 1)]);
+      });
+      for (const entry of live.filter((v) => v.category === 'background')) {
+        this._setVoiceVolume(entry, 0.95 * entry.baseVol * (fg.length ? 0.16 : 0.5));
+      }
+      this.activeVoiceKey = fg.length ? fg[0].key : (live.length ? live[live.length - 1].key : null);
+      this.voiceBusy = live.length > 0;
+      this.voiceQueue = [];
+      if (this.ctx && this.musicGain) {
+        this.musicGain.gain.setTargetAtTime(fg.length ? 0.13 : 0.24, this.ctx.currentTime, 0.12);
+      }
+      if (this.ctx && this.animalGain) {
+        // v2.0.11: animals duck only a little under voices — the pet's reply
+        // is the newest event and must stay clearly audible (was 0.65, and
+        // combined with the soft-bark level the dog was far too quiet).
+        this.animalGain.gain.setTargetAtTime(fg.length ? 0.85 : 1.0, this.ctx.currentTime, 0.08);
+      }
+    }
+
+    _setVoiceVolume(entry, vol) {
+      entry.targetVol = vol;
+      if (entry.gain && this.ctx) {
+        entry.gain.gain.setTargetAtTime(Math.max(0.0001, vol), this.ctx.currentTime, 0.06);
+      } else if (entry.el) {
+        try { entry.el.volume = Math.max(0.01, Math.min(1.0, vol)); } catch (_) {}
+      }
+      // speechSynthesis fallback volume is fixed at utterance start (browser
+      // limit); it only runs if the mp3 itself fails to load.
+    }
+
+    _fadeOutVoice(entry) {
+      if (entry.finished) return;
+      entry.finished = true;
+      this.activeVoices = this.activeVoices.filter((v) => v !== entry);
+      if (entry.gain && this.ctx) {
+        try { entry.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.045); } catch (_) {}
+      }
+      setTimeout(() => this._teardownVoice(entry), 220);
+      this._applyVoiceMix();
+    }
+
+    _finishVoice(entry, stopNow) {
+      if (entry.finished) { if (stopNow) this._teardownVoice(entry); return; }
+      entry.finished = true;
+      this.activeVoices = this.activeVoices.filter((v) => v !== entry);
+      if (stopNow) this._teardownVoice(entry);
+      this._applyVoiceMix(); // remaining voices swell back up
+    }
+
+    _teardownVoice(entry) {
+      if (entry.node) {
+        try { entry.node.onended = null; entry.node.stop(); entry.node.disconnect(); } catch (_) {}
+        entry.node = null;
+      }
+      if (entry.gain) {
+        try { entry.gain.disconnect(); } catch (_) {}
+        entry.gain = null;
+      }
+      if (entry.el) {
+        try {
+          entry.el.onended = null; entry.el.onerror = null;
+          entry.el.pause(); entry.el.currentTime = 0;
+        } catch (_) {}
+        entry.el = null;
+      }
+      if (entry.tts && global.speechSynthesis) {
+        try { global.speechSynthesis.cancel(); } catch (_) {}
+        entry.tts = false;
+      }
+    }
+
+    _stopAllVoices() {
+      for (const entry of this.activeVoices.slice()) {
+        entry.finished = true;
+        this._teardownVoice(entry);
+      }
+      this.activeVoices = [];
+      this._applyVoiceMix();
+    }
+
+    _loadVoiceBuffer(key) {
+      if (this.voiceBuffers[key]) return Promise.resolve(this.voiceBuffers[key]);
+      if (this.voiceBufferPromises[key]) return this.voiceBufferPromises[key];
+      const info = VOICE_FILES[key];
+      if (!info || !this.ctx || typeof fetch !== 'function') return Promise.resolve(null);
+      const p = fetch(info.src)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab.slice(0)) : null))
+        .then((decoded) => {
+          if (decoded) this.voiceBuffers[key] = decoded;
+          return decoded;
+        })
+        .catch(() => null);
+      this.voiceBufferPromises[key] = p;
+      return p;
+    }
+
+    _startVoice(entry) {
+      const info = VOICE_FILES[entry.key];
+      if (!info) { this._finishVoice(entry, true); return; }
+      const finish = () => this._finishVoice(entry, true);
+
+      const playHtmlAudioFallback = () => {
+        if (entry.finished || this.muted) return;
+        const el = this.voiceElements[entry.key];
+        if (el) {
+          try {
+            el.currentTime = 0;
+            el.volume = Math.max(0.01, Math.min(1.0, entry.targetVol || 0.95 * entry.baseVol));
+            entry.el = el;
+            entry.started = true;
+            this.usingWebAudioGain = false;
+            el.onended = finish;
+            el.onerror = () => this._speakFallback(entry, info, finish);
+            const p = el.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => this._speakFallback(entry, info, finish));
+            }
+            return;
+          } catch (_) {}
+        }
+        this._speakFallback(entry, info, finish);
+      };
+
+      // Primary path: Web Audio buffer source -> own gain node, so every
+      // overlapping voice can be ducked independently (works on iOS/Android).
+      if (this.ctx && this.masterGain) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        this._loadVoiceBuffer(entry.key).then((buffer) => {
+          if (entry.finished || this.muted) return;
+          if (entry.guardFn && !entry.guardFn()) { finish(); return; }
+          if (!buffer || !this.ctx || !this.masterGain) { playHtmlAudioFallback(); return; }
+          try {
+            const src = this.ctx.createBufferSource();
+            src.buffer = buffer;
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(
+              Math.max(0.0001, entry.targetVol || 0.95 * entry.baseVol),
+              this.ctx.currentTime
+            );
+            src.connect(gain);
+            gain.connect(this.masterGain);
+            entry.node = src;
+            entry.gain = gain;
+            entry.started = true;
+            this.usingWebAudioGain = true;
+            src.onended = finish;
+            src.start(0);
+            this._applyVoiceMix();
+          } catch (_) {
+            playHtmlAudioFallback();
+          }
+        });
+        return;
+      }
+      playHtmlAudioFallback();
+    }
+
+    _speakFallback(entry, info, onDone) {
+      if (entry.finished || this.muted || !global.speechSynthesis) { onDone(); return; }
+      try {
+        const u = new SpeechSynthesisUtterance(info.text);
+        u.lang = 'en-IE';
+        u.pitch = info.pitch || 1.0;
+        u.rate = info.rate || 1.0;
+        u.volume = Math.max(0.05, Math.min(1.0, entry.targetVol || entry.baseVol));
+        entry.tts = true;
+        entry.started = true;
+        u.onend = onDone;
+        u.onerror = onDone;
+        global.speechSynthesis.speak(u);
+      } catch (_) {
+        onDone();
+      }
+    }
+
+    // ==================== SFX ====================
+    sfxCoin(isBonus = false) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const notes = isBonus ? [1318.5, 1567.98, 2093.0] : [1318.5, 1760.0];
+      notes.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.065);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.065);
+        gain.gain.linearRampToValueAtTime(0.32, now + i * 0.065 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.065 + 0.28);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + i * 0.065);
+        osc.stop(now + i * 0.065 + 0.3);
+      });
+    }
+
+    sfxKurdeAlert() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      [523.25, 783.99].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0.28, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.2);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.22);
+      });
+    }
+
+    sfxPounce() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(860, now + 0.14);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+
+    sfxCaught() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.26);
+      gain.gain.setValueAtTime(0.26, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+
+    sfxHug() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.055);
+        gain.gain.setValueAtTime(0.18, now + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.25);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + i * 0.055);
+        osc.stop(now + i * 0.055 + 0.28);
+      });
+    }
+
+    sfxPrank(kind) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (kind === 'pots') {
+        [880, 1340, 1780].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = i === 0 ? 'square' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.03);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.24 + i * 0.03);
+          gain.gain.setValueAtTime(0.08, now + i * 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26 + i * 0.03);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.03); osc.stop(now + 0.28 + i * 0.03);
+        });
+      } else if (kind === 'tree') {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.22);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.25);
+      } else {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.exponentialRampToValueAtTime(82, now + 0.16);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.19);
+      }
+    }
+
+    sfxStep(sneak = false) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(sneak ? 140 : 190, now);
+      osc.frequency.exponentialRampToValueAtTime(65, now + 0.045);
+      gain.gain.setValueAtTime(sneak ? 0.045 : 0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    sfxCrash() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.34);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.38);
+    }
+
+    // ==================== ANIMAL SOUNDS (v2.0.10, recipes fixed v2.0.11) ====================
+    // v2.0.13: the dog BARK is a real recording now (user test: the synth
+    // bark was two crackles, not a bark) — "George vuf 1996", a Labrador
+    // barking, public domain, Wikimedia Commons
+    // (https://commons.wikimedia.org/wiki/File:George_vuf_1996.ogg),
+    // trimmed/normalised to assets/audio/dog_bark.mp3 and pitch-shifted
+    // per dog. Growl/meow/etc. stay synthesised; synth bark is only a
+    // fallback if the MP3 has not loaded yet.
+    // A bark is a short noise burst through sweeping formant filters (the
+    // mouth/throat) plus a voiced sawtooth dropping in pitch and a chest
+    // thump; a cat meow sweeps its formants up and down; a dog growl is a
+    // low sawtooth buzz whose amplitude flutters ~26x a second.
+    // v2.0.11 (user test on S25: "dog sounds like a cat, too quiet; cat
+    // growls like a dog"): the call sites were NOT swapped — the recipes
+    // were. The dog's happy whine was a long 720->980->740 Hz sweep (a meow
+    // shape) at peak 0.07 under a half-level soft bark; the cat's purr was
+    // a loud 52 Hz sawtooth buzz through a 340 Hz lowpass (a growl).
+    // v2.0.12 (user test: cat meows but still has a growly "prr" over it,
+    // should be "miau"; the DOG should growl "wrr" like the cat used to,
+    // with "wrr" over the dog): the purr is GONE from the cat entirely —
+    // Wednesday is a clean meow only, bubble "miau!". The old cat growl
+    // recipe (low sawtooth buzz through a lowpass, amplitude fluttering)
+    // moved to the dogs: Sky/Kajtek/Shrek growl "wrr" first, then bark,
+    // bubble "wrr!" over the dog. Species must be unmistakable.
+    _noiseBuffer() {
+      if (!this._noiseBuf) {
+        const len = Math.floor(this.ctx.sampleRate * 1.0);
+        this._noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = this._noiseBuf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) { // slightly pink-ish, less hissy than white
+          const white = Math.random() * 2 - 1;
+          last = last * 0.55 + white * 0.45;
+          data[i] = last * 1.6;
+        }
+      }
+      return this._noiseBuf;
+    }
+
+    _animalEnv(gain, t, peak, attack, dur) {
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), t + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    }
+
+    _animalReady() {
+      if (!this.ctx || this.muted) return false;
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return true;
+    }
+
+    // Dog growl "wrr" (v2.0.12): the recipe the cat used to have — a low
+    // sawtooth buzz through a 340 Hz lowpass with the amplitude fluttering
+    // ~26x a second, like a throat rumbling. pitch scales it per dog
+    // (Kajtek higher, Shrek deeper). Starts at absolute time t.
+    _dogGrowl(t, pitch, volume, dur = 0.85) {
+      const f0 = 56 * pitch;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 340 * pitch; lp.Q.value = 0.7;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.34 * volume, t + 0.12);
+      g.gain.setValueAtTime(0.34 * volume, t + dur - 0.22);
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      const flutter = this.ctx.createOscillator();
+      flutter.frequency.value = 26;
+      const flutterGain = this.ctx.createGain();
+      flutterGain.gain.setValueAtTime(0.0001, t);
+      flutterGain.gain.linearRampToValueAtTime(0.16 * volume, t + 0.12);
+      flutterGain.gain.setValueAtTime(0.16 * volume, t + dur - 0.22);
+      flutterGain.gain.linearRampToValueAtTime(0.0001, t + dur);
+      flutter.connect(flutterGain); flutterGain.connect(g.gain);
+      lp.connect(g); g.connect(this.animalGain || this.sfxGain);
+      for (const [hz, wave, peak] of [[f0, 'sawtooth', 1], [f0 * 2, 'sawtooth', 0.4], [f0 * 0.5, 'sine', 0.8]]) {
+        const osc = this.ctx.createOscillator();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(hz * 1.06, t);
+        osc.frequency.exponentialRampToValueAtTime(hz * 0.94, t + dur);
+        const og = this.ctx.createGain();
+        og.gain.value = peak;
+        osc.connect(og); og.connect(lp);
+        osc.start(t); osc.stop(t + dur + 0.05);
+      }
+      flutter.start(t); flutter.stop(t + dur + 0.05);
+      return dur;
+    }
+
+    // Growl ONLY, no bark after it. v2.0.15: this is Sky indoors — the user
+    // corrected it: the house dog must NOT bark, just growl quietly ("wrr");
+    // the full recorded MP3 bark stays with Kajtek & Shrek outside.
+    sfxDogGrowl(opts = {}) {
+      if (!this._animalReady()) return false;
+      const pitch = opts.pitch || 1;
+      const volume = opts.volume == null ? 1 : opts.volume;
+      const dur = opts.dur || 0.85;
+      const t = this.ctx.currentTime + (opts.delay || 0);
+      this._dogGrowl(t, pitch, volume, dur);
+      this.lastAnimalSound = {
+        kind: 'dog-growl', pitch, volume, at: Date.now(),
+        params: { growlHz: Math.round(56 * pitch), growlWave: 'sawtooth', growlLowpassHz: Math.round(340 * pitch), growlFlutterHz: 26, growlDur: dur, growlPeak: Number((0.34 * volume).toFixed(3)), barks: 0, barkSource: 'none-growl-only' },
+      };
+      return true;
+    }
+
+    // v2.0.13: load the real bark MP3 once (fetch + decode), cached.
+    _loadBarkBuffer() {
+      if (this.barkBuffer || this.barkBufferPromise || !this.ctx || typeof fetch !== 'function') {
+        return this.barkBufferPromise || Promise.resolve(this.barkBuffer);
+      }
+      this.barkBufferPromise = fetch('assets/audio/dog_bark.mp3?v=2.0.13')
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab.slice(0)) : null))
+        .then((buf) => { this.barkBuffer = buf || null; return this.barkBuffer; })
+        .catch(() => null);
+      return this.barkBufferPromise;
+    }
+
+    // Play the recorded bark `count` times at time `now`: pitch shifts the
+    // same Labrador up (Kajtek) or down (Shrek), each next bark a touch
+    // lower and quieter, like a real hau-hau.
+    _playBarkRecording(now, pitch, level, count) {
+      const interval = Math.max(0.27, 0.37 / pitch);
+      for (let i = 0; i < count; i++) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.barkBuffer;
+        src.playbackRate.value = pitch * (i ? 0.96 : 1) * (0.99 + Math.random() * 0.02);
+        const g = this.ctx.createGain();
+        g.gain.value = 0.95 * level * (i ? 0.92 : 1);
+        src.connect(g); g.connect(this.animalGain || this.sfxGain);
+        src.start(now + i * interval);
+      }
+      return interval;
+    }
+
+    // Two proper "hau-hau" barks. pitch > 1 = smaller/higher dog (Kajtek),
+    // pitch < 1 = bigger/deeper dog (Shrek). volume lets the yard fade the
+    // bark with distance. opts.growl (v2.0.12) puts a "wrr" growl first.
+    sfxDogBark(opts = {}) {
+      if (!this._animalReady()) return false;
+      const pitch = opts.pitch || 1;
+      const volume = Math.max(0.05, Math.min(1, opts.volume == null ? 1 : opts.volume));
+      const count = opts.count || 2;
+      const soft = !!opts.soft;
+      const growl = !!opts.growl;
+      const start = this.ctx.currentTime + (opts.delay || 0);
+      if (growl) this._dogGrowl(start, pitch, volume);
+      const now = start + (growl ? 0.8 : 0);
+      const level = volume * (soft ? 0.85 : 1); // v2.0.11: soft bark was half level = inaudible under voices
+      const recorded = !!this.barkBuffer;
+      if (!recorded) this._loadBarkBuffer(); // next bark will be the real one
+      this.lastAnimalSound = {
+        kind: soft ? 'dog-happy' : 'dog-bark', pitch, volume, count, at: Date.now(),
+        params: { growl, growlHz: growl ? Math.round(56 * pitch) : null, growlWave: growl ? 'sawtooth' : null, growlDur: growl ? 0.85 : 0, barks: count,
+          barkSource: recorded ? 'mp3' : 'synth-fallback', barkFile: 'assets/audio/dog_bark.mp3' },
+      };
+      if (recorded) { this._playBarkRecording(now, pitch, level, count); return true; }
+      for (let i = 0; i < count; i++) {
+        const t = now + i * (soft ? 0.27 : 0.25);
+        const dur = soft ? 0.15 : 0.2;
+        const f0 = 370 * pitch * (i ? 0.93 : 1) * (0.97 + Math.random() * 0.06);
+        // breathy noise burst through three mouth formants, sweeping down
+        // as the jaw closes — this is what makes it read as "hau", not a beep
+        for (const [formant, q, peak] of [[760, 1.0, 0.55], [1480, 2.0, 0.3], [2500, 3.0, 0.12]]) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this._noiseBuffer();
+          src.playbackRate.value = pitch * (i ? 0.95 : 1);
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.Q.value = q;
+          bp.frequency.setValueAtTime(formant * pitch, t);
+          bp.frequency.exponentialRampToValueAtTime(formant * pitch * 0.7, t + dur);
+          const g = this.ctx.createGain();
+          this._animalEnv(g, t, peak * level, 0.005, dur);
+          src.connect(bp); bp.connect(g); g.connect(this.animalGain || this.sfxGain);
+          src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.03);
+        }
+        // voiced throat: pitch drops fast through the bark
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f0, t);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 0.58, t + dur);
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = 0.8;
+        bp.frequency.setValueAtTime(f0 * 2.1, t);
+        bp.frequency.exponentialRampToValueAtTime(f0 * 1.5, t + dur);
+        const og = this.ctx.createGain();
+        this._animalEnv(og, t, 0.22 * level, 0.006, dur);
+        osc.connect(bp); bp.connect(og); og.connect(this.animalGain || this.sfxGain);
+        osc.start(t); osc.stop(t + dur + 0.03);
+        // chest thump underneath
+        const thump = this.ctx.createOscillator();
+        thump.type = 'sine';
+        thump.frequency.setValueAtTime(f0 * 0.52, t);
+        thump.frequency.exponentialRampToValueAtTime(f0 * 0.34, t + dur * 0.8);
+        const tg = this.ctx.createGain();
+        this._animalEnv(tg, t, 0.16 * level, 0.005, dur * 0.85);
+        thump.connect(tg); tg.connect(this.animalGain || this.sfxGain);
+        thump.start(t); thump.stop(t + dur);
+      }
+      return true;
+    }
+
+    // Happy petted dog (v2.0.12): a "wrr" growl first (the old cat buzz,
+    // now where it belongs), then TWO clear hau-hau barks, then one short
+    // descending yip-whine. No long up-down sweep (that read as a meow).
+    sfxDogHappy(opts = {}) {
+      if (!this._animalReady()) return false;
+      const pitch = opts.pitch || 1;
+      const volume = opts.volume == null ? 1 : opts.volume;
+      const delay = opts.delay || 0;
+      this.sfxDogBark({ pitch, volume, count: 2, soft: true, delay, growl: true });
+      const t = this.ctx.currentTime + delay + 0.8 + Math.max(0.27, 0.37 / pitch) + 0.34; // v2.0.13: after the recorded hau-hau
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1180 * pitch, t);
+      osc.frequency.exponentialRampToValueAtTime(840 * pitch, t + 0.16);
+      const vib = this.ctx.createOscillator();
+      vib.frequency.value = 30;
+      const vibGain = this.ctx.createGain();
+      vibGain.gain.value = 45 * pitch;
+      vib.connect(vibGain); vibGain.connect(osc.frequency);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.Q.value = 1.6; bp.frequency.value = 1900 * pitch;
+      const g = this.ctx.createGain();
+      this._animalEnv(g, t, 0.16 * volume, 0.02, 0.2);
+      osc.connect(bp); bp.connect(g); g.connect(this.animalGain || this.sfxGain);
+      osc.start(t); osc.stop(t + 0.24);
+      vib.start(t); vib.stop(t + 0.24);
+      this.lastAnimalSound = {
+        kind: 'dog-happy', pitch, volume, count: 2, at: Date.now(),
+        params: { growl: true, growlHz: Math.round(56 * pitch), growlWave: 'sawtooth', growlLowpassHz: Math.round(340 * pitch), growlFlutterHz: 26, growlDur: 0.85, barks: 2, softLevel: 0.85, barkSource: this.barkBuffer ? 'mp3' : 'synth-fallback', barkFile: 'assets/audio/dog_bark.mp3', yipHz: [Math.round(1180 * pitch), Math.round(840 * pitch)], yipDur: 0.2, yipPeak: 0.16 },
+      };
+      return true;
+    }
+
+    // Petted cat (v2.0.12): a bright, clear meow ONLY (formants sweep up
+    // then down, sine fundamental on top). The purr is gone — on the S25
+    // it still read as a growly "prr" over the cat; the user wants "miau"
+    // over Wednesday and the "wrr" growl over the dog instead.
+    sfxCatPet(opts = {}) {
+      if (!this._animalReady()) return false;
+      const volume = opts.volume == null ? 1 : opts.volume;
+      const t = this.ctx.currentTime + (opts.delay || 0);
+      this.lastAnimalSound = {
+        kind: 'cat-meow', volume, at: Date.now(),
+        params: { meowHz: [620, 940, 560], meowDur: 0.52, purr: false, growl: false },
+      };
+      // meow voice: sawtooth harmonics through sweeping formants...
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(620, t);
+      osc.frequency.exponentialRampToValueAtTime(940, t + 0.17);
+      osc.frequency.exponentialRampToValueAtTime(560, t + 0.48);
+      const vib = this.ctx.createOscillator();
+      vib.frequency.value = 16;
+      const vibGain = this.ctx.createGain();
+      vibGain.gain.value = 13;
+      vib.connect(vibGain); vibGain.connect(osc.frequency);
+      for (const [fA, fB, fC, q, peak] of [[1050, 1550, 850, 2.2, 0.34], [2400, 2900, 2000, 4, 0.07]]) {
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = q;
+        bp.frequency.setValueAtTime(fA, t);
+        bp.frequency.exponentialRampToValueAtTime(fB, t + 0.17);
+        bp.frequency.exponentialRampToValueAtTime(fC, t + 0.48);
+        const g = this.ctx.createGain();
+        this._animalEnv(g, t, peak * volume, 0.06, 0.52);
+        osc.connect(bp); bp.connect(g); g.connect(this.animalGain || this.sfxGain);
+      }
+      osc.start(t); osc.stop(t + 0.55);
+      vib.start(t); vib.stop(t + 0.55);
+      // ...plus a clean sine fundamental so the meow pitch reads clearly
+      const fund = this.ctx.createOscillator();
+      fund.type = 'sine';
+      fund.frequency.setValueAtTime(620, t);
+      fund.frequency.exponentialRampToValueAtTime(940, t + 0.17);
+      fund.frequency.exponentialRampToValueAtTime(560, t + 0.48);
+      const fg = this.ctx.createGain();
+      this._animalEnv(fg, t, 0.16 * volume, 0.06, 0.52);
+      fund.connect(fg); fg.connect(this.animalGain || this.sfxGain);
+      fund.start(t); fund.stop(t + 0.55);
+      return true;
+    }
+
+    // Eve the hamster: two tiny high squeaks.
+    sfxHamsterSqueak(opts = {}) {
+      if (!this._animalReady()) return false;
+      const volume = opts.volume == null ? 1 : opts.volume;
+      const now = this.ctx.currentTime + (opts.delay || 0);
+      this.lastAnimalSound = { kind: 'hamster-squeak', volume, at: Date.now() };
+      for (let i = 0; i < 2; i++) {
+        const t = now + i * 0.16;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2350, t);
+        osc.frequency.exponentialRampToValueAtTime(3400, t + 0.045);
+        osc.frequency.exponentialRampToValueAtTime(2550, t + 0.1);
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = 2.5; bp.frequency.value = 2900;
+        const g = this.ctx.createGain();
+        this._animalEnv(g, t, 0.09 * volume, 0.012, 0.12);
+        osc.connect(bp); bp.connect(g); g.connect(this.animalGain || this.sfxGain);
+        osc.start(t); osc.stop(t + 0.15);
+      }
+      return true;
+    }
+
+    // Fish tank: soft watery bloops, quiet — fish don't shout.
+    sfxFishBloop(opts = {}) {
+      if (!this._animalReady()) return false;
+      const volume = opts.volume == null ? 1 : opts.volume;
+      const now = this.ctx.currentTime + (opts.delay || 0);
+      this.lastAnimalSound = { kind: 'fish-bloop', volume, at: Date.now() };
+      for (let i = 0; i < 3; i++) {
+        const t = now + i * 0.22;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(380 + i * 60, t);
+        osc.frequency.exponentialRampToValueAtTime(760 + i * 90, t + 0.09);
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 1100;
+        const g = this.ctx.createGain();
+        this._animalEnv(g, t, 0.11 * volume, 0.015, 0.14);
+        osc.connect(lp); lp.connect(g); g.connect(this.animalGain || this.sfxGain);
+        osc.start(t); osc.stop(t + 0.17);
+      }
+      return true;
+    }
+
+    sfxFanfare() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const fanfare = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const times = [0, 0.11, 0.22, 0.34, 0.50, 0.62];
+      fanfare.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + times[i]);
+        gain.gain.setValueAtTime(0.28, now + times[i]);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + times[i] + 0.38);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + times[i]);
+        osc.stop(now + times[i] + 0.4);
+      });
+    }
+  }
+
+  global.AudioManager = AudioManager;
+  global.VOICE_FILES = VOICE_FILES;
+})(window);

@@ -23,7 +23,9 @@
     { x: 40,   y: 488,  w: 260,  h: 24 },
     { x: 470,  y: 488,  w: 270,  h: 24 },
 
-    // Kitchen <-> Hallway (doorway y: 185..345)
+    // Kitchen <-> Hallway (doorway y: 185..345) — v2.0.14: the partition
+    // wall removed for the 2.0.13 foyer is restored; the front door moved
+    // LEFT of it into the kitchen's north wall (x:600, where the fridge was).
     { x: 728,  y: 40,   w: 24,   h: 145 },
     { x: 728,  y: 345,  w: 24,   h: 167 },
 
@@ -39,11 +41,19 @@
   // Static architectural props (not cover spots, solid collision)
   const STATIC_PROPS = [
     { id: 'counter',   type: 'counter',   x: 70,   y: 52,  w: 380, h: 66 },
-    { id: 'fridge',    type: 'fridge',    x: 600,  y: 52,  w: 86,  h: 70 },
+    // v2.0.15: fridge moved DOWN the left kitchen wall, well away from the
+    // gas stove on the counter (stove ends y:118, fridge starts y:232) and
+    // turned back-to-the-west-wall, front facing RIGHT (east): depth runs
+    // west-east (w:62), door width runs north-south (h:88).
+    { id: 'fridge',    type: 'fridge',    x: 42,   y: 232, w: 62,  h: 88, front: 'right' },
     { id: 'fireplace', type: 'fireplace', x: 48,   y: 665, w: 72,  h: 162 },
     { id: 'desk',      type: 'desk',      x: 1200, y: 540, w: 190, h: 82 },
     { id: 'tv_stand',  type: 'tv_stand',  x: 182,  y: 518, w: 106, h: 46 },
-    { id: 'aquarium',  type: 'aquarium',  x: 1012, y: 836, w: 226, h: 128 }, // v2.0.6: big glowing fish tank (drawn by pets.js)
+    { id: 'aquarium',  type: 'aquarium',  x: 1012, y: 836, w: 226, h: 128 }, // v2.0.7: big glowing fish tank (drawn by pets.js)
+    // v2.0.7: Eve's hamster cage moved OUT of the Living Room <-> Lights Nook doorway
+    // (was x:640,y:730, right in the entrance) into the living-room corner by the fireplace.
+    // Solid for Nathaniel, adults and animals; nav grid routes everyone around it.
+    { id: 'hamster_cage', type: 'hamster_cage', x: 56, y: 920, w: 80, h: 52 }, // drawn by pets.js
   ];
 
   // Physical COVER FURNITURE — Nathaniel physically hides BEHIND them (furniture renders ON TOP of his body!)
@@ -134,7 +144,7 @@
       { x: 180, y: 235, facing: 0,            task: '🥣 Mixing!' },
     ],
     hallway: [
-      { x: 1065, y: 165, facing: -Math.PI / 2, task: '❄️ Snow outside!' },
+      { x: 900,  y: 220, facing: -Math.PI / 2, task: '❄️ Snow outside!' }, // v2.0.14: hallway again (wall restored), looking north
       { x: 1120, y: 315, facing: 0,            task: '🎁 Wrapping!' },
       { x: 930,  y: 345, facing: -Math.PI / 4, task: '📱 Checking list!' },
       { x: 1060, y: 255, facing: Math.PI / 2,  task: '🧣 Tidying up!' },
@@ -353,6 +363,7 @@
     drawRug(ctx, 170, 640, 340, 195, '#8d2429', '#d49d3b', '#63171b');
     drawRug(ctx, 975, 650, 290, 165, '#1e5b3f', '#d4a644', '#133d29');
     drawRug(ctx, 985, 86, 150, 72, '#7d4d2c', '#e6c27a', '#593319');
+    drawRug(ctx, 548, 84, 104, 162, '#8d2429', '#d49d3b', '#63171b'); // v2.0.14: entrance runner from the front door (x:600)
 
     // 3. Tangled Christmas lights in Lights Nook
     drawTangledLights(ctx, 1130, 705, time);
@@ -370,12 +381,15 @@
 
     // 5. Big Snowy Winter Windows (Hallway + Kitchen!)
     drawWinterWindow(ctx, 960, 4, 220, 34, time, dt);
-    drawWinterWindow(ctx, 470, 4, 118, 34, time, dt);
+    drawWinterWindow(ctx, 330, 4, 118, 34, time, dt); // kitchen window, clear of the door
+    // v2.0.14: sidelights flanking the front door (x:600, left of centre)
+    drawWinterWindow(ctx, 476, 4, 62, 34, time, dt);
+    drawWinterWindow(ctx, 662, 4, 56, 34, time, dt);
 
     // 5b. Subtle twinkling Christmas garlands across the 4 interior doorways
     drawDoorwayGarland(ctx, 304, 492, 466, 492, time);
     drawDoorwayGarland(ctx, 984, 472, 1156, 472, time);
-    drawDoorwayGarland(ctx, 732, 190, 732, 340, time);
+    drawDoorwayGarland(ctx, 554, 47, 646, 47, time); // v2.0.14: garland over the front door
     drawDoorwayGarland(ctx, 732, 660, 732, 820, time);
 
     // 5c. Warm flickering fireplace glow & rising embers in Living Room
@@ -516,7 +530,7 @@
 
   // ==================== INDIVIDUAL FURNITURE RENDERER ====================
   function drawFurnitureItem(ctx, f, time, isNearby = false, isOccupied = false) {
-    if (f.type === 'aquarium') return;
+    if (f.type === 'aquarium' || f.type === 'hamster_cage') return; // drawn by pets.js
     ctx.save();
 
     // Subtle warm golden outline when Nathaniel is right next to a cover spot (so a 7yo knows he can hide here!)
@@ -792,12 +806,48 @@
       drawRoundedRect(ctx, f.x + 240, f.y + 12, 95, 42, 6);
       ctx.fill();
     } else if (f.type === 'fridge') {
-      drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 8);
-      ctx.fillStyle = '#dfe6e9';
+      // v2.0.15: back against the west wall, FRONT facing right (east).
+      // Side/top of the cabinet on the left, door face on the right edge:
+      // vertical door seam, freezer split and a vertical handle all sit on
+      // the east face, magnets on the door — the turn reads at a glance.
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(f.x - 2, f.y + 4, 5, f.h - 6); // shadow where the back meets the wall
+      drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 7);
+      ctx.fillStyle = '#c3ced4'; // cabinet side/top
       ctx.fill();
-      ctx.strokeStyle = '#95a5a6';
+      ctx.strokeStyle = '#7f8c8d';
       ctx.lineWidth = 2.5;
       ctx.stroke();
+      // door face (east strip)
+      drawRoundedRect(ctx, f.x + f.w - 20, f.y + 3, 17, f.h - 6, 5);
+      ctx.fillStyle = '#eef3f6';
+      ctx.fill();
+      ctx.strokeStyle = '#95a5a6';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      // freezer/fridge split across the door face
+      ctx.strokeStyle = '#aeb9bf';
+      ctx.beginPath();
+      ctx.moveTo(f.x + f.w - 20, f.y + 30);
+      ctx.lineTo(f.x + f.w - 3, f.y + 30);
+      ctx.stroke();
+      // vertical handle on the front (right) face
+      ctx.fillStyle = '#7f8c8d';
+      drawRoundedRect(ctx, f.x + f.w - 9, f.y + 38, 4.5, 30, 2);
+      ctx.fill();
+      // magnets + a note on the door
+      ctx.fillStyle = '#fff7d6';
+      ctx.fillRect(f.x + f.w - 17, f.y + 8, 9, 12);
+      for (const [mx, my, mc] of [[-15, 12, '#d9383a'], [-8, 17, '#27ae60'], [-14, 54, '#f39c12'], [-8, 74, '#2e86de']]) {
+        ctx.fillStyle = mc;
+        ctx.beginPath(); ctx.arc(f.x + f.w + mx, f.y + my, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+      // vents at the back (west side)
+      ctx.strokeStyle = 'rgba(90,105,115,0.55)';
+      ctx.lineWidth = 1.6;
+      for (let vy = f.y + 12; vy < f.y + f.h - 8; vy += 9) {
+        ctx.beginPath(); ctx.moveTo(f.x + 6, vy); ctx.lineTo(f.x + 20, vy); ctx.stroke();
+      }
     } else if (f.type === 'coatrack') {
       const cx = f.x + f.w / 2;
       const cy = f.y + f.h / 2;
@@ -1036,26 +1086,26 @@
           ctx.fillText('💡 OFF!', 1252, 626.5);
         }
       } else if (p.id === 'kitchen_fridge') {
+        // v2.0.15: fridge at x:42..104, y:232..320, front facing RIGHT —
+        // handle, open door and icy glow all spill east onto the floor.
         if (!messed) {
-          // Closed shiny fridge handle
           ctx.fillStyle = '#94a3b8';
-          drawRoundedRect(ctx, 636, 118, 16, 5, 2); ctx.fill();
+          drawRoundedRect(ctx, 95, 266, 5, 22, 2); ctx.fill(); // vertical handle on the east face
         } else {
-          // Fridge door swung open with icy blue glow spilling onto kitchen floor!
           ctx.fillStyle = 'rgba(125, 211, 252, 0.42)';
           ctx.beginPath();
-          ctx.moveTo(604, 122); ctx.lineTo(682, 122); ctx.lineTo(698, 162); ctx.lineTo(592, 162);
+          ctx.moveTo(104, 238); ctx.lineTo(172, 252); ctx.lineTo(172, 306); ctx.lineTo(104, 316);
           ctx.closePath(); ctx.fill();
           ctx.fillStyle = '#e0f2fe';
           ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
-          ctx.save(); ctx.translate(604, 122); ctx.rotate(0.55);
-          drawRoundedRect(ctx, 0, 0, 44, 9, 3); ctx.fill(); ctx.stroke();
+          ctx.save(); ctx.translate(104, 238); ctx.rotate(-0.62); // door swung open toward the north-east
+          drawRoundedRect(ctx, 0, 0, 10, 78, 3); ctx.fill(); ctx.stroke();
           ctx.restore();
           ctx.fillStyle = '#0284c7';
-          drawRoundedRect(ctx, 616, 128, 54, 18, 8); ctx.fill();
+          drawRoundedRect(ctx, 118, 268, 54, 18, 8); ctx.fill();
           ctx.fillStyle = '#fff'; ctx.font = '800 9.5px Nunito, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('❄️ OPEN!', 643, 137.5);
+          ctx.fillText('❄️ OPEN!', 145, 277.5);
         }
       } else if (p.id === 'kitchen_cookies') {
         if (!messed) {
@@ -1294,41 +1344,53 @@
     }
     return out;
   }
-  // v2.0.6: real exterior door set into the hallway's east wall (y 150..240) + doormat
+  // v2.0.14: front door in the TOP wall, LEFT of centre (x:600, in the
+  // kitchen's north wall where the fridge used to stand; the kitchen<->
+  // hallway partition is restored). Opens north into the yard.
   function drawExteriorDoor(ctx, time, near) {
-    const x = 1440, y = 150, h = 90;
+    const cx = 600;
     ctx.save();
-    // warm threshold glow spilling in from the porch light
-    const g = ctx.createRadialGradient(x, y + h / 2, 6, x, y + h / 2, 90);
+    // warm porch-light glow spilling south into the foyer
+    const g = ctx.createRadialGradient(cx, 42, 6, cx, 42, 105);
     g.addColorStop(0, 'rgba(255, 214, 130, 0.35)'); g.addColorStop(1, 'rgba(255, 214, 130, 0)');
-    ctx.fillStyle = g; ctx.fillRect(x - 90, y - 30, 90, h + 60);
-    // doormat
-    ctx.fillStyle = '#6e4326'; drawRoundedRect(ctx, x - 50, y + 12, 42, h - 24, 5); ctx.fill();
-    ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 2; drawRoundedRect(ctx, x - 46, y + 16, 34, h - 32, 4); ctx.stroke();
-    ctx.save(); ctx.translate(x - 29, y + h / 2); ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = '#e6c27a'; ctx.font = '900 9px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('WELCOME', 0, 0); ctx.restore();
-    // gap in the wall: stone threshold + snowy outside step
-    ctx.fillStyle = '#cdbb9a'; ctx.fillRect(x, y, 40, h);
-    ctx.fillStyle = '#f3f7fc'; ctx.fillRect(x + 30, y, 10, h);
-    // door frame (jambs + header)
-    ctx.fillStyle = '#4a2a15';
-    ctx.fillRect(x - 4, y - 7, 44, 8); ctx.fillRect(x - 4, y + h - 1, 44, 8);
-    ctx.fillRect(x - 4, y - 7, 7, h + 14);
-    // door slab (solid oak with two panels)
-    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(x + 3, y + 1, 24, h - 2);
+    ctx.fillStyle = g; ctx.fillRect(cx - 105, 0, 210, 140);
+    // snowy outside step + stone threshold north of the wall
+    ctx.fillStyle = '#f3f7fc'; ctx.fillRect(cx - 56, -30, 112, 30);
+    ctx.fillStyle = '#dcebf7'; ctx.fillRect(cx - 56, -30, 112, 6);
+    ctx.fillStyle = '#cdbb9a'; ctx.fillRect(cx - 50, -6, 100, 8);
+    // door frame set into the north wall band
+    ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - 50, -4, 100, 50);
+    // oak slab with two panels + frosted glass strip
+    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 43, 1, 86, 40);
     ctx.strokeStyle = '#5e3a1b'; ctx.lineWidth = 2;
-    ctx.strokeRect(x + 7, y + 7, 16, h / 2 - 11); ctx.strokeRect(x + 7, y + h / 2 + 4, 16, h / 2 - 11);
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 4, y + 2, 3, h - 4);
-    // brass knob + plate
-    ctx.fillStyle = '#b8892c'; ctx.fillRect(x + 4, y + h * 0.62 - 7, 4, 14);
-    ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(x + 6, y + h * 0.62, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeRect(cx - 37, 6, 32, 30); ctx.strokeRect(cx + 5, 6, 32, 30);
+    ctx.fillStyle = 'rgba(190, 225, 255, 0.75)'; ctx.fillRect(cx - 33, 10, 24, 10); ctx.fillRect(cx + 9, 10, 24, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - 42, 2, 86, 3);
+    // Christmas wreath in the middle of the door
+    ctx.strokeStyle = '#1f6b3a'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(cx, 21, 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#d9383a';
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.4; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 10, 21 + Math.sin(a) * 10, 2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(cx, 33); ctx.lineTo(cx - 6, 27); ctx.lineTo(cx + 6, 27); ctx.closePath(); ctx.fill(); // bow
+    // brass knob + plate (east side)
+    ctx.fillStyle = '#b8892c'; ctx.fillRect(cx + 33, 15, 5, 13);
+    ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(cx + 35, 21, 3.6, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#8a6318'; ctx.lineWidth = 1; ctx.stroke();
-    // label
+    // doormat inside, below the door
+    ctx.fillStyle = '#6e4326'; drawRoundedRect(ctx, cx - 42, 50, 84, 32, 5); ctx.fill();
+    ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 2; drawRoundedRect(ctx, cx - 37, 54, 74, 24, 4); ctx.stroke();
+    ctx.fillStyle = '#e6c27a'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('WELCOME', cx, 66);
+    // snowy boots waiting beside the door
+    for (const bx of [cx - 74, cx - 58]) {
+      ctx.fillStyle = '#274b73'; drawRoundedRect(ctx, bx, 54, 12, 22, 4); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(bx, 54, 12, 5);
+    }
+    // label on the foyer runner
     const a = near ? 1 : 0.75 + 0.2 * Math.sin(time * 3);
-    ctx.globalAlpha = a; ctx.font = '900 12px Nunito, sans-serif'; ctx.textAlign = 'center';
-    ctx.lineWidth = 3; ctx.strokeStyle = '#2d1e17'; ctx.strokeText('🚪 YARD ❄️', x - 30, y - 14);
-    ctx.fillStyle = near ? '#ffe866' : '#fff'; ctx.fillText('🚪 YARD ❄️', x - 30, y - 14);
+    ctx.globalAlpha = a; ctx.font = '900 13px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#2d1e17'; ctx.strokeText('🚪 YARD ❄️', cx, 108);
+    ctx.fillStyle = near ? '#ffe866' : '#fff'; ctx.fillText('🚪 YARD ❄️', cx, 108);
     ctx.restore();
   }
 

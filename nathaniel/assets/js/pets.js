@@ -1,14 +1,23 @@
-// House pets (v2.0.6): Sky (dog), Wednesday (cat stalking the aquarium), Eve (hamster running in her wheel),
+// House pets (v2.0.7): Sky (dog), Wednesday (cat stalking the aquarium), Eve (hamster running in her wheel),
 // big glowing fish tank. All walkers use the shared 4-direction animated renderer from animals.js.
 (function (global) {
   'use strict';
   const AQUA = { x: 1020, y: 842, w: 210, h: 82 };      // glass
   const AQUA_SOLID = { x: 1012, y: 836, w: 226, h: 128 }; // glass + stand (matches GameMap.STATIC_PROPS)
-  const AQUA_L = { x: 996, y: 944 }, AQUA_R = { x: 1256, y: 944 };
-  const CAGE = { x: 640, y: 730, w: 80, h: 52 };
+  // v2.0.11: stare spots sit on open floor beside the tank (the tank itself is
+  // a solid piece of furniture for animals — nobody walks on/through it).
+  const AQUA_L = { x: 986, y: 950 }, AQUA_R = { x: 1266, y: 950 };
+  // v2.0.7: cage out of the doorway, in the living-room corner (solid prop in map.js STATIC_PROPS)
+  const CAGE = { x: 56, y: 920, w: 80, h: 52 };
+  // v2.0.11: wander goals ONLY on open floor, with clearance from every solid.
+  // (The old list had {390,270} — the middle of the kitchen table — and
+  // {560,330} inside the cupboard's edge, so Wednesday wedged herself
+  // against the table forever, re-routing to a goal inside the furniture.)
   const SPOTS = [
-    { x: 390, y: 270 }, { x: 560, y: 330 }, { x: 1000, y: 300 }, { x: 1250, y: 200 },
-    { x: 330, y: 760 }, { x: 560, y: 820 }, { x: 980, y: 720 }, { x: 300, y: 880 },
+    { x: 180, y: 235 }, { x: 510, y: 180 }, { x: 350, y: 430 },          // kitchen floor, around the table
+    { x: 1065, y: 200 }, { x: 930, y: 345 },                              // hallway
+    { x: 455, y: 650 }, { x: 200, y: 650 }, { x: 342, y: 920 },           // living room
+    { x: 1105, y: 715 }, { x: 920, y: 715 }, { x: 1075, y: 800 },         // lights nook, clear of the tank
   ];
   const VOICE = { sky: 'nath_pet_sky', wed: 'nath_pet_wednesday', eve: 'nath_pet_eve', fish: 'nath_pet_fish' };
   const LINES = { sky: 'Good boy, Sky!', wed: 'Hey Wednesday, good kitty!', eve: 'Hi Eve! Look at you go!', fish: 'Whoa, cool fishies!' };
@@ -23,27 +32,137 @@
       this.airBubbles = Array.from({ length: 14 }, (_, i) => ({ x: 20 + (i % 4) * 10 + Math.random() * 6, y: Math.random() * AQUA.h, v: 22 + Math.random() * 22, r: 1.6 + Math.random() * 2.4 }));
       const cols = ['#ff8a1f', '#ffd23f', '#ff4f6a', '#ff9a3c', '#ffe066'];
       this.fish = Array.from({ length: 5 }, (_, i) => ({ x: 20 + Math.random() * (AQUA.w - 60), y: 14 + i * 11, v: 20 + Math.random() * 18, d: i % 2 ? -1 : 1, c: cols[i], s: 1.15 + (i % 3) * 0.2, ph: Math.random() * 6 }));
-      this.sky = { id: 'sky', name: 'Sky', x: 420, y: 800, path: [], state: 'nap', timer: 6, dir: 'right', walk: 0, moving: false };
-      this.wed = { id: 'wed', name: 'Wednesday', x: 1000, y: 760, path: [], state: 'go_l', timer: 0, dir: 'right', walk: 0, moving: false };
+      // v2.0.11: Sky naps on the floor south of the sofa (he used to start
+      // INSIDE the sofa solid and get teleported out by _unstick).
+      this.sky = { id: 'sky', name: 'Sky', x: 342, y: 920, r: 16, path: [], state: 'nap', timer: 6, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0 };
+      this.wed = { id: 'wed', name: 'Wednesday', x: 1000, y: 760, r: 14, path: [], state: 'go_l', timer: 0, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0 };
+      this.cage = CAGE;
       this._route(this.wed, AQUA_L);
     }
+    // Nearest point on open floor to (x,y) for a body of radius r, or null.
+    _nearestFree(x, y, r) {
+      const M = global.GameMap;
+      if (!M) return { x, y };
+      if (M.isCircleFree(x, y, r)) return { x, y };
+      for (let rad = 10; rad <= 140; rad += 10) {
+        let best = null, bd = 1e9;
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 16) {
+          const nx = x + Math.cos(a) * rad, ny = y + Math.sin(a) * rad;
+          if (M.isCircleFree(nx, ny, r)) { const d = Math.hypot(nx - x, ny - y); if (d < bd) { bd = d; best = { x: nx, y: ny }; } }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
+    // v2.0.11 animal navigation: the goal is snapped onto open floor first
+    // (never inside a table/tank/sofa), the path comes from the nav grid
+    // around furniture, and an unreachable goal is reported (false) so the
+    // caller picks another spot instead of wedging against the obstacle.
     _route(pet, to) {
-      const pts = global.GameMap.findPath ? global.GameMap.findPath(pet.x, pet.y, to.x, to.y) : null;
-      pet.path = pts || [to];
+      const M = global.GameMap;
+      const goal = this._nearestFree(to.x, to.y, pet.r + 4);
+      if (!goal) { pet.path = []; pet.dest = null; return false; }
+      const pts = M && M.findPath ? M.findPath(pet.x, pet.y, goal.x, goal.y) : null;
+      if (!pts || !pts.length) { pet.path = []; pet.dest = null; return false; }
+      // findPath appends the exact goal; keep only waypoints on open floor
+      pet.path = pts.filter((p) => !M || M.isCircleFree(p.x, p.y, pet.r));
+      if (!pet.path.length) pet.path = [goal];
+      pet.dest = goal;
+      pet.routeTries = 0;
+      pet.routeTime = 0;
+      pet.stuckT = 0;
+      return true;
+    }
+    // Pick a wander goal on open floor, away from the other pet, that is
+    // actually reachable; tries a few spots before giving up (pet rests).
+    _pickSpot(pet) {
+      const other = pet === this.sky ? this.wed : this.sky;
+      const shuffled = SPOTS.slice().sort(() => Math.random() - 0.5);
+      for (const spot of shuffled.slice(0, 5)) {
+        if (Math.hypot(spot.x - pet.x, spot.y - pet.y) < 120) continue;      // worth the trip
+        if (other && Math.hypot(spot.x - other.x, spot.y - other.y) < 80) continue;
+        if (this._route(pet, spot)) return true;
+      }
+      pet.path = []; pet.dest = null;
+      return false;
+    }
+    // v2.0.7: pets are solid walkers — they slide around walls, furniture and Eve's
+    // cage via the same resolveMovement as people, and re-route if wedged.
+    _unstick(pet) {
+      const M = global.GameMap;
+      if (!M || M.isCircleFree(pet.x, pet.y, pet.r)) return;
+      for (let rad = 8; rad <= 72; rad += 8) {
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+          const nx = pet.x + Math.cos(a) * rad, ny = pet.y + Math.sin(a) * rad;
+          if (M.isCircleFree(nx, ny, pet.r)) { pet.x = nx; pet.y = ny; return; }
+        }
+      }
     }
     _walk(pet, dt, sp) {
       const wp = pet.path[0];
       if (!wp) { pet.moving = false; return true; }
+      pet.routeTime = (pet.routeTime || 0) + dt;
+      if (pet.routeTime > 30) { // goal proved unreachable in practice: give up, rest, pick a new one later
+        pet.path = []; pet.dest = null; pet.moving = false; pet.gaveUp = (pet.gaveUp || 0) + 1;
+        return true;
+      }
       const dx = wp.x - pet.x, dy = wp.y - pet.y, d = Math.hypot(dx, dy);
-      if (d < 6) { pet.path.shift(); if (pet.path.length === 0) { pet.moving = false; return true; } return false; }
+      if (d < 6) { pet.path.shift(); pet.stuckT = 0; if (pet.path.length === 0) { pet.moving = false; pet.dest = null; return true; } return false; }
       const k = Math.min(d, sp * dt);
-      pet.x += dx / d * k; pet.y += dy / d * k;
+      const ox = pet.x, oy = pet.y;
+      const M = global.GameMap;
+      if (M && M.resolveMovement) {
+        const res = M.resolveMovement(pet.x, pet.y, dx / d * k, dy / d * k, pet.r);
+        pet.x = res.x; pet.y = res.y;
+      } else { pet.x += dx / d * k; pet.y += dy / d * k; }
+      const moved = Math.hypot(pet.x - ox, pet.y - oy);
+      if (moved < k * 0.35) {
+        pet.stuckT = (pet.stuckT || 0) + dt;
+        if (pet.stuckT > 0.5) {
+          // Wedged (corner, furniture leg, a person in the way): step back
+          // onto open floor and re-route around it. After two failed
+          // re-routes the goal is abandoned — the pet rests and chooses a
+          // new spot instead of grinding against the obstacle forever.
+          pet.stuckT = 0;
+          pet.routeTries = (pet.routeTries || 0) + 1;
+          const dest = pet.dest || pet.path[pet.path.length - 1];
+          this._unstick(pet);
+          if (pet.routeTries > 2 || !dest || !this._routeKeepTries(pet, dest)) {
+            pet.path = []; pet.dest = null; pet.moving = false; pet.gaveUp = (pet.gaveUp || 0) + 1;
+            return true;
+          }
+        }
+      } else pet.stuckT = 0;
       pet.dir = global.Animals.dirFrom(dx, dy, pet.dir);
       pet.moving = true;
       pet.walk += dt * 13;
       return false;
     }
-    update(dt) {
+    _routeKeepTries(pet, dest) {
+      const tries = pet.routeTries, time = pet.routeTime;
+      const ok = this._route(pet, dest);
+      pet.routeTries = tries; pet.routeTime = time;
+      return ok;
+    }
+    // Gentle separation: pets step aside from people and each other instead
+    // of stacking or shoving through (solids still win via resolveMovement).
+    _separate(pet, others, dt) {
+      const M = global.GameMap;
+      if (!M || !others) return;
+      for (const o of others) {
+        if (!o || o === pet) continue;
+        let dx = pet.x - o.x, dy = pet.y - o.y;
+        const minD = pet.r + (o.r || 15) + 4;
+        let d = Math.hypot(dx, dy);
+        if (d >= minD) continue;
+        if (d < 0.01) { dx = 1; dy = 0.35; d = Math.hypot(dx, dy); }
+        const push = Math.min(minD - d, 90 * dt) + 0.3;
+        const res = M.resolveMovement(pet.x, pet.y, dx / d * push, dy / d * push, pet.r);
+        pet.x = res.x; pet.y = res.y;
+      }
+    }
+    list() { return [this.sky, this.wed]; }
+    update(dt, people) {
       this.t += dt;
       for (const f of this.fish) { f.x += f.d * f.v * dt; if (f.x < 12) { f.x = 12; f.d = 1; } if (f.x > AQUA.w - 26) { f.x = AQUA.w - 26; f.d = -1; } f.ph += dt * 11; }
       for (const b of this.airBubbles) { b.y -= b.v * dt; if (b.y < 4) { b.y = AQUA.h - 12; b.x = 20 + Math.floor(Math.random() * 4) * 10 + Math.random() * 6; } }
@@ -51,18 +170,34 @@
       for (let i = this.bubbles.length - 1; i >= 0; i--) { const b = this.bubbles[i]; b.life -= dt; if (b.life <= 0) this.bubbles.splice(i, 1); }
       // Sky: mostly naps (curled up), sometimes trots through the whole house
       const s = this.sky;
+      if (s.alertT > 0) s.alertT -= dt; // v2.0.15: head up while he growls wrr
       s.timer -= dt;
-      if (s.state === 'nap' && s.timer <= 0) { s.state = 'walk'; this._route(s, rnd(SPOTS)); }
+      if (s.state === 'nap' && s.timer <= 0) {
+        if (this._pickSpot(s)) s.state = 'walk';
+        else s.timer = 4 + Math.random() * 4; // no reachable spot right now: nap a bit more
+      }
       else if (s.state === 'walk' && this._walk(s, dt, 52)) { s.state = 'nap'; s.timer = 10 + Math.random() * 10; }
       // Wednesday: stalks the aquarium from the left side, then the right, wanders off, comes back
       const w = this.wed;
       w.timer -= dt;
       if (w.state === 'go_l' && this._walk(w, dt, 74)) { w.state = 'stare_l'; w.timer = 4.5; w.dir = 'right'; }
-      else if (w.state === 'stare_l' && w.timer <= 0) { w.state = 'go_r'; this._route(w, AQUA_R); }
+      else if (w.state === 'stare_l' && w.timer <= 0) { w.state = 'go_r'; if (!this._route(w, AQUA_R)) { w.state = 'sit'; w.timer = 3; } }
       else if (w.state === 'go_r' && this._walk(w, dt, 74)) { w.state = 'stare_r'; w.timer = 4.5; w.dir = 'left'; }
-      else if (w.state === 'stare_r' && w.timer <= 0) { w.state = 'roam'; this._route(w, rnd(SPOTS)); }
+      else if (w.state === 'stare_r' && w.timer <= 0) {
+        if (this._pickSpot(w)) w.state = 'roam';
+        else { w.state = 'sit'; w.timer = 3 + Math.random() * 4; }
+      }
       else if (w.state === 'roam' && this._walk(w, dt, 78)) { w.state = 'sit'; w.timer = 3 + Math.random() * 4; }
-      else if (w.state === 'sit' && w.timer <= 0) { w.state = Math.random() < 0.5 ? 'go_l' : 'go_r'; this._route(w, w.state === 'go_l' ? AQUA_L : AQUA_R); }
+      else if (w.state === 'sit' && w.timer <= 0) {
+        w.state = Math.random() < 0.5 ? 'go_l' : 'go_r';
+        if (!this._route(w, w.state === 'go_l' ? AQUA_L : AQUA_R)) { w.state = 'sit'; w.timer = 3; }
+      }
+      // step aside from people and each other; never end a frame inside a
+      // solid (table, tank, cage, furniture, wall), even after a bump
+      const crowd = (people || []).concat([s, w]);
+      this._separate(s, crowd, dt);
+      this._separate(w, crowd, dt);
+      this._unstick(s); this._unstick(w);
     }
     nearest(px, py) {
       const c = [
@@ -77,8 +212,10 @@
     }
     interact(id) {
       let x, y;
-      if (id === 'sky') { x = this.sky.x; y = this.sky.y; this.sky.wagBoost = 2.5; }
-      else if (id === 'wed') { x = this.wed.x; y = this.wed.y; this.wed.purr = 2.5; }
+      // v2.0.12: bubble over the petted animal matches its sound —
+      // dog growls "wrr!", cat meows "miau!" (was "purrr…" over the cat).
+      if (id === 'sky') { x = this.sky.x; y = this.sky.y; this.sky.wagBoost = 2.5; this.sky.wrrT = 2.5; this.sky.alertT = 2.5; }
+      else if (id === 'wed') { x = this.wed.x; y = this.wed.y; this.wed.meowT = 2.5; }
       else if (id === 'eve') { x = CAGE.x + CAGE.w / 2; y = CAGE.y; }
       else { x = AQUA.x + AQUA.w / 2; y = AQUA.y; for (let i = 0; i < 10; i++) this.bubbles.push({ x: AQUA.x + 14 + Math.random() * (AQUA.w - 28), y: AQUA.y + AQUA.h - 10, life: 1.6, s: 14 + Math.random() * 24 }); }
       if (id !== 'fish') for (let i = 0; i < 5; i++) this.hearts.push({ x: x + (Math.random() - 0.5) * 30, y: y - 20, life: 1.3 });
@@ -146,11 +283,7 @@
       ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.moveTo(A.x + 50, A.y + 4); ctx.lineTo(A.x + 58, A.y + 4); ctx.lineTo(A.x + 34, A.y + A.h - 4); ctx.lineTo(A.x + 28, A.y + A.h - 4); ctx.fill();
       ctx.fillStyle = '#2b2f36'; ctx.fillRect(A.x - 6, A.y - 10, A.w + 12, 8);
       ctx.fillStyle = '#fff6b0'; ctx.fillRect(A.x + 20, A.y - 8, A.w - 40, 3);
-      // label chip
-      const txt = '🐠 FISH TANK 🐟', cx = A.x + A.w / 2;
-      ctx.font = '900 13px sans-serif'; const tw = ctx.measureText(txt).width + 18;
-      ctx.fillStyle = 'rgba(8,60,90,0.92)'; ctx.strokeStyle = '#7df3ff'; ctx.lineWidth = 2; this._rr(ctx, cx - tw / 2, A.y - 36, tw, 20, 10); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e8fdff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, cx, A.y - 25.5); ctx.textBaseline = 'alphabetic';
+      // v2.0.11: no "FISH TANK" sign — the aquarium speaks for itself.
       if (nearby) { ctx.strokeStyle = 'rgba(255,224,120,0.9)'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.strokeRect(A.x - 12, A.y - 14, A.w + 24, A.h + 68); ctx.setLineDash([]); }
     }
     _eve(ctx) {
@@ -227,20 +360,30 @@
       this._eve(ctx);
       // Sky
       const s = this.sky;
-      if (s.state === 'nap') this._skyNap(ctx, s);
+      if (s.state === 'nap' && !(s.alertT > 0)) this._skyNap(ctx, s); // v2.0.15: awake + standing for the wrr
       else { ctx.save(); ctx.translate(s.x, s.y); A.draw(ctx, { kind: 'dog', pal: A.PAL.sky, dir: s.dir, ph: s.walk, moving: s.moving, t, wag: s.wagBoost > 0 ? 22 : 9 }); ctx.restore(); }
       if (s.wagBoost > 0) s.wagBoost -= 1 / 60;
       this._tag(ctx, 'Sky', s.x, s.y - 22);
-      if (s.state === 'nap') { ctx.font = '13px sans-serif'; ctx.fillText('💤', s.x + 14, s.y - 28 - Math.sin(t * 2) * 3); }
+      if (s.wrrT > 0) { // v2.0.12: "wrr!" over the dog while he growls+barks
+        s.wrrT -= 1 / 60; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center';
+        ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText('wrr!', s.x, s.y - 38);
+        ctx.fillStyle = '#ffb35c'; ctx.fillText('wrr!', s.x, s.y - 38);
+      } else if (s.state === 'nap' && !(s.alertT > 0)) { ctx.font = '13px sans-serif'; ctx.fillText('💤', s.x + 14, s.y - 28 - Math.sin(t * 2) * 3); }
       // Wednesday
       const w = this.wed, staring = w.state === 'stare_l' || w.state === 'stare_r', sitting = staring || w.state === 'sit';
       if (sitting) this._catSit(ctx, w, staring);
       else { ctx.save(); ctx.translate(w.x, w.y); A.draw(ctx, { kind: 'cat', pal: A.PAL.wed, dir: w.dir, ph: w.walk, moving: w.moving, t, wag: 3.4 }); ctx.restore(); }
       this._tag(ctx, 'Wednesday', w.x, w.y - 26);
       if (staring) { ctx.font = '12px sans-serif'; ctx.fillText('👀🐟', w.x, w.y - 38); }
-      if (w.purr > 0) { w.purr -= 1 / 60; ctx.font = '900 10px sans-serif'; ctx.fillStyle = '#ffd1e8'; ctx.fillText('purrr…', w.x, w.y - 40); }
+      if (w.meowT > 0) { // v2.0.12: "miau!" over the cat (was "purrr…")
+        w.meowT -= 1 / 60; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center';
+        ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText('miau!', w.x, w.y - 40);
+        ctx.fillStyle = '#ffd1e8'; ctx.fillText('miau!', w.x, w.y - 40);
+      }
       for (const h of this.hearts) { ctx.globalAlpha = Math.max(0, h.life); ctx.font = '14px sans-serif'; ctx.fillText('❤️', h.x, h.y); ctx.globalAlpha = 1; }
     }
   }
+  HousePets.SPOTS = SPOTS;
+  HousePets.AQUA_SOLID = AQUA_SOLID;
   global.HousePets = HousePets;
 })(window);
