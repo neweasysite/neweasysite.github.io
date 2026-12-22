@@ -1,4 +1,7 @@
-// Unlockable Christmas Bonus Mini-Games: Euro Rain (€10) & Gift Rush (€20) — v1.3.0
+// Unlockable Christmas Bonus Mini-Games (v2.0.20 thresholds):
+// Euro Rain €10, Gift Rush €30, Light the Tree €50, Snowball Fight €70.
+// Every bonus game pays at most €10, so a bonus can never chain straight
+// into the next threshold 20 euros later.
 (function (global) {
   'use strict';
 
@@ -14,7 +17,7 @@
     gift_rush: {
       id: 'gift_rush',
       title: '🎁 GIFT RUSH!',
-      ribbon: '🎉 €20 BONUS MINI-GAME UNLOCKED!',
+      ribbon: '🎉 €30 BONUS MINI-GAME UNLOCKED!',
       desc: 'Tap the glowing Christmas presents (🎁 €1 & 🌟 €2) under the tree! Avoid stinky socks 🧦!',
       duration: 15,
       maxBonus: 8,
@@ -22,10 +25,18 @@
     light_tree: {
       id: 'light_tree',
       title: '🎄 LIGHT THE TREE!',
-      ribbon: '🎉 BONUS MINI-GAME UNLOCKED!',
+      ribbon: '🎉 €50 BONUS MINI-GAME UNLOCKED!',
       desc: 'Tap the blinking bulbs 💡 and golden star ⭐ to light up the Christmas Tree! Avoid sparking plugs ⚡!',
       duration: 15,
       maxBonus: 7,
+    },
+    snowball_fight: {
+      id: 'snowball_fight',
+      title: '☃️ SNOWBALL FIGHT!',
+      ribbon: '🎉 €70 BONUS MINI-GAME UNLOCKED!',
+      desc: 'Tap the snowmen popping up in the snow (☃️ €1 & 🌟 €2)! Dodge the icy puddles 🧊!',
+      duration: 15,
+      maxBonus: 10,
     },
     brick_racer: {
       id: 'brick_racer',
@@ -244,6 +255,8 @@
           this._tapGiftAt(pos.x, pos.y);
         } else if (this.currentId === 'light_tree') {
           this._tapBulbAt(pos.x, pos.y);
+        } else if (this.currentId === 'snowball_fight') {
+          this._tapSnowAt(pos.x, pos.y);
         } else if (this.cfg && this.cfg.isTv) {
           if (this.currentId === 'space_shooter' && pos.y < this.canvas.height * 0.55) {
             this.tvInput('action');
@@ -303,7 +316,30 @@
       this.score = 0;
     }
 
-    open(gameId) {
+    // v2.0.20: full reset for Play Again — no overlay, score or timer
+    // may leak into the next round.
+    reset() {
+      this.active = false;
+      this.phase = 'idle';
+      this.currentId = null;
+      this.cfg = null;
+      this.score = 0;
+      this.timeLeft = 0;
+      this.drops = [];
+      this.cells = [];
+      this.bulbs = [];
+      this.snowTargets = [];
+      this.mgParticles = [];
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+      this.overlay.classList.add('hidden');
+      if (this.tvMenuBox) this.tvMenuBox.classList.add('hidden');
+      this.introBox.classList.add('hidden');
+      this.playBox.classList.add('hidden');
+      this.doneBox.classList.add('hidden');
+    }
+
+    open(gameId, milestone) {
       const cfg = CONFIGS[gameId];
       if (!cfg) return;
       this.active = true;
@@ -313,7 +349,9 @@
       this.score = 0;
       this.timeLeft = cfg.duration;
 
-      this.ribbonEl.textContent = cfg.ribbon;
+      this.ribbonEl.textContent = milestone
+        ? '🎉 €' + milestone + ' BONUS MINI-GAME UNLOCKED!'
+        : cfg.ribbon;
       this.titleEl.textContent = cfg.title;
       this.descEl.textContent = cfg.desc;
 
@@ -394,6 +432,12 @@
         this._activateBulb(4, 'bulb');
         this._activateBulb(7, 'bulb');
         this._activateBulb(9, 'zap');
+      } else if (this.currentId === 'snowball_fight') {
+        this.snowTargets = [];
+        this.snowSpawnTimer = 0.3;
+        this._spawnSnowTarget('snow1');
+        this._spawnSnowTarget('snow2');
+        this._spawnSnowTarget('puddle');
       } else if (this.currentId === 'brick_racer') {
         this.brickLane = 1; // 0=left, 1=mid, 2=right
         this.brickCars = [{ lane: 0, y: -2 }, { lane: 2, y: -11 }];
@@ -548,6 +592,45 @@
           this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
           return true;
         }
+      }
+      return false;
+    }
+
+    // v2.0.20 Snowball Fight (€70): snowmen pop up at random spots in the
+    // snowfield; tap them before they duck back down. Icy puddles cost €1.
+    _spawnSnowTarget(forcedKind) {
+      if (!this.snowTargets) this.snowTargets = [];
+      for (let tries = 0; tries < 12; tries++) {
+        const x = 46 + Math.random() * (this.canvas.width - 92);
+        const y = 96 + Math.random() * (this.canvas.height - 150);
+        if (this.snowTargets.some((t) => Math.hypot(t.x - x, t.y - y) < 74)) continue;
+        const r = Math.random();
+        const kind = forcedKind || (r < 0.55 ? 'snow1' : r < 0.82 ? 'snow2' : 'puddle');
+        const life = kind === 'snow2' ? 1.25 : 1.6;
+        this.snowTargets.push({ x, y, kind, timer: life, maxTimer: life });
+        return true;
+      }
+      return false;
+    }
+
+    _tapSnowAt(px, py) {
+      if (!this.snowTargets) return false;
+      for (let i = this.snowTargets.length - 1; i >= 0; i--) {
+        const t = this.snowTargets[i];
+        if (Math.hypot(px - t.x, py - t.y) > 38) continue;
+        this.snowTargets.splice(i, 1);
+        if (t.kind === 'puddle') {
+          this.score = Math.max(0, this.score - 1);
+          this.audio.sfxCaught();
+          this._addPopup(t.x, t.y - 18, '-€1 🧊', '#9adcff');
+        } else {
+          const pts = t.kind === 'snow2' ? 2 : 1;
+          this.score = Math.min(this.cfg.maxBonus, this.score + pts);
+          this.audio.sfxCoin(pts === 2);
+          this._addPopup(t.x, t.y - 18, '+€' + pts + ' ☃️', '#ffe866');
+        }
+        this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
+        return true;
       }
       return false;
     }
@@ -805,6 +888,16 @@
             b.timer -= dt;
             if (b.timer <= 0) b.state = 'idle';
           }
+        }
+      } else if (this.currentId === 'snowball_fight') {
+        this.snowSpawnTimer -= dt;
+        if (this.snowSpawnTimer <= 0) {
+          this.snowSpawnTimer = 0.5;
+          if ((this.snowTargets || []).length < 5) this._spawnSnowTarget();
+        }
+        for (let i = (this.snowTargets || []).length - 1; i >= 0; i--) {
+          this.snowTargets[i].timer -= dt;
+          if (this.snowTargets[i].timer <= 0) this.snowTargets.splice(i, 1);
         }
       } else if (this.currentId === 'brick_racer') {
         if (this.brickCrashed) {
@@ -1150,6 +1243,55 @@
           }
           c.restore();
         });
+      }
+
+      if (this.currentId === 'snowball_fight') {
+        c.fillStyle = '#e8f4ff';
+        c.fillRect(0, 64, w, h - 64);
+        c.fillStyle = 'rgba(150,190,230,0.35)';
+        for (let i = 0; i < 7; i++) {
+          c.beginPath();
+          c.ellipse(30 + ((i * 67) % (w - 40)), 96 + ((i * 53) % (h - 130)), 34, 9, 0.2, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = '#ffe566';
+        c.font = '800 15px Fredoka, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('☃️ TAP THE SNOWMEN! ☃️', w / 2, 30);
+        c.fillStyle = '#cce8d8';
+        c.font = '700 11.5px Nunito, sans-serif';
+        c.fillText('☃️ = +€1   •   🌟 = +€2   •   🧊 = -€1', w / 2, 50);
+        for (const t of this.snowTargets || []) {
+          const pop = Math.min(1, (t.maxTimer - t.timer) * 7 + 0.35);
+          c.save();
+          c.translate(t.x, t.y);
+          c.scale(pop, pop);
+          if (t.kind === 'puddle') {
+            c.fillStyle = '#7cc4e8';
+            c.strokeStyle = '#dff6ff';
+            c.lineWidth = 3;
+            c.beginPath(); c.ellipse(0, 8, 34, 15, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.font = '24px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText('🧊', 0, 2);
+          } else {
+            c.fillStyle = 'rgba(90,120,160,0.3)';
+            c.beginPath(); c.ellipse(2, 24, 26, 8, 0, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#ffffff';
+            c.strokeStyle = t.kind === 'snow2' ? '#f2c94c' : 'rgba(150,180,215,0.9)';
+            c.lineWidth = t.kind === 'snow2' ? 3.5 : 2;
+            c.beginPath(); c.arc(0, 12, 21, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.beginPath(); c.arc(0, -14, 14, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#26303a';
+            c.beginPath(); c.arc(-4.5, -17, 2.2, 0, Math.PI * 2); c.arc(4.5, -17, 2.2, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#e67e22';
+            c.beginPath(); c.moveTo(0, -13); c.lineTo(13, -10); c.lineTo(0, -8); c.closePath(); c.fill();
+            c.fillStyle = t.kind === 'snow2' ? '#f2c94c' : '#d9383a';
+            c.fillRect(-11, -4, 22, 6);
+            c.font = '15px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText(t.kind === 'snow2' ? '🌟' : '☃️', 0, 15);
+          }
+          c.restore();
+        }
       }
 
       if (this.currentId === 'brick_racer') {

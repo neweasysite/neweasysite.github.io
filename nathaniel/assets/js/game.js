@@ -32,6 +32,8 @@
   const btnResume = document.getElementById('btn-resume');
   const btnRestartPause = document.getElementById('btn-restart-pause');
   const btnMenuPause = document.getElementById('btn-menu-pause');
+  const btnFullscreenPause = document.getElementById('btn-fullscreen-pause'); // v2.0.23
+  const btnFullscreenMenu = document.getElementById('btn-fullscreen-menu');   // v2.0.23
   const btnFinishPause = document.getElementById('btn-finish-pause');
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnMenuEnd = document.getElementById('btn-menu-end');
@@ -69,9 +71,28 @@
       bonusChampion = true;
     }
     updateHudUI();
+    // v2.0.20: if a big jump crossed more than one threshold, the next
+    // bonus is still owed (normal play: cap €10 < 20-euro spacing, so a
+    // bonus alone can never chain into the next game).
+    checkMiniGameUnlocks();
   });
   // ===== v2.0.0: Winter Yard, house pets, kurde lock =====
   const yard = new global.WinterYard(audio);
+  // v2.0.21: field stalls spend real round euros; the mushroom patch
+  // pays €2 back in (and can cross a mini-game threshold like any gain).
+  yard.onSpendEuros = (cost) => {
+    if (euros < cost) return false;
+    euros -= cost;
+    updateHudUI();
+    return true;
+  };
+  yard.onGainEuros = (amount) => {
+    euros += amount;
+    audio.sfxCoin(true);
+    showToast('🍄 +€' + amount + ' Mushrooms!');
+    updateHudUI();
+    checkMiniGameUnlocks();
+  };
   const housePets = new global.HousePets();
   const HOUSE_DOOR = { x: 600, y: 52 }; // v2.0.14: front door, top wall, left of centre (wall restored)
   const roomKurdeLock = {};
@@ -124,11 +145,15 @@
   };
   global.Characters.renderStartPortraits();
 
+  // v2.0.20: bonus mini-games at €10 / €30 / €50 / €70 (was every €10,
+  // which chained: the bonus itself nearly paid for the next game).
   const GOALS = [
-    { euros: 10, label: 'Mini-Game!',       icon: '🪙' },
-    { euros: 20, label: 'Mini-Game!',       icon: '🎁' },
-    { euros: 30, label: 'Christmas Legend', icon: '👑' },
+    { euros: 10, label: 'Mini-Game!', icon: '🪙' },
+    { euros: 30, label: 'Mini-Game!', icon: '🎁' },
+    { euros: 50, label: 'Mini-Game!', icon: '🎄' },
+    { euros: 70, label: 'Mini-Game!', icon: '☃️' },
   ];
+  const MINIGAME_THRESHOLDS = [10, 30, 50, 70];
 
   const BABCI_MILD_CURSES = [
     { voice: 'babci_kurde',        text: 'Kurde!' },
@@ -225,8 +250,8 @@
     return list[idx];
   }
   function spotLine(npc) { return pickVariant('spot:' + npc.id, SPOT_LINES[npc.id] || SPOT_LINES.cioci); }
-  const MINIGAME_CYCLE = ['euro_rain', 'gift_rush', 'light_tree'];
-  const MINIGAME_ICONS = { euro_rain: '🪙', gift_rush: '🎁', light_tree: '🎄' };
+  const MINIGAME_CYCLE = ['euro_rain', 'gift_rush', 'light_tree', 'snowball_fight'];
+  const MINIGAME_ICONS = { euro_rain: '🪙', gift_rush: '🎁', light_tree: '🎄', snowball_fight: '☃️' };
 
   const DADDY_KURDE_LINES = [
     { text: 'Oh, kurde!',           voice: 'daddy_kurde1', setup: 'Come on, untangle...' },
@@ -523,24 +548,6 @@
 
   let npcs = [];
   let particles = [];
-    noiseRings = [];
-    footprints = [];
-    resetInputState();
-    pranks = createPranks();
-    sweetsBowls = createSweetsBowls();
-    player.stealingBowlId = null;
-    player.stealTimer = 0;
-    player.sugarRushTimer = 0;
-    global.GameMap.treeLightsOff = false;
-    global.GameMap.studyLampOff = false;
-    player.tiptoeToggle = false;
-    player.isTiptoe = false;
-    bonusChampion = false;
-    miniGameActive = false;
-    nextBonusAt = 10;
-    bonusIndex = 0;
-    babciAmbientCooldown = 24;
-    ciociCandyCooldown = 26;
   let floatingTexts = [];
 
   // keys & joy hoisted above resetInputState()
@@ -627,7 +634,27 @@
     npc.stuckTimer = 0;
   }
 
+  // v2.0.20: FULL round reset (Play Again / Restart / Play). The old
+  // reset only touched euros + player + NPCs, so ending a round in the
+  // yard started the next one still outside, with smashed props, spent
+  // bonuses and messed-up pranks carried over. Everything a round can
+  // change is restored here: yard off + rebuilt, mini-game closed,
+  // voices stopped, pranks/sweets/pets fresh, timers and cooldowns zero.
   function resetRound() {
+    // Leave the yard WITHOUT its exit callback (no teleport/bubble):
+    // the new round starts at home, behind the sofa, like the first one.
+    if (yard.resetRound) yard.resetRound();
+    yard.active = false;
+    yard.fleeing = false;
+    if (miniGames.reset) miniGames.reset();
+    if (audio.stopAllVoices) audio.stopAllVoices();
+    if (housePets.reset) housePets.reset();
+    resetInputState();
+    if (creditsPopup) creditsPopup.classList.add('hidden');
+    toastTimer = 0;
+    toastEl.classList.add('hidden');
+
+    elapsed = 0;
     timeLeft = selectedDuration === 0 ? Infinity : selectedDuration;
     endlessElapsed = 0;
     tvRewardCooldown = 0;
@@ -640,6 +667,22 @@
     earningsByNpc.anika = 0;
     earningsByNpc.cioci = 0;
     earningsByNpc.babci = 0;
+    for (const k of Object.keys(roomKurdeLock)) delete roomKurdeLock[k];
+    stepCooldown = 0;
+    sneakyCooldown = 0;
+    noiseRingCooldown = 0;
+    footprintCooldown = 0;
+    babciAmbientCooldown = 24;
+    ciociCandyCooldown = 26;
+    bonusChampion = false;
+    miniGameActive = false;
+    nextBonusAt = MINIGAME_THRESHOLDS[0];
+    bonusIndex = 0;
+
+    pranks = createPranks();
+    sweetsBowls = createSweetsBowls();
+    global.GameMap.treeLightsOff = false;
+    global.GameMap.studyLampOff = false;
 
     const startCover = global.GameMap.getCoverById('sofa');
     player.x = startCover.hideX;
@@ -651,17 +694,29 @@
     player.walkPhase = 0;
     player.hugTimer = 0;
     player.pounceTimer = 0;
+    player.pounceStartX = player.x;
+    player.pounceStartY = player.y;
+    player.pounceTargetX = player.x;
+    player.pounceTargetY = player.y;
+    player.stealingBowlId = null;
+    player.stealTimer = 0;
+    player.sugarRushTimer = 0;
+    player.tiptoeToggle = false;
+    player.isTiptoe = false;
     player.bubbleText = '';
     player.bubbleTimer = 0;
-    sneakyCooldown = 0;
     player.bubbleStyle = 'normal';
     player.invulnTimer = 2.0;
 
     npcs = createNpcs();
     particles = [];
     floatingTexts = [];
+    noiseRings = [];
+    footprints = [];
+    cam.frozen = false;
     cam.x = player.x;
     cam.y = player.y - 60;
+    resizeCanvas(); // yard top padding shrinks back to the house layout
 
     updateHudUI();
   }
@@ -1021,13 +1076,15 @@
 
   function checkMiniGameUnlocks() {
     if (miniGameActive || gameState !== 'playing') return;
-    if (euros >= nextBonusAt) {
-      const milestone = nextBonusAt;
-      const mgId = MINIGAME_CYCLE[bonusIndex % MINIGAME_CYCLE.length];
+    if (bonusIndex < MINIGAME_THRESHOLDS.length && euros >= nextBonusAt) {
+      const milestone = MINIGAME_THRESHOLDS[bonusIndex];
+      const mgId = MINIGAME_CYCLE[bonusIndex];
       bonusIndex += 1;
-      while (nextBonusAt <= euros) nextBonusAt += 10;
+      nextBonusAt = bonusIndex < MINIGAME_THRESHOLDS.length
+        ? MINIGAME_THRESHOLDS[bonusIndex]
+        : Infinity;
       miniGameActive = true;
-      setTimeout(() => { if (gameState === 'playing') miniGames.open(mgId, milestone); }, 650);
+      setTimeout(() => { if (gameState === 'playing' && miniGameActive) miniGames.open(mgId, milestone); }, 650);
     }
   }
 
@@ -2515,6 +2572,10 @@
     const nearBowlDraw = gameState === 'playing' ? findNearestSweetsBowl() : null;
     global.GameMap.drawSweetsBowls(ctx, sweetsBowls, nearBowlDraw ? nearBowlDraw.id : null, elapsed);
     global.GameMap.drawWarmLighting(ctx, elapsed);
+    // v2.0.20: prank prompts on TOP of furniture/tree — never clipped.
+    if (global.GameMap.drawPrankPrompts) {
+      global.GameMap.drawPrankPrompts(ctx, pranks, nearPrank ? nearPrank.id : null, elapsed);
+    }
 
     for (const p of particles) {
       ctx.save();
@@ -2759,6 +2820,8 @@
       }
     } else if (gameState === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) {
       setScreen('playing');
+    } else if ((gameState === 'paused' || gameState === 'menu') && e.code === 'KeyF') {
+      toggleFullscreen(); // v2.0.23: F in pause/main menu (in game F stays the context action)
     }
   });
 
@@ -2887,6 +2950,51 @@
     audio.stopMusic();
     setScreen('menu');
   });
+
+  // v2.0.23: one fullscreen toggle, two buttons — labelled in the
+  // pause menu, corner icon in the main menu. Label/icon follow the
+  // real state (fullscreenchange), so leaving with Esc or the system
+  // gesture stays in sync; toggling never touches pause/game state.
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function syncFullscreenButtons() {
+    const fs = isFullscreen();
+    if (btnFullscreenPause) btnFullscreenPause.textContent = fs ? '🗗 EXIT FULLSCREEN' : '⛶ FULLSCREEN';
+    if (btnFullscreenMenu) {
+      btnFullscreenMenu.setAttribute('aria-label', fs ? 'Exit fullscreen' : 'Enter fullscreen');
+      btnFullscreenMenu.title = fs ? 'Exit fullscreen' : 'Fullscreen';
+      const expand = btnFullscreenMenu.querySelector('.fs-icon-expand');
+      const compress = btnFullscreenMenu.querySelector('.fs-icon-compress');
+      if (expand) expand.classList.toggle('hidden', fs);
+      if (compress) compress.classList.toggle('hidden', !fs);
+    }
+  }
+  function toggleFullscreen() {
+    try {
+      if (isFullscreen()) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) { const r = exit.call(document); if (r && r.catch) r.catch(() => {}); }
+      } else {
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) { const r = req.call(el); if (r && r.catch) r.catch(() => {}); }
+      }
+    } catch (e) { /* fullscreen refused (iframe/permissions) — game carries on */ }
+    setTimeout(syncFullscreenButtons, 60);
+  }
+  const fullscreenSupported = !!(document.documentElement.requestFullscreen ||
+    document.documentElement.webkitRequestFullscreen);
+  if (!fullscreenSupported) {
+    if (btnFullscreenPause) btnFullscreenPause.classList.add('hidden');
+    if (btnFullscreenMenu) btnFullscreenMenu.classList.add('hidden');
+  } else {
+    if (btnFullscreenPause) btnFullscreenPause.addEventListener('click', toggleFullscreen);
+    if (btnFullscreenMenu) btnFullscreenMenu.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', syncFullscreenButtons);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenButtons);
+    syncFullscreenButtons();
+  }
 
   if (btnCreditsGotIt) btnCreditsGotIt.addEventListener('click', () => {
     creditsPopup.classList.add('hidden');
@@ -3023,7 +3131,14 @@
     getSweetsBowls: () => sweetsBowls.map((b) => ({ id: b.id, room: b.room, x: b.x, y: b.y, cooldown: Number(b.cooldown.toFixed(1)) })),
     startStealSweetsNow: (id) => startStealingSweets(id),
     getSugarRush: () => Number(player.sugarRushTimer.toFixed(2)),
-    getNextBonusAt: () => ({ nextBonusAt, bonusIndex, nextGame: MINIGAME_CYCLE[bonusIndex % MINIGAME_CYCLE.length] }),
+    getNextBonusAt: () => ({ nextBonusAt, bonusIndex, thresholds: MINIGAME_THRESHOLDS.slice(),
+      cycle: MINIGAME_CYCLE.slice(),
+      nextGame: bonusIndex < MINIGAME_CYCLE.length ? MINIGAME_CYCLE[bonusIndex] : null }),
+    resetRoundNow: () => { resetRound(); setScreen('playing'); },
+    getResetState: () => ({ yardActive: yard.active, euros, timeLeft, bonusIndex, nextBonusAt,
+      miniGameActive, player: { x: Math.round(player.x), y: Math.round(player.y), hidingCoverId: player.hidingCoverId },
+      pranksClean: pranks.every((p) => p.state === 'clean' && p.cooldown === 0),
+      treeLightsOff: !!global.GameMap.treeLightsOff }),
     startCiociEatingSweetsNow: (bowlId) => {
       const c = npcs.find((n) => n.id === 'cioci');
       const b = sweetsBowls.find((it) => it.id === (bowlId || 'kitchen_sweets'));
@@ -3138,7 +3253,9 @@
       };
     },
     getYardState: () => {
-      const centre = cameraCenter(yard.cam.x, yard.cam.y, 1500, 1100);
+      // v2.0.21: yard world spans the field (y -800) to the house (1100)
+      const raw = cameraCenter(yard.cam.x, yard.cam.y + 800, 1500, 1900);
+      const centre = { x: raw.x, y: raw.y - 800 };
       const toScreen = (x, y) => ({
         x: Math.round((x - centre.x) * cam.zoom + view.w / 2),
         y: Math.round((y - centre.y) * cam.zoom + view.h / 2),
@@ -3152,12 +3269,12 @@
         yardDoor: yard.doorState ? yard.doorState() : null, // v2.0.14 QA
         porch: yard.porchState ? yard.porchState() : null, // v2.0.15 QA
         yard16: yard.qaState ? yard.qaState() : null, // v2.0.16 QA: barn/shed/hammock/secret/audi cd
-        dogs: (yard.dogs || []).map((d) => ({ name: d.name, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, bubbleT: Number((d.bubbleT || 0).toFixed(2)), barkCd: Number((d.barkCd || 0).toFixed(2)) })),
+        dogs: (yard.dogs || []).map((d) => ({ name: d.name, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, state: d.state, bubbleT: Number((d.bubbleT || 0).toFixed(2)), barkCd: Number((d.barkCd || 0).toFixed(2)) })),
         p: yard.p ? { x: Math.round(yard.p.x), y: Math.round(yard.p.y) } : null,
         cam: { x: Math.round(yard.cam.x), y: Math.round(yard.cam.y) },
         screen: yard.p ? toScreen(yard.p.x, yard.p.y) : null,
         board: {
-          left: toScreen(0, 0).x, top: toScreen(0, 0).y,
+          left: toScreen(0, -800).x, top: toScreen(0, -800).y,
           right: toScreen(1500, 1100).x, bottom: toScreen(1500, 1100).y,
         },
       };

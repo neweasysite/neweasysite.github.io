@@ -281,6 +281,15 @@
       return key.indexOf('_ambient_') >= 0 ? 'background' : 'foreground';
     }
 
+    // v2.0.20: every clip belongs to ONE speaker (key prefix). Different
+    // speakers may overlap (newest loudest, older ducked), but the SAME
+    // speaker interrupting their own line must never talk in two voices:
+    // their previous line fades to zero immediately.
+    _voiceSpeaker(key) {
+      const prefix = String(key || '').split('_')[0];
+      return prefix === 'nath' ? 'nathaniel' : prefix;
+    }
+
     playVoice(key, opts = {}) {
       const priority = !!opts.priority;
       const guardFn = typeof opts.guardFn === 'function' ? opts.guardFn : null;
@@ -304,6 +313,11 @@
         node: null, gain: null, el: null, tts: false,
         started: false, finished: false,
       };
+      const speaker = this._voiceSpeaker(key);
+      entry.speaker = speaker;
+      for (const v of this.activeVoices.filter((it) => !it.finished && (it.speaker || this._voiceSpeaker(it.key)) === speaker)) {
+        this._fadeOutVoice(v); // own previous line -> zero, no doubling
+      }
       this.activeVoices.push(entry);
       // One background murmur at a time; at most 4 foreground voices overlap
       // (the oldest, already ducked to near-inaudible, fades out gently).
@@ -334,7 +348,7 @@
       return this.activeVoices
         .filter((v) => !v.finished)
         .map((v) => ({
-          key: v.key, category: v.category, seq: v.id,
+          key: v.key, speaker: v.speaker || this._voiceSpeaker(v.key), category: v.category, seq: v.id,
           baseVol: Number(v.baseVol.toFixed(2)),
           targetVol: Number(v.targetVol.toFixed(3)),
           started: v.started,
@@ -405,17 +419,25 @@
         entry.gain = null;
       }
       if (entry.el) {
-        try {
-          entry.el.onended = null; entry.el.onerror = null;
-          entry.el.pause(); entry.el.currentTime = 0;
-        } catch (_) {}
+        // v2.0.20: the HTML-audio element is shared per key — never pause
+        // it out from under a newer line of the same clip.
+        const shared = this.activeVoices.some((v) => v !== entry && !v.finished && v.el === entry.el);
+        if (!shared) {
+          try {
+            entry.el.onended = null; entry.el.onerror = null;
+            entry.el.pause(); entry.el.currentTime = 0;
+          } catch (_) {}
+        }
         entry.el = null;
       }
-      if (entry.tts && global.speechSynthesis) {
+      if (entry.tts && global.speechSynthesis &&
+          !this.activeVoices.some((v) => v !== entry && !v.finished && v.tts)) {
         try { global.speechSynthesis.cancel(); } catch (_) {}
         entry.tts = false;
       }
     }
+
+    stopAllVoices() { this._stopAllVoices(); } // v2.0.20: full round reset
 
     _stopAllVoices() {
       for (const entry of this.activeVoices.slice()) {

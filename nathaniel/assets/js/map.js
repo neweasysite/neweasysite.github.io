@@ -1016,15 +1016,16 @@
         }
       } else if (p.id === 'tree_lights') {
         if (messed) {
-          // Dangling unplugged cord + bold red "🔌 OFF!" badge by the tree
+          // v2.0.20: dangling cord + OFF badge WEST of the tree (tree spans
+          // x 545..657) so the foliage never clips the badge.
           ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.moveTo(570, 646); ctx.quadraticCurveTo(552, 668, 536, 664); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(566, 642); ctx.quadraticCurveTo(532, 662, 514, 664); ctx.stroke();
           ctx.fillStyle = '#ef4444';
-          drawRoundedRect(ctx, 514, 654, 48, 20, 9); ctx.fill();
+          drawRoundedRect(ctx, 466, 654, 48, 20, 9); ctx.fill();
           ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.6; ctx.stroke();
           ctx.fillStyle = '#ffffff'; ctx.font = '800 10px Nunito, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('🔌 OFF!', 538, 664.5);
+          ctx.fillText('🔌 OFF!', 490, 664.5);
         }
       } else if (p.id === 'living_gifts') {
         if (!messed) {
@@ -1186,26 +1187,36 @@
         }
       }
 
-      // Floating prompt above in-range prop (and tree ON/OFF toggle!)
+    }
+    ctx.restore();
+  }
+
+  // v2.0.20: prank prompts draw in their OWN top layer (game.js calls this
+  // after cover furniture), so a prompt can never hide behind the tree or
+  // sofa. The tree prompt also sits fully WEST of the foliage
+  // (prompt right edge ~542 < tree left edge 545): whole text visible.
+  function drawPrankPrompts(ctx, pranks, activePrankId, time) {
+    ctx.save();
+    for (const p of pranks) {
+      const messed = p.state === 'messed';
       const showPrompt = p.id === activePrankId && p.cooldown <= 0 && (!messed || p.id === 'tree_lights');
-      if (showPrompt) {
-        const bob = Math.sin(time * 6) * 2.5;
-        const txt = p.id === 'tree_lights' ? (messed ? '🎄 TURN ON' : '🎄 TURN OFF') : (p.icon + ' PRANK');
-        ctx.font = '800 10.5px Nunito, sans-serif';
-        const tw = ctx.measureText(txt).width + 14;
-        const bx = p.x;
-        const by = p.y - 26 + bob;
-        ctx.fillStyle = 'rgba(138, 43, 226, 0.94)';
-        ctx.strokeStyle = '#ffe47a';
-        ctx.lineWidth = 1.6;
-        drawRoundedRect(ctx, bx - tw / 2, by - 10, tw, 20, 10);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(txt, bx, by + 0.5);
-      }
+      if (!showPrompt) continue;
+      const bob = Math.sin(time * 6) * 2.5;
+      const txt = p.id === 'tree_lights' ? (messed ? '🎄 TURN ON' : '🎄 TURN OFF') : (p.icon + ' PRANK');
+      ctx.font = '800 10.5px Nunito, sans-serif';
+      const tw = ctx.measureText(txt).width + 14;
+      const bx = p.id === 'tree_lights' ? 492 : p.x;
+      const by = (p.id === 'tree_lights' ? 629 : p.y - 26) + bob;
+      ctx.fillStyle = 'rgba(138, 43, 226, 0.94)';
+      ctx.strokeStyle = '#ffe47a';
+      ctx.lineWidth = 1.6;
+      drawRoundedRect(ctx, bx - tw / 2, by - 10, tw, 20, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, bx, by + 0.5);
     }
     ctx.restore();
   }
@@ -1419,6 +1430,7 @@
     drawFurnitureItem,
     drawWarmLighting,
     drawPrankProps,
+    drawPrankPrompts,
     drawSweetsBowls,
     drawRoundedRect,
   };

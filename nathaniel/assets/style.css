@@ -239,6 +239,30 @@ html, body {
   transform: scale(0.92);
 }
 
+/* v2.0.23: fullscreen toggle in the top corner of the main menu —
+   clear of the title card and the credits, big enough for a thumb */
+.fs-corner-btn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 218, 128, 0.55);
+  background: rgba(11, 27, 21, 0.82);
+  color: var(--cream);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  backdrop-filter: blur(8px);
+  z-index: 5;
+  transition: transform 0.12s ease;
+}
+.fs-corner-btn:active { transform: scale(0.92); }
+.fs-corner-btn .hidden { display: none; }
+
 /* ==================== TOAST BANNER ==================== */
 .toast-banner {
   position: absolute;
@@ -420,9 +444,9 @@ html, body {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 14px;
+  /* v2.0.21: keep card foot (credits links) clear of the phone bottom bar */
+  padding-bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
   background: radial-gradient(circle at 50% 35%, rgba(18, 42, 33, 0.55), rgba(7, 17, 13, 0.82));
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
@@ -431,6 +455,7 @@ html, body {
 }
 
 .card {
+  margin: auto; /* centres when it fits, scrolls fully when it does not */
   width: 100%;
   max-width: 440px;
   background: linear-gradient(170deg, rgba(22, 50, 39, 0.96), rgba(11, 27, 21, 0.98));
@@ -778,6 +803,19 @@ html, body {
   .start-card { max-width: 500px; padding: 22px 24px 18px; }
   .title-top { font-size: 42px; }
   .cast-portrait { width: 60px; height: 60px; }
+}
+
+/* v2.0.21: four how-to lines now — compact the start card on short
+   portrait phones so PLAY + credits stay above the bottom bar */
+@media (max-height: 840px) and (orientation: portrait) {
+  .start-card { padding: 12px 14px 10px; }
+  .title-top { font-size: 30px; }
+  .cast-strip { margin: 4px 0; padding: 5px; }
+  .cast-portrait { width: 42px; height: 42px; }
+  .how-to-list { font-size: 12px; gap: 5px; padding: 8px 10px; margin-bottom: 9px; }
+  .duration-row { margin-bottom: 9px; }
+  .controls-note { margin-top: 7px; }
+  .credits-line { margin-top: 7px; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {

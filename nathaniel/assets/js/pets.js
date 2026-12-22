@@ -162,6 +162,14 @@
       }
     }
     list() { return [this.sky, this.wed]; }
+    // v2.0.20: Play Again puts the house pets back where a fresh round starts.
+    reset() {
+      this.hearts = [];
+      this.bubbles = [];
+      Object.assign(this.sky, { x: 342, y: 920, path: [], state: 'nap', timer: 6, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0, wagBoost: 0, wrrT: 0, alertT: 0 });
+      Object.assign(this.wed, { x: 1000, y: 760, path: [], state: 'go_l', timer: 0, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0, meowT: 0 });
+      this._route(this.wed, AQUA_L);
+    }
     update(dt, people) {
       this.t += dt;
       for (const f of this.fish) { f.x += f.d * f.v * dt; if (f.x < 12) { f.x = 12; f.d = 1; } if (f.x > AQUA.w - 26) { f.x = AQUA.w - 26; f.d = -1; } f.ph += dt * 11; }
