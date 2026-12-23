@@ -73,12 +73,37 @@
   // y 520..580), with the bear traps + hay bales + crates inside to smash
   // with the sword. Next to it (south) an unlabelled farm shed, open on
   // the west side, with a log pile, crates and a raised deck to climb on.
-  const BARN = { x: 1310, y: 440, w: 172, h: 220 };
+  // v2.0.25: the barn is BIGGER (220x256, grown west+north) with a
+  // wider west door (gap y 500..566) and far more inside to smash.
+  const BARN = { x: 1262, y: 404, w: 220, h: 256 };
   const SHED = { x: 1300, y: 690, w: 182, h: 150 };
+  // v2.0.29: chicken coop annexed to the EAST (right) side of the
+  // barn — the upper farm building. There is no room for a separate
+  // building above it (Kajtek's pen sits there), so the coop shares
+  // the barn's east wall and a 66 px passage (y 500..566, level with
+  // the barn door) leads straight through from inside the barn.
+  // No sign on it: hens, nests and a perch say what it is.
+  const COOP = { x: 1482, y: 404, w: 264, h: 256 };
+  const COOP_PASSAGE = { x: 1468, y: 500, w: 28, h: 66 }; // gap in the shared wall
+  const WORLD_EAST = COOP.x + COOP.w + 14; // camera/tap world width incl. coop
+  const COOP_WALLS = [
+    { x: COOP.x, y: COOP.y, w: COOP.w, h: 14 },                       // north
+    { x: COOP.x + COOP.w - 14, y: COOP.y, w: 14, h: COOP.h },         // east
+    { x: COOP.x, y: COOP.y + COOP.h - 14, w: COOP.w, h: 14 },         // south
+    // west side is the shared barn wall (in BARN_WALLS, with the gap)
+  ];
+  // Nest boxes along the north and south walls + the egg basket by
+  // the passage. Eggs appear in the nests during the collecting game.
+  const COOP_NESTS = [
+    { x: 1562, y: 446 }, { x: 1636, y: 446 }, { x: 1710, y: 446 },
+    { x: 1562, y: 618 }, { x: 1636, y: 618 }, { x: 1710, y: 618 },
+  ];
+  const EGG_BASKET = { x: 1536, y: 533 };
   const BARN_WALLS = [
-    { x: 1310, y: 440, w: 172, h: 14 }, { x: 1468, y: 440, w: 14, h: 220 },
-    { x: 1310, y: 646, w: 172, h: 14 },
-    { x: 1310, y: 454, w: 14, h: 66 }, { x: 1310, y: 580, w: 14, h: 66 }, // west wall, door gap between
+    { x: 1262, y: 404, w: 220, h: 14 },
+    { x: 1468, y: 404, w: 14, h: 96 }, { x: 1468, y: 566, w: 14, h: 94 }, // east wall, coop passage between (v2.0.29)
+    { x: 1262, y: 646, w: 220, h: 14 },
+    { x: 1262, y: 418, w: 14, h: 82 }, { x: 1262, y: 566, w: 14, h: 94 }, // west wall, door gap between
   ];
   const SHED_WALLS = [
     { x: 1300, y: 690, w: 182, h: 14 }, { x: 1468, y: 690, w: 14, h: 150 },
@@ -92,8 +117,105 @@
   // north of the hammock).
   const HAMMOCK = { treeX: 905, oakX: 1085, y: 806, tableX: 1155, tableY: 800 };
   const SECRET_STAR = { x: 880, y: 776 }; // golden star fallen behind the Christmas tree, no sign
+  // v2.0.35: Uncle Remek works in the shed (the lower farm building
+  // on the yard) — sawing at the deck/log pile, then stacking by the
+  // hay. He reacts out loud when Nathaniel smashes the shed props.
+  const REMEK_SPOTS = [
+    { x: 1400, y: 766, face: -Math.PI / 2 },      // at the deck, facing the log pile
+    { x: 1432, y: 786, face: Math.PI * 0.28 },    // by the hay bale + buckets
+  ];
+  const REMEK_LINES = {
+    hello:   { voice: 'remek_hello',     bubble: 'Mind your step, Nathaniel! 🔨' },
+    smash1:  { voice: 'remek_smash1',    bubble: 'Hey! That was my good crate! 😤' },
+    smash2:  { voice: 'remek_smash2',    bubble: 'Oi! Watch it, little stalker!' },
+    smash3:  { voice: 'remek_smash3',    bubble: 'Kurde! Mind the hay, boy!' },
+    smash4:  { voice: 'remek_smash4',    bubble: 'You break it, you stack it!' },
+    all:     { voice: 'remek_all',       bubble: 'Fine... €2 for the show. Now let me work!' },
+    sword:   { voice: 'remek_sword',     bubble: 'Oi! Careful with that sword!' },
+    tap1:    { voice: 'remek_tap1',      bubble: "I'm fixing this shelf. Again. 🔨" },
+    tap2:    { voice: 'remek_tap2',      bubble: 'Hand me that hammer... not the sword!' },
+    ambient: { voice: 'remek_ambient_1', bubble: 'Hmm... this plank goes here.' },
+  };
+  // v2.0.35: Oliwia & Lena play hopscotch (klasy) in chalk on the
+  // driveway just north of the hammock. The court runs west->east,
+  // 1 by the Christmas tree to 10 by the oak; 4/5 and 7/8 are the
+  // classic double squares. Tap a girl and Nathaniel gets a turn:
+  // step on the glowing squares 1..10 for €2 (once per round).
+  // v2.0.45: the whole court + girls moved UP (722 -> 664), clear
+  // of the oak's dry branches (they end at y~714) and the Christmas
+  // tree, so nobody hops "on the tree" any more; the benches/table
+  // that crowded it moved up too (see YARD_TABLES/YARD_BENCHES) and
+  // the driveway lane east of square 10 to the barn stays wide open.
+  // HOP_FEET_DY: a girl's entity y is her sprite centre, her feet /
+  // ground shadow land ~18 px below it — she stands at cy-18 so her
+  // feet land exactly in the CENTRE of the square, not on its lower
+  // line (before, entity y == cy put her feet on the bottom edge).
+  const HOP_Y = 664;
+  const HOP_FEET_DY = 18;
+  function hopStand(sq) { return { x: sq.cx, y: sq.cy - HOP_FEET_DY }; }
+  const HOP_SQUARES = [
+    { n: 1, cx: 928, cy: HOP_Y }, { n: 2, cx: 960, cy: HOP_Y },
+    { n: 3, cx: 992, cy: HOP_Y },
+    { n: 4, cx: 1024, cy: HOP_Y - 17 }, { n: 5, cx: 1024, cy: HOP_Y + 17 },
+    { n: 6, cx: 1056, cy: HOP_Y },
+    { n: 7, cx: 1088, cy: HOP_Y - 17 }, { n: 8, cx: 1088, cy: HOP_Y + 17 },
+    { n: 9, cx: 1120, cy: HOP_Y }, { n: 10, cx: 1152, cy: HOP_Y },
+  ];
+  const HOP_CENTRE = { x: 1040, y: HOP_Y };
+  // v2.0.45: watch spots moved up with the court, south of it and
+  // west of the oak branches / north of the hammock — nothing
+  // covers the girls and they cover nothing. The idle watcher
+  // stands between the two watch spots.
+  const GIRL_WATCH = { oliwia: { x: 960, y: 726 }, lena: { x: 1048, y: 726 } };
+  const GIRL_IDLE_WATCH = { x: 1004, y: 726 };
+  const GIRL_LINES = {
+    oliwia: {
+      hello: { voice: 'oliwia_hello', bubble: 'Nathaniel! Play hopscotch with us? 🎲' },
+      turn:  { voice: 'oliwia_turn',  bubble: 'Hop on the glowing squares, 1 to 10!' },
+      cheer: { voice: 'oliwia_cheer', bubble: 'You did it! Ten! €2 for you! 🎉' },
+      oops:  { voice: 'oliwia_oops',  bubble: 'Oops! Wrong square! Start again!' },
+      tap:   { voice: 'oliwia_tap',   bubble: "I'm Oliwia! Lenka always wins... not today!" },
+      sword: { voice: 'oliwia_sword', bubble: 'Hey! No swords in hopscotch!' },
+    },
+    lena: {
+      hello: { voice: 'lena_hello', bubble: "Hi Nathaniel! We're playing hopscotch! 🎲" },
+      turn:  { voice: 'lena_rules', bubble: 'Only the glowing square. No skipping!' },
+      cheer: { voice: 'lena_cheer', bubble: 'Yay! Perfect hopping, Nathaniel! 🎉' },
+      oops:  { voice: 'lena_oops',  bubble: 'Hee hee! That was the wrong one!' },
+      tap:   { voice: 'lena_tap',   bubble: "I'm Lenka! Hop, hop, hop!" },
+      sword: { voice: 'lena_sword', bubble: "Careful! You'll cut the chalk lines!" },
+    },
+  };
+  // v2.0.39: Mr Fix-It ("Pan Złota Rączka") — the deep handyman
+  // voice. He slowly patrols the whole map and rebuilds everything
+  // Nathaniel smashed: barn/shed/playground props, snow figures,
+  // snow forts and the cut laundry (sewn back onto the line). He
+  // also stops by Uncle Remek and offers to help rebuild the shed.
+  // His voice is spatial like every outdoor voice: full up close,
+  // muffled with distance, silent beyond hearing range.
+  const FIXIT_LINES = {
+    hello:   { voice: 'fixit_hello',   bubble: "Hello, Nathaniel! I'm Mr Fix-It! 🔧" },
+    work1:   { voice: 'fixit_work1',   bubble: 'There we go. Good as new! 🔧' },
+    work2:   { voice: 'fixit_work2',   bubble: 'A little hammering, a little magic. 🔨' },
+    work3:   { voice: 'fixit_work3',   bubble: 'Hmm... this needs a proper fix. 🤔' },
+    laundry: { voice: 'fixit_laundry', bubble: "I'll sew the laundry back together! 🧵" },
+    remek:   { voice: 'fixit_remek',   bubble: "Remek, my friend! I'll help you rebuild this shed! 🔨" },
+    snow:    { voice: 'fixit_snow',    bubble: 'Even snowmen deserve a second chance. ☃️' },
+    done:    { voice: 'fixit_done',    bubble: 'All fixed! Now, where is my tea? ☕' },
+    tap:     { voice: 'fixit_tap',     bubble: 'Careful, Nathaniel. I just fixed that! 🔧' },
+  };
+  // Slow patrol of the WHOLE map when nothing is broken: laundry,
+  // snowmen gate, field stalls, snow playground, barn, shed (Remek),
+  // hammock and back past the house.
+  const FIXIT_PATROL = [
+    { x: 560, y: 712 }, { x: 320, y: 838 }, { x: 700, y: 300 },
+    { x: 1110, y: 300 }, { x: 1110, y: -70 }, { x: 880, y: -20 },
+    { x: 320, y: -140 }, { x: 320, y: -470 }, { x: 880, y: -20 },
+    { x: 1110, y: 300 }, { x: 1240, y: 533 }, { x: 1246, y: 765 },
+    { x: 1040, y: 742 }, { x: 700, y: 700 }, // v2.0.45: south of the raised court, clear of the girls
+  ];
   const RECT_SOLIDS = [
-    ...BARN_WALLS, ...SHED_WALLS,
+    ...BARN_WALLS, ...SHED_WALLS, ...COOP_WALLS,
     { x: 1330, y: 712, w: 104, h: 26 },        // shed log pile
     { x: 928, y: 790, w: 134, h: 30 },         // hammock fabric
     { x: 1112, y: 834, w: 88, h: 14 },         // bench by the house wall
@@ -106,15 +228,30 @@
   // Smashable barn/shed props (module state, reset on enter): round hay
   // bales + crates + a barrel. Solid while alive, gone once slashed.
   const PROPS = [
-    { kind: 'hay', x: 1392, y: 508, r: 23, alive: true },
-    { kind: 'hay', x: 1438, y: 572, r: 23, alive: true },
-    { kind: 'hay', x: 1372, y: 606, r: 21, alive: true },
-    { kind: 'crate', x: 1436, y: 486, r: 19, alive: true },
-    { kind: 'barrel', x: 1350, y: 482, r: 16, alive: true },
-    { kind: 'crate', x: 1348, y: 806, r: 19, alive: true },  // in the shed (south wall, clear of the walk lane)
-    { kind: 'hay', x: 1440, y: 800, r: 21, alive: true },    // in the shed
+    // v2.0.25: a proper demolition haul in the bigger barn...
+    { kind: 'hay', x: 1362, y: 468, r: 23, alive: true },
+    { kind: 'hay', x: 1312, y: 452, r: 23, alive: true }, // v2.0.29 moved out of the coop passage lane
+    { kind: 'hay', x: 1376, y: 612, r: 21, alive: true },
+    { kind: 'crate', x: 1438, y: 452, r: 19, alive: true },
+    { kind: 'barrel', x: 1312, y: 452, r: 16, alive: true },
+    { kind: 'crate', x: 1448, y: 614, r: 19, alive: true },
+    { kind: 'sack', x: 1424, y: 596, r: 17, alive: true },
+    { kind: 'barrel', x: 1318, y: 614, r: 16, alive: true },
+    // ...more in the shed (deck + floor, walk lanes kept clear)...
+    { kind: 'crate', x: 1348, y: 806, r: 19, alive: true },
+    { kind: 'hay', x: 1442, y: 802, r: 21, alive: true },
+    { kind: 'barrel', x: 1330, y: 744, r: 16, alive: true },
+    { kind: 'crate', x: 1440, y: 736, r: 19, alive: true },  // up on the deck
+    { kind: 'sack', x: 1388, y: 812, r: 17, alive: true },
+    // ...and a demolition corner on the snow playground (v2.0.25)
+    { kind: 'crate', x: 150, y: -362, r: 19, alive: true, play: true },
+    { kind: 'barrel', x: 472, y: -352, r: 16, alive: true, play: true },
+    { kind: 'hay', x: 315, y: -268, r: 21, alive: true, play: true },
+    { kind: 'crate', x: 522, y: -152, r: 19, alive: true, play: true },
+    { kind: 'sack', x: 112, y: -302, r: 17, alive: true, play: true },
+    { kind: 'barrel', x: 422, y: -162, r: 16, alive: true, play: true },
   ];
-  const TRAP_SPOTS = [{ x: 1356, y: 532 }, { x: 1356, y: 570 }]; // inside the barn, by the door
+  const TRAP_SPOTS = [{ x: 1312, y: 514 }, { x: 1312, y: 552 }]; // inside the barn, by the door
   // v2.0.19: snow figures on the open snow between Shrek's pen
   // (x 740..952) and Kajtek's pen (x 1270..1482) — snowmen and snow
   // animals Nathaniel smashes apart with the sword. Solid while alive.
@@ -126,8 +263,39 @@
     { kind: 'snowman', x: 1218, y: 134, r: 19, scarf: '#2e5fa3', alive: true },
     { kind: 'snowbear', x: 1016, y: 198, r: 20, alive: true },
     { kind: 'snowcat', x: 1152, y: 210, r: 16, alive: true },
+    // v2.0.25: more snow figures to demolish on the snow playground
+    { kind: 'snowman', x: 182, y: -522, r: 20, scarf: '#27ae60', alive: true },
+    { kind: 'snowbear', x: 452, y: -542, r: 20, alive: true },
+    { kind: 'snowcat', x: 524, y: -362, r: 16, alive: true },
+    { kind: 'snowbunny', x: 92, y: -172, r: 17, alive: true },
+    { kind: 'snowman', x: 332, y: -158, r: 19, scarf: '#7d3ff2', alive: true },
   ];
   const POOL = { x: 850, y: 405, r: 92 };
+  // v2.0.25: picnic tables + benches in the middle of the yard.
+  // They are real obstacles for dogs/boars/kids (solid in free()),
+  // but Nathaniel climbs OVER them (allowPool path in free()):
+  // raised sprite, a touch slower while crossing, never wedged.
+  // v2.0.45: the table + benches around the hopscotch court moved
+  // UP (north) with it, arranged as a little spectator corner north
+  // of the squares — table west, long bench centre, nothing over
+  // the court, nothing in the driveway lane to the barn (east of
+  // square 10 / x>1180 stays completely clear).
+  const YARD_TABLES = [
+    { x: 1062, y: 442, r: 30 },
+    { x: 1158, y: 562, r: 30 },
+    { x: 952, y: 584, r: 28 },   // was 628: sat on the raised court
+  ];
+  const YARD_BENCHES = [
+    { x: 1018, y: 592, w: 98, h: 17 }, // was 1092,648: right over squares 7-10
+    { x: 1204, y: 356, w: 17, h: 88 },
+    { x: 864, y: 512, w: 88, h: 17 },  // was 880,540: nudged up with the table
+  ];
+  function onFurniture(x, y) {
+    for (const tb of YARD_TABLES) if (Math.hypot(x - tb.x, y - tb.y) < tb.r + 4) return true;
+    for (const bn of YARD_BENCHES)
+      if (x > bn.x - 6 && x < bn.x + bn.w + 6 && y > bn.y - 6 && y < bn.y + bn.h + 6) return true;
+    return false;
+  }
   // v2.0.21: the ice rink is NOT on the family yard any more. North of
   // the pens and the snowmen, through a gate in the top fence, is the
   // public FIELD (negative y): a much bigger irregular rink, lots of
@@ -139,6 +307,135 @@
   const GATE = { x0: 1066, x1: 1154, y: 14 }; // behind the snowmen
   GATE.cx = (GATE.x0 + GATE.x1) / 2;
   const GOOD_BOY_RANGE = 650; // v2.0.24: see _praiseDogKill
+  // v2.0.25: SNOW PLAYGROUND ("pobojowisko") west of the rink — a
+  // fenced demolition field with a sled hill, snow forts, snow
+  // figures, crates and kids having a snowball fight. Two ways in:
+  // (1) left from the rink through a gap in the field's west fence
+  // (y -330..-210), (2) from the yard up the boar road, out through
+  // a second gap in the north fence (x 128..212) where the road
+  // leaves the plot, then north through the playground's south gate.
+  // v2.0.26: the road itself now BENDS north into that gate. Before,
+  // the diagonal gravel ran straight into the north-west fence
+  // corner (painted over the fence, no gate) and the short spur to
+  // the playground gate ended in the snow, barely touching the
+  // diagonal — the passage read as disconnected from the road.
+  // Now one gravel ribbon: diagonal -> smooth bend -> gate in the
+  // yard fence -> corridor -> playground south gate -> inside the
+  // playground, and the NW corner is plain snow inside an unbroken
+  // fence. ROAD_PATH is the centreline (render + QA walkability).
+  const PLAY = { x: 36, y: -786, w: 564, h: 756 }; // right edge = field west fence (600), bottom -30
+  // v2.0.26: Cioci's outdoor visit (every 2 min, timed in game.js).
+  // v2.0.28: real recorded lines (Grok pack) — bubble text matches
+  // the clip she actually says, picked at random, never twice in a row.
+  // v2.0.32: the old outdoor clips were NOT indoor Cioci's voice
+  // (user test) and slowing them down did not fix that. Grok
+  // regenerated the pack from his original voice script (17 clips,
+  // installed as-is, natural tempo, no atempo) — outdoor voice is
+  // back on with those. If a future pack is wrong again, flipping
+  // this flag mutes outdoors to bubbles only.
+  const CIOCI_OUTDOOR_VOICE = true;
+  const CIOCI_LINES = [
+    { text: 'There you are! 💕', voice: 'cioci_found1' },
+    { text: 'Found you, Nathaniel! 😄', voice: 'cioci_found2' },
+    { text: 'Ah, there you are, sweetheart! 🧣', voice: 'cioci_found3' },
+    { text: 'I was looking for you! 👀', voice: 'cioci_found4' },
+    { text: 'There he is! 😄', voice: 'cioci_found5' },
+  ];
+  const CIOCI_COLD_LINES = [
+    { text: "Brrr, it's freezing out here! 🥶", voice: 'cioci_cold1' },
+    { text: "Oh, it's so cold! 🥶", voice: 'cioci_cold2' },
+  ];
+  // v2.0.31: the yard sled (not the playground hill sled) waits by
+  // the laundry on the west side of the yard, well away from the
+  // porch entrance and its west exit lane — it blocks no passage
+  // (porch, driveway, fence-divider gap and laundry all stay clear).
+  // Tap it to take it, tap a defeated boar to load him, drag him
+  // home slowly for Daddy's €5.
+  const YARD_SLED_HOME = { x: 270, y: 795 };
+  // v2.0.41: after the boar is delivered the sled does not vanish
+  // at the house door (blocking the entrance) — it ends up parked
+  // in a safe spot on the snowball-fight playground, clear of the
+  // south gate lane, the rink gap, forts and props.
+  const YARD_SLED_PARK = { x: 470, y: -96, ang: 0.35 };
+  const PLAY_GAP_WEST = { y0: -330, y1: -210 };    // rink -> playground
+  const ROAD_GAP = { x0: 128, x1: 212 };           // yard north fence, boar road exit
+  ROAD_GAP.cx = (ROAD_GAP.x0 + ROAD_GAP.x1) / 2;   // 170: gate centreline
+  // v2.0.26 road centreline: up the diagonal, bending north through
+  // both gates (yard fence y=14, playground fence y=-30) and ending
+  // inside the playground where the trampled path takes over.
+  const ROAD_PATH = [
+    { x: 470, y: 470 }, { x: 340, y: 340 }, { x: 252, y: 252 },
+    { x: 204, y: 206 }, { x: 178, y: 150 }, { x: 170, y: 86 },
+    { x: 170, y: 14 }, { x: 170, y: -30 }, { x: 170, y: -92 },
+  ];
+  const SLED_HILL = { x: 302, y: -648, rx: 238, ry: 122 };
+  const SLED_START = { x: 302, y: -662 };          // top of the icy run (start flags)
+  // v2.0.43: there is no sled waiting on the hill any more — the
+  // ride needs Nathaniel's own yard sled attached (podpięte sanki)
+  // and dragged up here with him. The flags mark the start; the
+  // hilltop itself is open snow he can stand on with his sled.
+  // Return spot is just south of the start, back on the playground.
+  const SLED_RETURN = { x: SLED_START.x, y: SLED_START.y + 68 };
+  // v2.0.43: rink lamps. Only the small base point at the bottom of
+  // the post collides (LAMP_R) — the tall lamp never blocks the
+  // passage around the rink. The post/head draw in the depth-sorted
+  // entity layer (base y), so Nathaniel and his sled pass BEHIND a
+  // lamp when they are above its base and in front of it below.
+  const RINK_LAMPS = [
+    { x: 688, y: -190 }, { x: 1412, y: -205 },
+    { x: 700, y: -545 }, { x: 1400, y: -540 },
+  ];
+  const LAMP_R = 6;
+  // v2.0.43: TEN hidden Kamils (the game admin) morph-disguised as
+  // Christmas decorations — decorated trees replacing three road
+  // pines, snowmen, a gift, candy canes and a wreath in free spots
+  // across the yard, playground and rink field. Peek/tap one up
+  // close: he morphs out for a moment, Nathaniel says hello
+  // (alternating "Hello, Kamil!" / "Hello, game admin!"), the
+  // screen pixelates for 2 s, and what is left behind is an
+  // ordinary tree/decoration. Found ids persist in browser
+  // storage (game.js), counter 0/10, +€1 each, +€10 achievement
+  // bonus for all ten.
+  // v2.0.44: only TWO trees morph into Kamil (road top + playground
+  // corner); the other two road spots are a gift and candy canes now,
+  // so decorated trees do not give the game away.
+  // v2.0.47 (user screenshot): the hopscotch snowman and the wreath
+  // stood side by side (59 px apart) right IN the shed entrance.
+  // They are split far apart now and NO Kamil stands on any
+  // entrance: the snowman moved north to the open snow south of
+  // Kajtek's pen (1120,330 — 234 px from the barn door, 455 px from
+  // the shed opening), and the wreath went BELOW the shed onto the
+  // empty south-east square (1390,905 — south of the shed wall,
+  // east of the house, 201 px from the shed opening). The pair is
+  // now ~635 px apart. Ids are unchanged, so found Kamils in an
+  // existing save stay found. EVERY undiscovered Kamil now gives
+  // himself away (v2.0.47): moving eyes, wrong movement, and a
+  // periodic morph where Kamil himself fades through the
+  // decoration — see _kamilTell/_kamil.
+  const KAMILS = [
+    { id: 'kamil_road_top',  kind: 'tree',    x: 268,  y: 120,  r: 15, eyes: true },
+    { id: 'kamil_road_mid',  kind: 'gift',    x: 490,  y: 353,  r: 16, eyes: true },
+    { id: 'kamil_road_low',  kind: 'candy',   x: 171,  y: 347,  r: 14, eyes: true },
+    { id: 'kamil_hill_snow', kind: 'snowman', x: 110,  y: -600, r: 19, eyes: true },
+    { id: 'kamil_stall_gift',kind: 'gift',    x: 1405, y: -95,  r: 16, eyes: true },
+    { id: 'kamil_rink_candy',kind: 'candy',   x: 648,  y: -520, r: 14, eyes: true },
+    { id: 'kamil_hop_snow',  kind: 'snowman', x: 1120, y: 330,  r: 19, eyes: true },
+    { id: 'kamil_laundry_gift', kind: 'gift', x: 150,  y: 820,  r: 16, eyes: true },
+    { id: 'kamil_play_tree', kind: 'tree',    x: 552,  y: -640, r: 15, eyes: true },
+    { id: 'kamil_barn_wreath', kind: 'wreath',x: 1390, y: 905,  r: 15, eyes: true },
+  ];
+  // Snow forts: low solid walls (3 sword hits each, then rubble).
+  const FORTS = [
+    { x: 118, y: -438, w: 132, h: 26, hp: 3 },
+    { x: 378, y: -438, w: 132, h: 26, hp: 3 },
+    { x: 118, y: -258, w: 26, h: 118, hp: 3 },
+    { x: 484, y: -258, w: 26, h: 118, hp: 3 },
+    { x: 250, y: -336, w: 132, h: 26, hp: 3 },
+  ];
+  const PLAY_PINES = [];
+  for (let py = -742; py <= -84; py += 74) PLAY_PINES.push({ x: 66 + ((py * 7) % 13), y: py });
+  for (let px = 120; px <= 540; px += 76) PLAY_PINES.push({ x: px, y: -756 + ((px * 3) % 11) });
+  function inPlayground(x, y) { return x < 600 && y < -30 && x > 30 && y > -792; }
   const ICE_FIELD = [
     [760, -520], [900, -600], [1090, -625], [1260, -590], [1375, -470],
     [1395, -320], [1310, -190], [1150, -135], [950, -125], [800, -180],
@@ -199,10 +496,18 @@
   // post. Nobody enters this rect from any side.
   const MUSHROOM_SIGN_SOLID = { x: MUSHROOM_SIGN_BOARD.x - 2, y: MUSHROOM_SIGN_BOARD.y - 6, w: MUSHROOM_SIGN_BOARD.w + 4, h: 90 };
   const FENCE_SOLIDS = [
-    { x: -20, y: 6, w: GATE.x0 + 20, h: 16 },              // yard north fence, west of gate
+    { x: -20, y: 6, w: ROAD_GAP.x0 + 20, h: 16 },         // yard north fence, west of the road gap
+    { x: ROAD_GAP.x1, y: 6, w: GATE.x0 - ROAD_GAP.x1, h: 16 }, // between road gap and rink gate
     { x: GATE.x1, y: 6, w: W - GATE.x1 + 20, h: 16 },     // ...and east of gate
-    { x: FIELD.x - 8, y: FIELD.top, w: 16, h: FIELD.bottom - FIELD.top }, // field west fence
+    // field west fence, split by the playground gap (v2.0.25)
+    { x: FIELD.x - 8, y: FIELD.top, w: 16, h: PLAY_GAP_WEST.y0 - FIELD.top },
+    { x: FIELD.x - 8, y: PLAY_GAP_WEST.y1, w: 16, h: FIELD.bottom - PLAY_GAP_WEST.y1 },
     { x: FIELD.right - 8, y: FIELD.top, w: 16, h: FIELD.bottom - FIELD.top }, // field east fence
+    // playground fences: west + north solid, south with the road gate
+    { x: 28, y: -786, w: 16, h: 756 },
+    { x: 28, y: -794, w: 580, h: 16 },
+    { x: 28, y: -38, w: ROAD_GAP.x0 - 28, h: 16 },
+    { x: ROAD_GAP.x1, y: -38, w: 608 - ROAD_GAP.x1, h: 16 },
   ];
   function onIceField(x, y) {
     let inside = false;
@@ -213,15 +518,126 @@
     }
     return inside;
   }
+  // v2.0.26: bare-ice surfaces with no loose snow to scoop — the big
+  // rink and the frozen pool. The pool's snowy rim (outside POOL.r)
+  // still counts as snow, so scooping works right at its edge.
+  function onIceSurface(x, y) {
+    return onIceField(x, y) || Math.hypot(x - POOL.x, y - POOL.y) < POOL.r;
+  }
   // v2.0.10: sword rests on the snow in front of the house (left of the Audi,
   // clear of pines/pool/driveway), so Nathaniel can pick it up BEFORE walking
   // into the boars on their road — not right at the door either.
   const SWORD_HOME = { x: 560, y: 712 }; // v2.0.14: west of the Audi, still in front of the house, before the boars
-  const BARN_DOOR = { x: 1284, y: 550 };
+  const BARN_DOOR = { x: 1236, y: 533 }; // v2.0.25: bigger barn, door gap y 500..566
   // diagonal forest road into the top-left corner: centre, along-vector (down-right), perpendicular (up-right)
   const SQ = Math.SQRT1_2;
   const RC = { x: 300, y: 300 }, RU = { x: SQ, y: SQ }, RN = { x: SQ, y: -SQ };
   const ROAD_HALF = 55;
+  // v2.0.32: the boar road is Cioci's no-go area (module-level so her
+  // A* grid can use it too, not just the visit steering).
+  function inBoarZone(x, y) {
+    if (y < 36 || x > 660 || y > 720) return false;
+    const ox = x - RC.x, oy = y - RC.y;
+    const al = ox * RU.x + oy * RU.y, pe = ox * RN.x + oy * RN.y;
+    if (Math.abs(pe) < 118 && al > -430 && al < 330) return true;
+    return x < 250 && y < 250; // bend + road gate corner
+  }
+  // v2.0.32: where Cioci may walk at all — solid-free, never on the
+  // rink ice, never on the boar road. Her pathfinding and her feet
+  // use the exact same rule, so a planned route is always walkable.
+  function ciociPassable(x, y, r) {
+    return free(x, y, r) && !onIceField(x, y) && !inBoarZone(x, y);
+  }
+  function ciociSegmentFree(x1, y1, x2, y2, r) {
+    const d = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(d / 13));
+    for (let i = 1; i < n; i++) { const t = i / n; if (!ciociPassable(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, r)) return false; }
+    return ciociPassable(x2, y2, r);
+  }
+  // v2.0.40: Mr Fix-It walks by Cioci's rules — solid-free (free()
+  // covers buildings, fences, pen walls, trees, tables/benches,
+  // hammock, stalls, props, figures, forts), never on the rink
+  // ice, never on the boar road. Before, only his A* grid excluded
+  // the ice: the direct-leg shortcut, the string-pull smoothing
+  // and his feet all used plain free(), so a smoothed leg could
+  // cut across the rink corner and he happily strolled the boar
+  // road to the playground. Grid, segments and steps now share
+  // this one rule, so a planned route is always walkable. The
+  // playground is reached through the field's west gap instead.
+  function fixitPassable(x, y, r) {
+    return free(x, y, r) && !onIceField(x, y) && !inBoarZone(x, y);
+  }
+  function fixitSegmentFree(x1, y1, x2, y2, r) {
+    const d = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(d / 13));
+    for (let i = 1; i < n; i++) { const t = i / n; if (!fixitPassable(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, r)) return false; }
+    return fixitPassable(x2, y2, r);
+  }
+  // v2.0.31: the gravel road/driveway has NO snow on it, exactly
+  // like bare ice — scooping a snowball there is blocked (NO SNOW),
+  // while a ball scooped on snow can still be thrown from the road.
+  // Geometry mirrors the render 1:1: the diagonal rect, the bend +
+  // gate ribbon (94 wide), and both driveway beziers (110 wide).
+  function distToSegment(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  }
+  function distToPolyline(px, py, pts) {
+    let best = Infinity;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const d = distToSegment(px, py, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  const GRAVEL_BEND_PTS = (() => {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, v = 1 - u;
+      pts.push([
+        v * v * 238 + 2 * v * u * 158 + u * u * ROAD_GAP.cx,
+        v * v * 238 + 2 * v * u * 178 + u * u * 86,
+      ]);
+    }
+    pts.push([ROAD_GAP.cx, -92]);
+    return pts;
+  })();
+  const GRAVEL_DRIVE_PTS = [
+    [560, 560, 580, 680, 620, 770, 700, 788],
+    [800, 786, 950, 700, 1170, 650, 1240, 545],
+  ].map((P) => {
+    const pts = [];
+    for (let i = 0; i <= 32; i++) {
+      const u = i / 32, v = 1 - u;
+      pts.push([
+        v * v * v * P[0] + 3 * v * v * u * P[2] + 3 * v * u * u * P[4] + u * u * u * P[6],
+        v * v * v * P[1] + 3 * v * v * u * P[3] + 3 * v * u * u * P[5] + u * u * u * P[7],
+      ]);
+    }
+    return pts;
+  });
+  function onGravelSurface(x, y) {
+    const dx = x - RC.x, dy = y - RC.y;
+    const along = dx * RU.x + dy * RU.y;
+    const perp = dx * RN.x + dy * RN.y;
+    if (along >= -150 && along <= 440 && Math.abs(perp) <= ROAD_HALF) return true;
+    if (distToPolyline(x, y, GRAVEL_BEND_PTS) <= 47) return true;
+    for (const pts of GRAVEL_DRIVE_PTS) {
+      if (distToPolyline(x, y, pts) <= ROAD_HALF) return true;
+    }
+    return false;
+  }
+  // v2.0.27: ONE gravel texture for the whole road. The old speckle
+  // formulas ((i*97)%w, (i*53)%h) put the stones on dotted diagonal
+  // stripes — on the straight diagonal they read as painted lanes,
+  // nothing like the gravel at the bend / driveway. Deterministic
+  // hash scatter instead: same stones, same density, every section.
+  function hash01(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  const GRAVEL_COLS = ['#7a6b58', '#b5a68f', '#6d6253', '#8d7d68'];
+  function gravelDot(ctx, i, seed, x, y) {
+    ctx.fillStyle = GRAVEL_COLS[Math.floor(hash01(seed + i * 3.7) * GRAVEL_COLS.length)];
+    ctx.beginPath(); ctx.arc(x, y, 1.5 + hash01(seed + i * 9.1) * 2.1, 0, 7); ctx.fill();
+  }
   const PINES = [];
   let pi = 0;
   for (let tA = -380; tA <= 330; tA += 46, pi++) for (const side of [-1, 1]) {
@@ -244,6 +660,7 @@
   }
   const PINE_GRID = pineBuckets(PINES);
   const FOREST_GRID = pineBuckets(FOREST_PINES);
+  const PLAY_GRID = pineBuckets(PLAY_PINES); // v2.0.25
   function pineHit(grid, x, y, r) {
     const gx = Math.floor(x / 90), gy = Math.floor(y / 90), rr = PINE_R + r;
     for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) {
@@ -274,7 +691,14 @@
     const inYard = x >= 20 + r && y >= 20 + r && x <= W - 20 - r && y <= H - 20 - r;
     const inField = x >= FIELD.x + 14 + r && x <= FIELD.right - 14 - r &&
       y >= FIELD.top + 16 + r && y <= 46;
-    if (!inYard && !inField) return false;
+    // v2.0.25: snow playground west of the field + the corridor strip
+    // between its south fence and the yard's north fence (road gate).
+    const inPlay = x >= 40 + r && x <= 642 && y >= -772 + r && y <= 46;
+    // v2.0.29: the coop annex east of the barn (walls in RECT_SOLIDS
+    // keep everyone in; the only way in/out is the barn passage)
+    const inCoop = x >= BARN.x && x <= COOP.x + COOP.w - 6 - r &&
+      y >= COOP.y + 8 + r && y <= COOP.y + COOP.h - 8 - r;
+    if (!inYard && !inField && !inPlay && !inCoop) return false;
     if (y < 42) for (const s of FENCE_SOLIDS) if (circRect(x, y, r, s)) return false;
     if (y < 0) { // field-only obstacles (v2.0.22 area guard: steer() probes free() a lot)
       for (const s of STALLS) if (circRect(x, y, r, s)) return false;
@@ -301,9 +725,48 @@
     if (x > 900) for (const s of RECT_SOLIDS) if (circRect(x, y, r, s)) return false; // v2.0.16: barn/shed walls, hammock, bench, logs
     if (x > 860 && x < 1210 && y > 740 && y < 860)
       for (const c of CIRCLE_SOLIDS) if (Math.hypot(x - c.x, y - c.y) < c.r + r) return false;
-    if (x > 1280) for (const pr of PROPS) if (pr.alive && Math.hypot(x - pr.x, y - pr.y) < pr.r + r) return false;
-    if (y < 260 && x > 930) for (const sf of SNOW_FIGURES) if (sf.alive && Math.hypot(x - sf.x, y - sf.y) < sf.r + r) return false; // v2.0.19
+    for (const pr of PROPS) { // v2.0.25: barn/shed/playground props, quick-rejected
+      if (!pr.alive) continue;
+      const dx = x - pr.x; if (dx > 64 || dx < -64) continue;
+      const dy = y - pr.y; if (dy > 64 || dy < -64) continue;
+      if (Math.hypot(dx, dy) < pr.r + r) return false;
+    }
+    if (y < 260) for (const sf of SNOW_FIGURES) { // v2.0.19 + v2.0.25 playground figures
+      if (!sf.alive) continue;
+      const dx = x - sf.x; if (dx > 64 || dx < -64) continue;
+      const dy = y - sf.y; if (dy > 64 || dy < -64) continue;
+      if (Math.hypot(dx, dy) < sf.r + r) return false;
+    }
+    // v2.0.25: snow forts + playground pines are solid for everyone
+    if (x < 640 && y < 0) {
+      for (const f of FORTS) if (f.hp > 0 && circRect(x, y, r, f)) return false;
+      if (pineHit(PLAY_GRID, x, y, r)) return false;
+    }
+    // v2.0.43: rink lamps collide only at the small base point at
+    // the bottom of the post — Nathaniel, his sled (footprint
+    // samples call free() too) and everyone else can pass close
+    // behind or in front of a lamp, never through its foot.
+    if (y < -120 && y > -620 && x > 620 && x < 1480) {
+      for (const lp of RINK_LAMPS) {
+        const dx = x - lp.x; if (dx > 30 || dx < -30) continue;
+        const dy = y - lp.y; if (dy > 30 || dy < -30) continue;
+        if (dx * dx + dy * dy < (LAMP_R + r) * (LAMP_R + r)) return false;
+      }
+    }
+    // v2.0.25: yard tables/benches block dogs/boars/kids, but
+    // Nathaniel (allowPool path) climbs over them.
+    if (!allowPool && x > 800 && x < 1300 && y > 320 && y < 720) {
+      for (const tb of YARD_TABLES) if (Math.hypot(x - tb.x, y - tb.y) < tb.r + r) return false;
+      for (const bn of YARD_BENCHES) if (circRect(x, y, r, bn)) return false;
+    }
     if (x < 730 && y < 690 && pineHit(PINE_GRID, x, y, r)) return false; // pines live west/north only
+    // v2.0.43: Kamil decorations are solid like the trees/snowmen
+    // they imitate, found or not (ordinary decoration afterwards).
+    for (const km of KAMILS) {
+      const dx = x - km.x; if (dx > 44 || dx < -44) continue;
+      const dy = y - km.y; if (dy > 44 || dy < -44) continue;
+      if (dx * dx + dy * dy < (km.r + r) * (km.r + r)) return false;
+    }
     return true;
   }
   function move(o, dx, dy, r, allowPool) {
@@ -469,7 +932,8 @@
   function walkGrid(r) {
     const key = r + '|' + PROPS.map((p) => (p.alive ? 1 : 0)).join('') +
       SNOW_FIGURES.map((p) => (p.alive ? 1 : 0)).join('') +
-      PEN_GATES.map((g) => (g.open ? 1 : 0)).join(''); // v2.0.23: open gates change the walkable grid
+      PEN_GATES.map((g) => (g.open ? 1 : 0)).join('') +
+      FORTS.map((f) => f.hp).join(''); // v2.0.23 gates / v2.0.25 forts change the walkable grid
     if (gridCache && gridCache.key === key) return gridCache.walk;
     const walk = new Uint8Array(GRID.cols * GRID.rows);
     for (let j = 0; j < GRID.rows; j++) for (let i = 0; i < GRID.cols; i++) {
@@ -478,17 +942,65 @@
     gridCache = { key, walk };
     return walk;
   }
-  function findPath(sx, sy, tx, ty, r) {
-    if (segmentFree(sx, sy, tx, ty, r + 1)) return [{ x: sx, y: sy }, { x: tx, y: ty }];
-    const walk = walkGrid(r), cols = GRID.cols, rows = GRID.rows;
+  // v2.0.32: Cioci's own walk grid spans the WHOLE world (yard +
+  // field + playground + corridor), with her rules baked in: no rink
+  // ice, no boar road. Before, A* only covered the yard and she
+  // steered blind at hand-placed waypoints everywhere else — she
+  // looped forever along the ice edge, at the road gate and by the
+  // barn, and never got home after saying she was cold.
+  const CIOCI_GRID = { x0: 24, y0: -772, cell: 22, cols: 67, rows: 85 };
+  let ciociGridCache = null;
+  function ciociWalkGrid(r) {
+    const key = r + '|' + PROPS.map((p) => (p.alive ? 1 : 0)).join('') +
+      SNOW_FIGURES.map((p) => (p.alive ? 1 : 0)).join('') +
+      PEN_GATES.map((g) => (g.open ? 1 : 0)).join('') +
+      FORTS.map((f) => f.hp).join('');
+    if (ciociGridCache && ciociGridCache.key === key) return ciociGridCache.walk;
+    const walk = new Uint8Array(CIOCI_GRID.cols * CIOCI_GRID.rows);
+    for (let j = 0; j < CIOCI_GRID.rows; j++) for (let i = 0; i < CIOCI_GRID.cols; i++) {
+      walk[j * CIOCI_GRID.cols + i] =
+        ciociPassable(CIOCI_GRID.x0 + i * CIOCI_GRID.cell, CIOCI_GRID.y0 + j * CIOCI_GRID.cell, r + 5) ? 1 : 0;
+    }
+    ciociGridCache = { key, walk };
+    return walk;
+  }
+  // v2.0.39: Mr Fix-It's own walk grid — same whole-world span as
+  // Cioci's, but slimmer (r+2, not r+5: her fat grid seals the shed
+  // doorway shut). v2.0.40: rink ice AND boar road off-limits
+  // (fixitPassable), same as Cioci.
+  const FIXIT_GRID = { x0: 24, y0: -772, cell: 8, cols: 184, rows: 234 }; // fine enough for the shed gaps
+  let fixitGridCache = null;
+  function fixitWalkGrid(r) {
+    const key = r + '|' + PROPS.map((p) => (p.alive ? 1 : 0)).join('') +
+      SNOW_FIGURES.map((p) => (p.alive ? 1 : 0)).join('') +
+      PEN_GATES.map((g) => (g.open ? 1 : 0)).join('') +
+      FORTS.map((f) => f.hp).join('');
+    if (fixitGridCache && fixitGridCache.key === key) return fixitGridCache.walk;
+    const walk = new Uint8Array(FIXIT_GRID.cols * FIXIT_GRID.rows);
+    for (let j = 0; j < FIXIT_GRID.rows; j++) for (let i = 0; i < FIXIT_GRID.cols; i++) {
+      const x = FIXIT_GRID.x0 + i * FIXIT_GRID.cell, y = FIXIT_GRID.y0 + j * FIXIT_GRID.cell;
+      walk[j * FIXIT_GRID.cols + i] = fixitPassable(x, y, r + 1) ? 1 : 0;
+    }
+    fixitGridCache = { key, walk };
+    return walk;
+  }
+  function findCiociPath(sx, sy, tx, ty, r) {
+    return findPath(sx, sy, tx, ty, r,
+      { grid: CIOCI_GRID, walk: ciociWalkGrid(r), seg: ciociSegmentFree });
+  }
+  function findPath(sx, sy, tx, ty, r, opts) {
+    const G = (opts && opts.grid) || GRID;
+    const segFree = (opts && opts.seg) || segmentFree;
+    if (segFree(sx, sy, tx, ty, r + 1)) return [{ x: sx, y: sy }, { x: tx, y: ty }];
+    const walk = (opts && opts.walk) || walkGrid(r), cols = G.cols, rows = G.rows;
     const nearest = (x, y) => {
-      const ci = Math.max(0, Math.min(cols - 1, Math.round((x - GRID.x0) / GRID.cell)));
-      const cj = Math.max(0, Math.min(rows - 1, Math.round((y - GRID.y0) / GRID.cell)));
+      const ci = Math.max(0, Math.min(cols - 1, Math.round((x - G.x0) / G.cell)));
+      const cj = Math.max(0, Math.min(rows - 1, Math.round((y - G.y0) / G.cell)));
       let best = -1, bd = 1e18;
       for (let rad = 0; rad <= 9; rad++) {
         for (let j = cj - rad; j <= cj + rad; j++) for (let i = ci - rad; i <= ci + rad; i++) {
           if (i < 0 || j < 0 || i >= cols || j >= rows || !walk[j * cols + i]) continue;
-          const d = (GRID.x0 + i * GRID.cell - x) ** 2 + (GRID.y0 + j * GRID.cell - y) ** 2;
+          const d = (G.x0 + i * G.cell - x) ** 2 + (G.y0 + j * G.cell - y) ** 2;
           if (d < bd) { bd = d; best = j * cols + i; }
         }
         if (best >= 0) return best;
@@ -534,7 +1046,10 @@
         if (!di && !dj) continue;
         const ni = ci + di, nj = cj + dj;
         if (ni < 0 || nj < 0 || ni >= cols || nj >= rows || !walk[nj * cols + ni]) continue;
-        if (di && dj && (!walk[cj * cols + ni] || !walk[nj * cols + ci])) continue; // no corner cutting
+        // no corner cutting (Mr Fix-It may: his grid otherwise
+        // seals the shed/barn doorways shut, and his smoothed
+        // legs are still segment-checked before he walks them)
+        if (di && dj && !(opts && opts.cornerCut) && (!walk[cj * cols + ni] || !walk[nj * cols + ci])) continue;
         const nIdx = nj * cols + ni;
         const ng = gScore[cur] + (di && dj ? 1.414 : 1);
         if (ng < gScore[nIdx]) {
@@ -548,14 +1063,16 @@
     for (let cur = goal; cur >= 0; cur = came[cur]) cells.push(cur);
     cells.reverse();
     const pts = [{ x: sx, y: sy }];
-    for (const idx of cells) pts.push({ x: GRID.x0 + (idx % cols) * GRID.cell, y: GRID.y0 + ((idx / cols) | 0) * GRID.cell });
+    for (const idx of cells) pts.push({ x: G.x0 + (idx % cols) * G.cell, y: G.y0 + ((idx / cols) | 0) * G.cell });
     pts.push({ x: tx, y: ty });
     // String-pull: keep only the furthest waypoint visible in a clear line.
     const smooth = [pts[0]];
     let i = 0;
     while (i < pts.length - 1) {
-      let j = pts.length - 1;
-      while (j > i + 1 && !segmentFree(pts[i].x, pts[i].y, pts[j].x, pts[j].y, r + 3)) j--;
+      // v2.0.32: cap the lookahead so a world-spanning Cioci route
+      // stays cheap to plan on a phone (legs are still long).
+      let j = Math.min(pts.length - 1, i + 28);
+      while (j > i + 1 && !segFree(pts[i].x, pts[i].y, pts[j].x, pts[j].y, r + 3)) j--;
       smooth.push(pts[j]);
       i = j;
     }
@@ -617,6 +1134,38 @@
     return CLOTHESLINES.map((l) => ({ x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2,
       items: l.items.map((it) => ({ ...it, cut: false })) }));
   }
+  // v2.0.45: plain-data clone for the full save. Functions (girl
+  // after/resume callbacks, Fix-It job apply) are dropped and
+  // re-derived on restore; Infinity (a downed quest boar's downT)
+  // is encoded so JSON does not turn it into null.
+  function clonePlain(v, seen) {
+    if (v === Infinity) return { __inf: 1 };
+    if (v === -Infinity) return { __inf: -1 };
+    if (typeof v === 'number' && Number.isNaN(v)) return 0;
+    if (!v || typeof v !== 'object') return (typeof v === 'function' || typeof v === 'undefined') ? undefined : v;
+    seen = seen || new WeakMap();
+    if (seen.has(v)) return undefined; // circular ref: caller re-links
+    if (Array.isArray(v)) {
+      const arr = []; seen.set(v, arr);
+      for (const it of v) { const c = clonePlain(it, seen); arr.push(c === undefined ? null : c); }
+      return arr;
+    }
+    const out = {}; seen.set(v, out);
+    for (const k of Object.keys(v)) {
+      const c = clonePlain(v[k], seen);
+      if (c !== undefined) out[k] = c;
+    }
+    return out;
+  }
+  function revivePlain(v) {
+    if (!v || typeof v !== 'object') return v;
+    if (v.__inf === 1) return Infinity;
+    if (v.__inf === -1) return -Infinity;
+    if (Array.isArray(v)) return v.map(revivePlain);
+    const out = {};
+    for (const k of Object.keys(v)) out[k] = revivePlain(v[k]);
+    return out;
+  }
 
   class WinterYard {
     constructor(audio) {
@@ -625,17 +1174,39 @@
       this.cam = { x: SPAWN.x, y: SPAWN.y };
       this.time = 0;
       this.onExit = null;
-      this.flakes = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: FIELD.top + Math.random() * (H - FIELD.top), v: 30 + Math.random() * 40, r: 1 + Math.random() * 2 }));
+      this.flakes = Array.from({ length: 55 }, () => ({ x: Math.random() * W, y: FIELD.top + Math.random() * (H - FIELD.top), v: 24 + Math.random() * 34, r: 1 + Math.random() * 2.2, ph: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 })); // v2.0.27 rare soft snowfall outdoors
     }
     enter() {
+      // v2.0.39: the yard is built ONCE per round and then kept
+      // exactly as Nathaniel left it — smashed props, cut laundry,
+      // open gates, dogs out, sword/traps/sled where they lie,
+      // Remek, the girls and Mr Fix-It mid-job. Popping indoors and
+      // back out no longer rebuilds the world. Only Nathaniel
+      // himself steps out of the door again, warmed up (energy
+      // back to full). A fresh round goes through resetRound().
+      if (this.worldBuilt) {
+        this.active = true;
+        this.p = { x: SPAWN.x, y: SPAWN.y, facing: Math.PI, walk: 0, r: 15, vx: 0, vy: 0, hop: 0, fallT: 0, fallSide: 1, getupT: 0, fallGraceT: 0 };
+        this.energy = 100;
+        this.invuln = 0; this.swing = 0;
+        this.fleeing = false; this.fleePending = false; this.fleePts = [];
+        this.snowballs = []; this.snowHeld = false; this.scoopT = 0;
+        this.cam.x = SPAWN.x; this.cam.y = SPAWN.y;
+        this.say("Brrr! It's snowy!");
+        return;
+      }
       this.active = true;
-      this.p = { x: SPAWN.x, y: SPAWN.y, facing: Math.PI, walk: 0, r: 15, vx: 0, vy: 0, hop: 0, fallT: 0, fallSide: 1, getupT: 0 }; // v2.0.18 ice velocity; v2.0.20 fall state // v2.0.14: stepping out facing LEFT, the only way off the porch
+      this.p = { x: SPAWN.x, y: SPAWN.y, facing: Math.PI, walk: 0, r: 15, vx: 0, vy: 0, hop: 0, fallT: 0, fallSide: 1, getupT: 0, fallGraceT: 0 }; // v2.0.18 ice velocity; v2.0.20 fall state // v2.0.14: stepping out facing LEFT, the only way off the porch
       this.energy = 100;
       this.invuln = 0;
-      this.hasSword = false;
-      this.sword = { x: SWORD_HOME.x, y: SWORD_HOME.y, onGround: true };
+      // v2.0.41: the game remembers Nathaniel already had the
+  // sword (saved state, set by game.js) — it stays in his hand
+  // across going in/out and across rounds, not back on the snow.
+      this.hasSword = !!this.rememberedSword;
+      this.sword = { x: SWORD_HOME.x, y: SWORD_HOME.y, onGround: !this.hasSword };
       this.swing = 0;
       this.fleeing = false;
+      this.fleePending = false; // v2.0.31: run home only after getting up
       this.fleePts = [];
       this.kills = 0;
       this.bubble = ''; this.bubbleT = 0;
@@ -643,6 +1214,15 @@
       this.trapsInBarn = 2; this.trapsCarried = 0; this.traps = [];
       for (const pr of PROPS) pr.alive = true; // v2.0.16: hay/crates back for a fresh visit
       for (const sf of SNOW_FIGURES) sf.alive = true; // v2.0.19: snow figures rebuilt for a fresh visit
+      for (const f of FORTS) { f.hp = 3; f.fallT = 0; } // v2.0.25 forts rebuilt; v2.0.26 fallT = collapse anim
+      this.snowballs = []; this.snowHeld = false; this.scoopT = 0; this.throwCd = 0;
+      this.cioci = null; // v2.0.26 outdoor visit entity (game.js restarts it if Nathaniel pops in/out)
+      // v2.0.28 boar sled quest: one defeated boar stays down, the
+      // yard sled can be taken/loaded/dragged home once per round.
+      this.yardSled = { x: YARD_SLED_HOME.x, y: YARD_SLED_HOME.y, ang: 0.4,
+        state: this.boarQuestDone ? 'gone' : 'yard', boarId: null, trail: [] };
+      this.downBoarId = null; this.boarSledDeliveries = this.boarSledDeliveries || 0;
+      this.snowSlowT = 0; this.sledCd = 0; this.snowHits = 0; this.trapsReused = 0;
       for (const g of PEN_GATES) g.open = false; // v2.0.23: both pen gates shut, dogs penned
       this.propsSmashed = 0; this.snowSmashed = 0; this.secretFound = false;
       this.fx = []; this.texts = []; this.prints = []; this.iceTrails = []; this.snowChunks = []; this.onIce = false; this.wasSliding = false; this.iceCd = 0;
@@ -657,7 +1237,8 @@
       const dogBase = { dir: 'down', walk: 0, moving: false, barkCd: 0, bubbleT: 0, wag: 0, stuckT: 0, r: 15,
         dirPend: null, dirPendT: 0, anchorX: null, anchorY: null, state: 'pen', biteCd: 0, goalT: 0, exitPts: [],
         ang: Math.PI / 2, curSp: 0, avoidSide: 0, avoidT: 0, path: null, pathGoal: null, pathT: 0,
-        progT: 0, progX: null, progY: null, stuckN: 0, gateOpen: false, gatePts: null, gatePen: null };
+        progT: 0, progX: null, progY: null, stuckN: 0, gateOpen: false, gatePts: null, gatePen: null,
+        callT: 0, trickT: 0, orbitA: 0, callCd: 0 }; // v2.0.26 tap-to-call + tricks
       this.dogs = [
         { ...dogBase, name: 'Kajtek', pen: SOLIDS[2], x: 1380, y: 130, tx: 1380, ty: 130, pal: 'kajtek', idleT: 1 },
         { ...dogBase, name: 'Shrek',  pen: SOLIDS[3], x: 846, y: 130, tx: 846, ty: 130, pal: 'shrek', idleT: 2 },
@@ -670,6 +1251,12 @@
         x: cx + Math.cos(phase) * rx, y: cy + Math.sin(phase) * ry, vx: 0, vy: 0, r: 13,
         cx, cy, rx, ry, phase, speed, dir, coat, hat, scarf, skin, girl, hair,
         state: 'skate', fallT: 0, attackCd: 0, walk: Math.random() * 6, facing: 0,
+        // v2.0.25: steering state — chasing kids arc around stalls,
+        // fences and tables instead of walking through them
+        ang: 0, curSp: 0, avoidSide: 0, avoidT: 0, giveUpT: 0,
+        // v2.0.43: yard-wander after payback / snow play off the rink
+        yardT: 0, tx: cx, ty: cy, goalT: 0, throwT: 2 + Math.random() * 2, afterFall: null,
+        anchorX: cx, anchorY: cy, // v2.0.44: incident spot a kid mills around off the rink
       });
       this.iceKids = [
         kid(900, -430, 110, 55, 0.4, 0.62, 1, '#2e5fa3', '#f2c94c', '#d9383a', '#f2c49b', false, '#4a2c14'),
@@ -681,10 +1268,78 @@
         kid(1176, -206, 92, 34, 0.9, 0.8, 1, '#d9383a', '#27ae60', '#ffffff', '#c98a5e', false, '#26303a'),
         kid(1012, -538, 88, 30, 4.8, 0.72, -1, '#f2c94c', '#d9383a', '#2e5fa3', '#8a5a3b', true, '#3a2a18'),
       ];
+      // v2.0.25: four kids having a snowball fight on the playground
+      const pkid = (x, y, coat, hat, scarf, skin, girl, hair) => ({
+        x, y, vx: 0, vy: 0, r: 13, coat, hat, scarf, skin, girl, hair,
+        state: 'wander', fallT: 0, attackCd: 0, walk: Math.random() * 6, facing: 0,
+        ang: Math.random() * 6.28, curSp: 0, avoidSide: 0, avoidT: 0, giveUpT: 0,
+        tx: x, ty: y, goalT: Math.random() * 2, throwT: 1.5 + Math.random() * 3, play: true,
+      });
+      this.playKids = [
+        pkid(180, -382, '#d9383a', '#36c5f0', '#f2c94c', '#f2c49b', false, '#4a2c14'),
+        pkid(448, -384, '#ff7ab8', '#ffffff', '#27ae60', '#f7d7b5', true, '#6e3a12'),
+        pkid(205, -196, '#2e5fa3', '#f2c94c', '#d9383a', '#c98a5e', false, '#1c1410'),
+        pkid(432, -198, '#27ae60', '#ff7ab8', '#ffffff', '#8a5a3b', true, '#120d0a'),
+      ];
       // v2.0.21: stall bonuses + mushroom patch state
+      // v2.0.29: hens in the coop annex + egg-collecting game state.
+      // Short dexterity run (30 s): eggs pop up in the nests, run to
+      // them before the hens settle; every 3 eggs = €1, cap €5 (the
+      // small bonus-game cap), 120 s cooldown like the mushrooms.
+      const hen = (x, y, body, wing, comb) => ({
+        x, y, tx: x, ty: y, ang: Math.random() * 6.28, curSp: 0,
+        walk: Math.random() * 6, goalT: Math.random() * 2, peckT: Math.random() * 2,
+        flapT: 0, cluckCd: Math.random() * 3, bubbleT: 0, dir: 1, body, wing, comb,
+      });
+      this.chickens = [
+        hen(1580, 500, '#f7f2e6', '#e3d5b8', '#d9383a'),
+        hen(1660, 560, '#c8642a', '#a34d1e', '#d9383a'),
+        hen(1606, 590, '#f7f2e6', '#d9c9a8', '#e67e22'),
+        hen(1700, 486, '#8a5a3b', '#6e452a', '#d9383a'),
+        hen(1560, 566, '#e8b4d8', '#d18fb8', '#d9383a'),
+        hen(1686, 606, '#f2c94c', '#d9a92e', '#c0392b'),
+        hen(1628, 470, '#5a4632', '#423322', '#d9383a'),
+        hen(1718, 548, '#f7f2e6', '#e3d5b8', '#27ae60'),
+      ];
+      this.eggCd = this.eggCd || 0; this.eggsCarried = this.eggsCarried || 0; // v2.0.29 survive popping indoors (Babci delivery + cooldown live in game.js)
+      // v2.0.35: Uncle Remek in the shed + Oliwia & Lena at the
+      // hopscotch court. The €2 rewards are once per ROUND, so the
+      // paid flags survive popping indoors (reset in resetRound).
+      this.remekPaid = !!this.remekPaid; this.hopPaid = !!this.hopPaid;
+      this.remek = { x: REMEK_SPOTS[0].x, y: REMEK_SPOTS[0].y, ang: REMEK_SPOTS[0].face,
+        walk: 0, state: 'work', spot: 0, workT: 13, reactT: 0, reactCd: 0, kurdeT: 0,
+        bubble: '', bubbleT: 0, lastVoice: null, smashCount: 0, greeted: false,
+        tapCd: 0, tapIdx: 0, ambientT: 20, clankT: 2.4, working: true };
+      const girl = (id, role) => ({ id, role, x: 0, y: 0, ang: Math.PI / 2, walk: 0,
+        state: 'watch', sq: 0, dir: 1, pauseT: 0.7, hopT: 0, fromX: 0, fromY: 0,
+        tx: 0, ty: 0, after: null, bubble: '', bubbleT: 0, lastVoice: null,
+        clapT: 0, jumpT: 0, tapCd: 0, startleT: 0, resume: null, bounce: 0 });
+      const oliwia = girl('oliwia', 'hop');
+      const hopStart = hopStand(HOP_SQUARES[0]); // v2.0.45 feet in the square centre
+      oliwia.x = hopStart.x; oliwia.y = hopStart.y;
+      oliwia.state = 'hopPause'; oliwia.ang = 0;
+      const lena = girl('lena', 'watch');
+      lena.x = GIRL_IDLE_WATCH.x; lena.y = GIRL_IDLE_WATCH.y; lena.ang = -Math.PI / 2;
+      this.girls = [oliwia, lena];
+      this.hopGame = { phase: 'idle', next: 1, introT: 0, awayT: 0, oopsCd: 0,
+        resumeT: 0, stone: { x: 1012, y: 706, tx: 1012, ty: 706, t: 1, fromX: 1012, fromY: 706 } }; // v2.0.45 stone up with the court
+      this.npcSwordCd = 0;
       this.speedBoostT = 0; this.warmT = 0; this.stallCd = 0; this.purchases = 0;
       this.mushrooms = []; this.mushroomActive = false; this.mushroomPicked = 0;
       this.mushroomMistakes = 0; this.mushroomCd = 0; this.mushroomWins = 0;
+      // v2.0.39: Mr Fix-It starts by the driveway, toolbox in hand
+      this.fixit = { id: 'fixit', x: 1180, y: 690, ang: Math.PI, walk: 0, r: 15,
+        state: 'idle', idleT: 2.5, path: null, job: null, workT: 0, clankT: 0,
+        bubble: '', bubbleT: 0, lastVoice: null, tapCd: 0, tapIdx: 0,
+        greeted: false, remekCd: 0, voiceCd: 0, repairs: 0, patrolI: 0,
+        progT: 0, progX: 1180, progY: 690, skip: {} };
+      // v2.0.43: hidden Kamils — found ones stay found across
+      // rounds/reopening (ids from browser storage via game.js).
+      const savedKamils = new Set(this.kamilFoundIds || this.kamilSavedIds || []);
+      this.kamils = KAMILS.map((km) => ({ ...km, found: savedKamils.has(km.id), morphT: 0 }));
+      this.kamilFoundIds = [...savedKamils];
+      this.kamilPixelT = 0; this.kamilPixelDelayT = 0; this.kamilPixelDur = 1.15; // v2.0.44 pixelation AFTER he shows
+      this.worldBuilt = true; // v2.0.39: keep this world for the round
       this.cam.x = this.p.x; this.cam.y = this.p.y;
       this.say("Brrr! It's snowy!");
     }
@@ -692,6 +1347,9 @@
     // laundry, traps, sword, energy, kids) but stay INACTIVE: the new
     // round starts inside the house, not out here.
     resetRound() {
+      this.worldBuilt = false; // v2.0.39: a new round rebuilds the yard
+      this.boarQuestDone = false; this.boarSledDeliveries = 0; // v2.0.28 fresh round, fresh quest
+      this.remekPaid = false; this.hopPaid = false; // v2.0.35 €2 rewards re-arm each round
       this.enter();
       this.active = false;
       this.fleeing = false;
@@ -702,6 +1360,193 @@
       this.cam.x = SPAWN.x;
       this.cam.y = SPAWN.y;
     }
+    // ---------- v2.0.45: FULL yard save / restore ----------
+    // Everything that can change outdoors, as plain JSON data:
+    // Nathaniel's yard position/energy, sword, sled (+boar on it),
+    // traps, smashed props/snow figures/forts, cut + fallen
+    // laundry, pen gates, dogs, boars, rink/playground kids, hens,
+    // Remek, the hopscotch girls + game, Mr Fix-It, visiting Cioci,
+    // mushrooms, eggs, Kamils, counters and cooldowns. Module-level
+    // scenery state (PROPS/SNOW_FIGURES/FORTS/PEN_GATES) is saved as
+    // compact arrays and re-applied on restore.
+    serializeState() {
+      if (!this.worldBuilt) return { worldBuilt: false, active: false };
+      const fallen = (this.fallenLaundry || []).map((fl) => {
+        let line = -1, item = -1;
+        (this.laundry || []).forEach((l, li) => l.items.forEach((it, ii) => {
+          if (it === fl.it) { line = li; item = ii; }
+        }));
+        return { x: fl.x, y: fl.y, groundY: fl.groundY, rot: fl.rot || 0,
+          landed: !!fl.landed, line, item };
+      });
+      return clonePlain({
+        v: 1, worldBuilt: true, active: !!this.active, time: this.time,
+        p: this.p, cam: this.cam, camFrozen: !!this.camFrozen,
+        energy: this.energy, invuln: this.invuln, swing: this.swing,
+        hasSword: !!this.hasSword, sword: this.sword,
+        fleeing: !!this.fleeing, fleePending: !!this.fleePending, fleePts: this.fleePts,
+        kills: this.kills, bubble: this.bubble, bubbleT: this.bubbleT,
+        audiCd: this.audiCd, petVoiceCd: this.petVoiceCd, petSoundCd: this.petSoundCd,
+        trapsInBarn: this.trapsInBarn, trapsCarried: this.trapsCarried, traps: this.traps,
+        yardSled: this.yardSled, downBoarId: this.downBoarId,
+        boarQuestDone: !!this.boarQuestDone, boarSledDeliveries: this.boarSledDeliveries || 0,
+        snowSlowT: this.snowSlowT, sledCd: this.sledCd, snowHits: this.snowHits,
+        trapsReused: this.trapsReused,
+        propsAlive: PROPS.map((pr) => !!pr.alive),
+        snowAlive: SNOW_FIGURES.map((sf) => !!sf.alive),
+        forts: FORTS.map((f) => ({ hp: f.hp, fallT: f.fallT || 0 })),
+        gatesOpen: PEN_GATES.map((g) => !!g.open),
+        propsSmashed: this.propsSmashed, snowSmashed: this.snowSmashed,
+        secretFound: !!this.secretFound,
+        laundryCut: this.laundryCut,
+        laundry: (this.laundry || []).map((l) => l.items.map((it) => !!it.cut)),
+        fallenLaundry: fallen,
+        boars: this.boars,
+        dogs: (this.dogs || []).map((d) => { const c = { ...d }; delete c.pen; delete c.gatePen; return c; }),
+        dogKills: this.dogKills, lastDogKillPraise: this.lastDogKillPraise || null,
+        lastDogCall: this.lastDogCall || null,
+        iceKids: this.iceKids, playKids: this.playKids, chickens: this.chickens,
+        eggCd: this.eggCd || 0, eggsCarried: this.eggsCarried || 0,
+        remek: this.remek, remekPaid: !!this.remekPaid, hopPaid: !!this.hopPaid,
+        girls: (this.girls || []).map((g) => { const c = { ...g }; delete c.after; delete c.resume; return c; }),
+        hopGame: this.hopGame, npcSwordCd: this.npcSwordCd,
+        fixit: (() => { const f = { ...(this.fixit || {}) }; delete f.job; delete f.path; delete f.pathGoal; return f; })(),
+        cioci: this.cioci || null,
+        ciociSnowHits: this.ciociSnowHits || 0, ciociSnowThrows: this.ciociSnowThrows || 0,
+        ciociSnowBack: this.ciociSnowBack || 0,
+        speedBoostT: this.speedBoostT, warmT: this.warmT,
+        stallCd: this.stallCd, purchases: this.purchases,
+        mushrooms: this.mushrooms, mushroomActive: !!this.mushroomActive,
+        mushroomPicked: this.mushroomPicked, mushroomMistakes: this.mushroomMistakes,
+        mushroomCd: this.mushroomCd, mushroomWins: this.mushroomWins,
+        kamilFoundIds: [...(this.kamilFoundIds || [])],
+        snowballs: this.snowballs, snowHeld: !!this.snowHeld,
+        scoopT: this.scoopT, throwCd: this.throwCd,
+        onIce: !!this.onIce, wasSliding: !!this.wasSliding, iceCd: this.iceCd,
+        prints: (this.prints || []).slice(-160),
+        iceTrails: (this.iceTrails || []).slice(-80),
+        snowChunks: (this.snowChunks || []).slice(-60),
+      });
+    }
+    restoreState(raw) {
+      if (!raw || typeof raw !== 'object') return false;
+      const s = revivePlain(raw);
+      if (!s.worldBuilt) { this.resetRound(); this.active = false; return true; }
+      // Build a fresh yard first (all entities + module scenery),
+      // then lay the saved state over it exactly as it was left.
+      this.worldBuilt = false;
+      this.boarQuestDone = !!s.boarQuestDone;
+      this.remekPaid = !!s.remekPaid; this.hopPaid = !!s.hopPaid;
+      this.kamilSavedIds = Array.isArray(s.kamilFoundIds) ? s.kamilFoundIds : (this.kamilSavedIds || []);
+      this.enter();
+      const put = (key, val) => { if (val !== undefined && val !== null) this[key] = val; };
+      put('time', s.time); put('p', s.p); put('cam', s.cam);
+      this.camFrozen = !!s.camFrozen;
+      put('energy', s.energy); put('invuln', s.invuln); put('swing', s.swing);
+      this.hasSword = !!s.hasSword; put('sword', s.sword);
+      this.fleeing = !!s.fleeing; this.fleePending = !!s.fleePending;
+      put('fleePts', s.fleePts); put('kills', s.kills);
+      put('bubble', s.bubble); put('bubbleT', s.bubbleT);
+      put('audiCd', s.audiCd); put('petVoiceCd', s.petVoiceCd); put('petSoundCd', s.petSoundCd);
+      put('trapsInBarn', s.trapsInBarn); put('trapsCarried', s.trapsCarried); put('traps', s.traps);
+      put('yardSled', s.yardSled);
+      this.downBoarId = (s.downBoarId === undefined ? null : s.downBoarId);
+      this.boarQuestDone = !!s.boarQuestDone;
+      put('boarSledDeliveries', s.boarSledDeliveries);
+      put('snowSlowT', s.snowSlowT); put('sledCd', s.sledCd);
+      put('snowHits', s.snowHits); put('trapsReused', s.trapsReused);
+      if (Array.isArray(s.propsAlive)) PROPS.forEach((pr, i) => { pr.alive = !!s.propsAlive[i]; });
+      if (Array.isArray(s.snowAlive)) SNOW_FIGURES.forEach((sf, i) => { sf.alive = !!s.snowAlive[i]; });
+      if (Array.isArray(s.forts)) FORTS.forEach((f, i) => {
+        if (s.forts[i]) { f.hp = s.forts[i].hp; f.fallT = s.forts[i].fallT || 0; }
+      });
+      if (Array.isArray(s.gatesOpen)) PEN_GATES.forEach((g, i) => { g.open = !!s.gatesOpen[i]; });
+      put('propsSmashed', s.propsSmashed); put('snowSmashed', s.snowSmashed);
+      this.secretFound = !!s.secretFound;
+      put('laundryCut', s.laundryCut);
+      if (Array.isArray(s.laundry)) (this.laundry || []).forEach((l, li) => {
+        l.items.forEach((it, ii) => { it.cut = !!(s.laundry[li] && s.laundry[li][ii]); });
+      });
+      this.fallenLaundry = (Array.isArray(s.fallenLaundry) ? s.fallenLaundry : [])
+        .filter((fl) => fl.line >= 0 && this.laundry[fl.line] && this.laundry[fl.line].items[fl.item])
+        .map((fl) => ({ x: fl.x, y: fl.y, groundY: fl.groundY, vy: 0, vx: 0,
+          rot: fl.rot || 0, vr: 0, landed: !!fl.landed,
+          it: this.laundry[fl.line].items[fl.item] }));
+      put('boars', s.boars);
+      if (Array.isArray(s.dogs)) {
+        this.dogs = s.dogs.map((d, i) => ({
+          ...d,
+          pen: d.name === 'Shrek' ? SOLIDS[3] : SOLIDS[2],
+          gatePen: null, path: d.path || null, gatePts: d.gatePts || null,
+        }));
+      }
+      put('dogKills', s.dogKills);
+      this.lastDogKillPraise = s.lastDogKillPraise || null;
+      this.lastDogCall = s.lastDogCall || null;
+      put('iceKids', s.iceKids); put('playKids', s.playKids); put('chickens', s.chickens);
+      put('eggCd', s.eggCd); put('eggsCarried', s.eggsCarried);
+      put('remek', s.remek);
+      this.remekPaid = !!s.remekPaid; this.hopPaid = !!s.hopPaid;
+      put('hopGame', s.hopGame); put('npcSwordCd', s.npcSwordCd);
+      if (Array.isArray(s.girls) && s.girls.length) {
+        this.girls = s.girls.map((g) => {
+          const girl = { ...g, after: null, resume: null, bounce: 0 };
+          // A walk whose arrival callback was not saved settles
+          // where it was heading: hopper back on her square
+          // (feet-centre), watcher back at her watch spot.
+          if (girl.state === 'walkTo' || girl.state === 'startle') {
+            if (girl.role === 'hop') {
+              const st = hopStand(HOP_SQUARES[Math.max(0, Math.min(9, girl.sq || 0))]);
+              girl.x = st.x; girl.y = st.y; girl.state = 'hopPause'; girl.pauseT = 0.7;
+            } else {
+              const w = GIRL_WATCH[girl.id] || GIRL_IDLE_WATCH;
+              girl.x = (this.hopGame && this.hopGame.phase !== 'idle') ? w.x : GIRL_IDLE_WATCH.x;
+              girl.y = (this.hopGame && this.hopGame.phase !== 'idle') ? w.y : GIRL_IDLE_WATCH.y;
+              girl.state = 'watch';
+            }
+          }
+          if (girl.state === 'hopping') { // land the hop she was mid-way through
+            girl.x = girl.tx; girl.y = girl.ty; girl.sq = girl.pendingSq;
+            girl.state = 'hopPause'; girl.pauseT = 0.6;
+          }
+          if (girl.state === 'hopPause') { // snap feet exactly to the square centre
+            const st = hopStand(HOP_SQUARES[Math.max(0, Math.min(9, girl.sq || 0))]);
+            girl.x = st.x; girl.y = st.y;
+          }
+          return girl;
+        });
+      }
+      if (s.fixit) {
+        // His current job's apply() cannot be saved; he re-picks the
+        // same broken thing on his next scan from exactly this spot.
+        this.fixit = { ...s.fixit, job: null, path: null, pathGoal: null,
+          state: 'idle', idleT: Math.min(s.fixit.idleT || 0.4, 0.4) };
+      }
+      this.cioci = s.cioci || null;
+      put('ciociSnowHits', s.ciociSnowHits); put('ciociSnowThrows', s.ciociSnowThrows);
+      put('ciociSnowBack', s.ciociSnowBack);
+      put('speedBoostT', s.speedBoostT); put('warmT', s.warmT);
+      put('stallCd', s.stallCd); put('purchases', s.purchases);
+      put('mushrooms', s.mushrooms);
+      this.mushroomActive = !!s.mushroomActive;
+      put('mushroomPicked', s.mushroomPicked); put('mushroomMistakes', s.mushroomMistakes);
+      put('mushroomCd', s.mushroomCd); put('mushroomWins', s.mushroomWins);
+      if (Array.isArray(s.kamilFoundIds)) {
+        const found = new Set(s.kamilFoundIds);
+        this.kamilFoundIds = [...found];
+        this.kamilSavedIds = [...found];
+        (this.kamils || []).forEach((km) => { km.found = found.has(km.id); km.morphT = 0; });
+      }
+      put('snowballs', s.snowballs);
+      this.snowHeld = !!s.snowHeld;
+      put('scoopT', s.scoopT); put('throwCd', s.throwCd);
+      this.onIce = !!s.onIce; this.wasSliding = !!s.wasSliding; put('iceCd', s.iceCd);
+      put('prints', s.prints); put('iceTrails', s.iceTrails); put('snowChunks', s.snowChunks);
+      this.fx = []; this.texts = [];
+      this.worldBuilt = true;
+      this.active = !!s.active;
+      return true;
+    }
     _newBoar(i) {
       const tA = -150 + Math.random() * 300, pA = (Math.random() - 0.5) * 50;
       const ang = Math.random() * Math.PI * 2;
@@ -710,7 +1555,8 @@
       return { x: RC.x + RU.x * tA + RN.x * pA, y: RC.y + RU.y * tA + RN.y * pA, walk: Math.random() * 6,
         vx: 0, vy: 0, t: Math.random() * 2, alive: true, respawn: 0, trapped: 0, facing: 1, id: i, dir: 'down', moving: false, hp: 2,
         ang, curSp: 0, avoidSide: 0, avoidT: 0, dirPend: null, dirPendT: 0,
-        wanderAng: ang, fleeAng: ang, fleeT: 0, retreatT: 0 };
+        wanderAng: ang, fleeAng: ang, fleeT: 0, retreatT: 0,
+        snowScareT: 0, snowReturnT: 0, down: false, questDown: false, downT: 0, loaded: false, downPose: null }; // v2.0.26 snowball scare; v2.0.29 down-on-side state
     }
     say(t) { this.bubble = t; this.bubbleT = 2.2; }
     // v2.0.24: Nathaniel only praises a dog ("Good boy, Kajtek!") when
@@ -729,8 +1575,9 @@
       const dist = p ? Math.hypot(prey.x - p.x, prey.y - p.y) : Infinity;
       const inBarn = (o) => o.x > BARN.x && o.x < BARN.x + BARN.w && o.y > BARN.y && o.y < BARN.y + BARN.h;
       const inShed = (o) => o.x > SHED.x && o.x < SHED.x + SHED.w && o.y > SHED.y && o.y < SHED.y + SHED.h;
+      const inCoop = (o) => o.x > COOP.x && o.x < COOP.x + COOP.w && o.y > COOP.y && o.y < COOP.y + COOP.h;
       const shown = !!(this.active && p && p.y >= GATE.y && dist <= GOOD_BOY_RANGE &&
-        inBarn(p) === inBarn(prey) && inShed(p) === inShed(prey));
+        inBarn(p) === inBarn(prey) && inShed(p) === inShed(prey) && inCoop(p) === inCoop(prey));
       this.lastDogKillPraise = { dog: dg.name, x: Math.round(prey.x), y: Math.round(prey.y),
         dist: Math.round(dist), shown };
       if (shown) this.say('Good boy, ' + dg.name + '! 🐕');
@@ -744,6 +1591,11 @@
     nearBarn() { return Math.hypot(this.p.x - BARN_DOOR.x, this.p.y - BARN_DOOR.y) < 60; }
     insideBarn() { return this.p.x > BARN.x && this.p.x < BARN.x + BARN.w && this.p.y > BARN.y && this.p.y < BARN.y + BARN.h; }
     insideShed() { return this.p.x > SHED.x && this.p.x < SHED.x + SHED.w && this.p.y > SHED.y && this.p.y < SHED.y + SHED.h; }
+    insideCoop() { return !!(this.p && this.p.x > COOP.x && this.p.x < COOP.x + COOP.w && this.p.y > COOP.y && this.p.y < COOP.y + COOP.h); }
+    nearEggBasket() {
+      return !!(this.p && this.insideCoop() &&
+        Math.hypot(this.p.x - EGG_BASKET.x, this.p.y - EGG_BASKET.y) < 76);
+    }
     // v2.0.16: traps live INSIDE the barn now — walk in through the west
     // door and pick one up by the doorway.
     nearTrapSpot() {
@@ -751,6 +1603,1421 @@
       return TRAP_SPOTS.slice(0, this.trapsInBarn).some((s) => Math.hypot(this.p.x - s.x, this.p.y - s.y) < 56);
     }
     nearDog() { let best = null, bd = 78; for (const d of this.dogs) { const k = Math.hypot(d.x - this.p.x, d.y - this.p.y); if (k < bd) { bd = k; best = d; } } return best; }
+    // v2.0.26: tap Kajtek/Shrek -> Nathaniel calls him in his own
+    // recorded child voice ("Hey Kajtek, good boy!" / "Hey Shrek!
+    // Who's a good dog?" — existing clips, recordedOnly so never
+    // phone TTS; same-speaker queueing fades his previous line, so
+    // Nathaniel never talks over himself). A free dog runs to
+    // Nathaniel, circles him doing tricks, then goes back to
+    // roaming/hunting; a penned dog comes to its gate and spins
+    // there. Returns the called dog or null (tap missed both).
+    callDogAt(wx, wy) {
+      if (!this.p || this.fleeing || this._isPlayerDown()) return null;
+      let best = null, bd = 62; // generous touch target around the sprite
+      for (const d of this.dogs || []) {
+        const k = Math.hypot(d.x - wx, d.y - (wy + 8));
+        if (k < bd) { bd = k; best = d; }
+      }
+      if (!best || best.callCd > 0) return best || null;
+      best.callCd = 1.4;
+      best.callT = 10; best.trickT = 0; best.idleT = 0;
+      best.path = null; best.pathGoal = null; best.gatePts = null; best.gatePen = null;
+      best.wagBoost = 2.5; best.bubbleT = 2;
+      const voiceKey = 'nath_pet_' + best.name.toLowerCase();
+      if (this.audio.playVoice) this.audio.playVoice(voiceKey, { priority: true, recordedOnly: true });
+      else if (this.audio.speak) this.audio.speak(voiceKey, true, null, 1.0, true);
+      this.petVoiceCd = Math.max(this.petVoiceCd || 0, 2.2); // no duplicate pet line on top
+      this.say(best.name + '! 🐕');
+      this.float(best.x, best.y - 44, '❤️', '#ff6fa5');
+      this.lastDogCall = { name: best.name, voiceKey, state: best.state, at: this.time };
+      return best;
+    }
+    // ---------- v2.0.43: hidden Kamils (game admin) ----------
+    kamilCount() { return (this.kamils || []).filter((k) => k.found).length; }
+    nearKamil() {
+      if (!this.p) return null;
+      let best = null, bd = 74;
+      for (const km of this.kamils || []) {
+        if (km.found) continue;
+        const d = Math.hypot(km.x - this.p.x, km.y - this.p.y);
+        if (d < bd) { bd = d; best = km; }
+      }
+      return best;
+    }
+    discoverKamil(km) {
+      if (!km || km.found) return false;
+      // v2.0.44 sequence: Kamil FIRST appears in full and waves while
+      // Nathaniel greets him (Kamil himself never speaks), and only
+      // then does the screen pixelate briefly. morphT 3.6 s total:
+      // pop out, stand waving ~2 s, pixelate, settle back.
+      km.found = true; km.morphT = 3.6; km.morphDur = 3.6;
+      this.kamilFoundIds = (this.kamils || []).filter((k) => k.found).map((k) => k.id);
+      const count = this.kamilCount(), total = (this.kamils || []).length;
+      // alternating hello: 1st Kamil, 2nd game admin, 3rd Kamil...
+      const admin = count % 2 === 0;
+      const line = admin ? 'Hello, game admin! 🎮' : 'Hello, Kamil! 🎄';
+      this.say(line);
+      this.float(km.x, km.y - 78, '🕵️ Kamil ' + count + '/' + total, '#ffe866');
+      this.stars(km.x, km.y - 26, '#ffe866', 18);
+      this.stars(km.x, km.y - 26, '#7be0ff', 10);
+      const voiceKey = admin ? 'nath_hello_admin' : 'nath_hello_kamil';
+      if (this.audio.playVoice) this.audio.playVoice(voiceKey, { priority: true, recordedOnly: true });
+      else if (this.audio.speak) this.audio.speak(voiceKey, true, null, 1.0, true);
+      this.kamilPixelT = 0; this.kamilPixelDur = 1.15;
+      this.kamilPixelDelayT = 1.9; // v2.0.44: look at him first, pixelate after
+      this.lastKamil = { id: km.id, count, total, line, voiceKey };
+      if (this.onKamilFound) this.onKamilFound(count, total, km.id);
+      return true;
+    }
+    tapKamilAt(wx, wy) {
+      if (!this.p || this.fleeing || this._isPlayerDown()) return false;
+      for (const km of this.kamils || []) {
+        if (km.found) continue;
+        if (Math.hypot(km.x - wx, km.y - 18 - wy) < 64) {
+          if (Math.hypot(km.x - this.p.x, km.y - this.p.y) < 205) this.discoverKamil(km);
+          else this.say('Something sparkles there... get closer! 👀');
+          return true;
+        }
+      }
+      return false;
+    }
+    // v2.0.47: the idle "tell" of an undiscovered Kamil. It must be
+    // EVIDENT something is wrong with the object: big eyes that are
+    // open almost all the time (only a blink every ~2.9 s) with
+    // pupils that follow Nathaniel up close and dart around
+    // otherwise, wrong movement per kind (in _kamil/_kamilDecor),
+    // and a periodic MORPH — every ~9-12 s (staggered per Kamil so
+    // they never all do it at once) the decoration fades and Kamil
+    // himself fades THROUGH it (przenikanie) for ~2 s, then sinks
+    // back. Up close (Nathaniel within 210 px) the morph repeats
+    // every ~4.6 s so a player standing there cannot miss it.
+    // morph is 0..1 (1 = Kamil fully showing through).
+    _kamilTell(km, t) {
+      let seed = 0;
+      for (let i = 0; i < km.id.length; i++) seed = (seed * 31 + km.id.charCodeAt(i)) % 997;
+      const period = 8.8 + (seed % 3) * 1.4;
+      const ph = (t + seed * 1.37) % period;
+      const mStart = period - 2.3, mDur = 2.0;
+      let morph = 0;
+      if (ph > mStart && ph < mStart + mDur)
+        morph = Math.pow(Math.sin((ph - mStart) / mDur * Math.PI), 1.15);
+      let distP = 9999;
+      if (this.p) {
+        distP = Math.hypot(this.p.x - km.x, this.p.y - km.y);
+        if (distP < 210) {
+          const cp = (t + seed * 0.71) % 4.6;
+          if (cp < 1.7) morph = Math.max(morph, Math.pow(Math.sin(cp / 1.7 * Math.PI), 1.15));
+        }
+      }
+      const blink = (t + seed * 0.53) % 2.9;
+      const eyeOpen = blink < 0.14 ? 0.12 : 1;
+      let lookX, lookY;
+      if (this.p && distP < 330) {
+        const d = Math.max(1, distP);
+        lookX = (this.p.x - km.x) / d * 2.1;
+        lookY = (this.p.y - km.y) / d * 1.5;
+      } else {
+        lookX = Math.sin(t * 1.7 + seed) * 2.1;
+        lookY = Math.cos(t * 2.3 + seed * 1.3) * 1.2;
+      }
+      return { seed, period, phase: ph, morph, eyeOpen, lookX, lookY, distP };
+    }
+    kamilState() {
+      const list = this.kamils || [];
+      let minPair = 9999, entranceMin = 9999;
+      for (let i = 0; i < list.length; i++) {
+        entranceMin = Math.min(entranceMin,
+          Math.hypot(list[i].x - BARN_DOOR.x, list[i].y - BARN_DOOR.y),
+          Math.hypot(list[i].x - 1246, list[i].y - 765)); // shed opening
+        for (let j = i + 1; j < list.length; j++)
+          minPair = Math.min(minPair, Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y));
+      }
+      const snow = list.find((k) => k.id === 'kamil_hop_snow');
+      const wreath = list.find((k) => k.id === 'kamil_barn_wreath');
+      return { total: list.length, found: this.kamilCount(),
+        ids: [...(this.kamilFoundIds || [])],
+        pixelT: Number((this.kamilPixelT || 0).toFixed(2)),
+        pixelDelayT: Number((this.kamilPixelDelayT || 0).toFixed(2)),
+        last: this.lastKamil || null,
+        // v2.0.47 QA: separation + entrances + live tell of each Kamil
+        minPairDist: Math.round(minPair),
+        entranceMinDist: Math.round(entranceMin),
+        snowWreathDist: (snow && wreath)
+          ? Math.round(Math.hypot(snow.x - wreath.x, snow.y - wreath.y)) : null,
+        list: list.map((km) => { const tell = this._kamilTell(km, this.time || 0);
+          return { id: km.id, kind: km.kind,
+            x: km.x, y: km.y, found: !!km.found, eyes: !!km.eyes,
+            morphT: Number((km.morphT || 0).toFixed(2)),
+            morphPeek: Number(tell.morph.toFixed(2)),
+            eyeOpen: tell.eyeOpen,
+            lookX: Number(tell.lookX.toFixed(2)), lookY: Number(tell.lookY.toFixed(2)),
+            approachFree: free(km.x, km.y + 46, 15, true) || free(km.x + 46, km.y, 15, true) ||
+              free(km.x - 46, km.y, 15, true) || free(km.x, km.y - 46, 15, true) }; }) };
+    }
+    // ---------- v2.0.28: boar sled quest ----------
+    _downBoar() { return (this.boars || []).find((b) => b.down && b.questDown && !b.loaded) || null; } // v2.0.29 only the quest boar loads
+    _loadedBoar() { return (this.boars || []).find((b) => b.loaded) || null; }
+    nearYardSled() {
+      const sl = this.yardSled;
+      // v2.0.43: parked empty ('yard') or parked with the boar on
+      // top ('parkedLoaded') — both can be attached again.
+      return !!(sl && (sl.state === 'yard' || sl.state === 'parkedLoaded') &&
+        this.p && Math.hypot(sl.x - this.p.x, sl.y - this.p.y) < 82);
+    }
+    // v2.0.43: sled attached to Nathaniel (empty or boar-loaded)
+    sledAttached() {
+      const sl = this.yardSled;
+      return !!(sl && (sl.state === 'carried' || sl.state === 'loaded'));
+    }
+    nearDownBoar() {
+      const b = this._downBoar();
+      return b && this.p && Math.hypot(b.x - this.p.x, b.y - this.p.y) < 96 ? b : null;
+    }
+    takeYardSled() {
+      const sl = this.yardSled;
+      if (!sl || (sl.state !== 'yard' && sl.state !== 'parkedLoaded') || !this.p) return false;
+      // v2.0.43: re-attaching a parked boar sled resumes the drag
+      // exactly where it was left, boar still lying on top.
+      const withBoar = sl.state === 'parkedLoaded';
+      sl.state = withBoar ? 'loaded' : 'carried';
+      sl.vx = 0; sl.vy = 0;
+      sl.trail = [{ x: this.p.x, y: this.p.y }, { x: sl.x, y: sl.y }];
+      this.say(withBoar ? 'Heave! Boar sled again! 🐗🛷' : 'Got the sled! 🛷');
+      this.float(sl.x, sl.y - 38, withBoar ? '🐗🛷' : '🛷', '#dff2ff');
+      return true;
+    }
+    // v2.0.43: detach (odpiąć) is ALWAYS possible while the sled is
+    // attached — empty or with the boar on it. The sled stays
+    // exactly where it was unhitched (boar still lying on top of a
+    // loaded one) and the yard keeps it there: popping into the
+    // house and back out never moves it (worldBuilt, v2.0.39).
+    dropYardSled() {
+      const sl = this.yardSled;
+      if (!sl || (sl.state !== 'carried' && sl.state !== 'loaded')) return false;
+      const withBoar = sl.state === 'loaded';
+      sl.state = withBoar ? 'parkedLoaded' : 'yard';
+      sl.vx = 0; sl.vy = 0; sl.trail = [];
+      if (withBoar) {
+        const b = this._loadedBoar();
+        if (b) { b.x = sl.x; b.y = sl.y - 4; b.ang = sl.ang; b.moving = false; b.curSp = 0; }
+      }
+      this.say(withBoar ? 'Boar parked on the sled! 🐗🛷' : 'Sled parked! 🛷');
+      return true;
+    }
+    loadBoarOnSled() {
+      const sl = this.yardSled, b = this._downBoar();
+      if (!sl || sl.state !== 'carried' || !b || !this.p) return false;
+      if (Math.hypot(b.x - this.p.x, b.y - this.p.y) > 118) { this.say('Get closer to the boar! 🐗'); return false; }
+      sl.state = 'loaded'; sl.boarId = b.id; b.loaded = true; b.moving = false; b.curSp = 0;
+      b.x = sl.x; b.y = sl.y - 4;
+      this.say('Heave! Boar loaded! 🐗🛷');
+      this.float(b.x, b.y - 46, '🐗🛷', '#ffe866');
+      this.stars(b.x, b.y - 10, '#ffffff', 12);
+      return true;
+    }
+    // Tap the yard sled / the downed boar (canvas tap path in game.js).
+    tapSledAt(wx, wy) {
+      if (!this.p || this.fleeing || this._isPlayerDown()) return false;
+      const sl = this.yardSled;
+      if (sl && sl.state !== 'gone' && Math.hypot(sl.x - wx, sl.y - wy) < 60) {
+        if (sl.state === 'yard' || sl.state === 'parkedLoaded') {
+          if (Math.hypot(sl.x - this.p.x, sl.y - this.p.y) < 155) this.takeYardSled();
+          else this.say('The sled! Get closer! 🛷');
+        } else if (sl.state === 'carried' || sl.state === 'loaded') this.dropYardSled(); // v2.0.43: tap always detaches, boar or not
+        return true;
+      }
+      const down = this._downBoar();
+      if (down && Math.hypot(down.x - wx, down.y - (wy + 6)) < 62) {
+        if (sl && sl.state === 'carried') this.loadBoarOnSled();
+        else this.say('I need the sled! 🛷');
+        return true;
+      }
+      if (sl && sl.state === 'carried') {
+        const live = (this.boars || []).find((b) => b.alive && !b.trapped &&
+          Math.hypot(b.x - wx, b.y - (wy + 6)) < 56);
+        if (live) { this.say('Too lively! Defeat him first! 🐗'); return true; }
+      }
+      return false;
+    }
+    // v2.0.31: the whole sled body collides, not just its centre.
+    // Footprint samples (corners + edge mids of the drawn 76x32
+    // sled) must all be in free space: buildings, fences, trees,
+    // porch rails, pens, props — everything free() knows — plus
+    // the yard tables/benches, which free(allowPool) lets Nathaniel
+    // climb over but a sled must bounce off. The frozen pool/rink
+    // stay slideable surfaces, not walls.
+    _sledFootprintFree(x, y, ang) {
+      const fx = Math.cos(ang), fy = Math.sin(ang);
+      const px = -fy, py = fx;
+      const pts = [[0, 0], [28, 0], [-28, 0], [0, 12], [0, -12],
+        [28, 12], [28, -12], [-28, 12], [-28, -12]];
+      for (const [a, b] of pts) {
+        const sx = x + fx * a + px * b, sy = y + fy * a + py * b;
+        if (!free(sx, sy, 6, true)) return false;
+        for (const tb of YARD_TABLES) {
+          if (Math.hypot(sx - tb.x, sy - tb.y) < tb.r + 6) return false;
+        }
+        for (const bn of YARD_BENCHES) {
+          if (sx > bn.x - 6 && sx < bn.x + bn.w + 6 &&
+              sy > bn.y - 6 && sy < bn.y + bn.h + 6) return false;
+        }
+      }
+      return true;
+    }
+    // v2.0.31: the sled never slides under Nathaniel. Keep a body
+    // gap: push the sled out (bouncing its velocity off him), slide
+    // it sideways if pinned, and only as a last resort nudge him —
+    // never wedge either of them into an obstacle.
+    _separateSledFromPlayer(loaded) {
+      const sl = this.yardSled, p = this.p;
+      const minDist = loaded ? 48 : 42;
+      let dx = sl.x - p.x, dy = sl.y - p.y;
+      let dist = Math.hypot(dx, dy);
+      if (dist >= minDist) return;
+      if (dist < 0.01) { dx = -Math.cos(p.facing); dy = -Math.sin(p.facing); dist = 1; }
+      const ux = dx / dist, uy = dy / dist;
+      // bounce: kill/reflect sled velocity toward Nathaniel
+      const vToward = -(sl.vx * ux + sl.vy * uy);
+      if (vToward > 0) {
+        sl.vx += ux * vToward * 1.4;
+        sl.vy += uy * vToward * 1.4;
+      }
+      const tx = p.x + ux * minDist, ty = p.y + uy * minDist;
+      if (this._sledFootprintFree(tx, ty, sl.ang)) { sl.x = tx; sl.y = ty; return; }
+      // pinned against an obstacle: slide sideways along it
+      for (const side of [1, -1]) {
+        const sx = tx - uy * side * 18, sy = ty + ux * side * 18;
+        if (this._sledFootprintFree(sx, sy, sl.ang) &&
+            Math.hypot(sx - p.x, sy - p.y) >= minDist - 6) { sl.x = sx; sl.y = sy; return; }
+      }
+      // last resort: Nathaniel steps back, if that spot is free —
+      // but never while he is knocked down: a lying boy does not
+      // get shoved around by his own sled, the sled just stops.
+      if (this._isPlayerDown()) { sl.vx = 0; sl.vy = 0; return; }
+      const bx = sl.x - ux * minDist, by = sl.y - uy * minDist;
+      if (free(bx, by, p.r, true)) { p.x = bx; p.y = by; }
+    }
+    _updateYardSled(dt) {
+      const sl = this.yardSled, p = this.p;
+      if (!sl || !p || (sl.state !== 'carried' && sl.state !== 'loaded')) return;
+      // v2.0.29 REAL sled physics. The sled is a mass on a rope:
+      // Nathaniel pulls, the rope only pulls when stretched, snow
+      // friction and runner grip do the rest.
+      //   LOADED (boar aboard): heavy — slow to get moving, big
+      //     inertia (glides on, swings wide), low runner grip and a
+      //     slow heading change = a large turning radius.
+      //   EMPTY: light — jumps after him, stops quickly, grips and
+      //     turns tightly.
+      const loaded = sl.state === 'loaded';
+      const P = loaded
+        ? { rope: 58, spring: 11, maxAccel: 240, damp: 0.5, grip: 1.0, turn: 1.45, maxSp: 155 }
+        : { rope: 46, spring: 24, maxAccel: 820, damp: 2.4, grip: 4.6, turn: 4.0, maxSp: 245 };
+      if (sl.vx == null) { sl.vx = 0; sl.vy = 0; }
+      const steps = 2, h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const dx = p.x - sl.x, dy = p.y - sl.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        if (dist > P.rope) {
+          const pull = Math.min(P.maxAccel, P.spring * (dist - P.rope));
+          sl.vx += (dx / dist) * pull * h;
+          sl.vy += (dy / dist) * pull * h;
+        }
+        // runner grip: velocity sideways to the runners bleeds off;
+        // a loaded sled keeps sliding sideways (wide swing)
+        const fx = Math.cos(sl.ang), fy = Math.sin(sl.ang);
+        const vFwd = sl.vx * fx + sl.vy * fy;
+        const latX = sl.vx - vFwd * fx, latY = sl.vy - vFwd * fy;
+        const gripK = 1 - Math.exp(-P.grip * h);
+        sl.vx -= latX * gripK; sl.vy -= latY * gripK;
+        // snow friction
+        const dampK = Math.exp(-P.damp * h);
+        sl.vx *= dampK; sl.vy *= dampK;
+        const sp = Math.hypot(sl.vx, sl.vy);
+        if (sp > P.maxSp) { sl.vx *= P.maxSp / sp; sl.vy *= P.maxSp / sp; }
+        if (sp < 5 && dist <= P.rope + 6) { sl.vx = 0; sl.vy = 0; } // settled
+        // v2.0.31 integrate with whole-body collision: axis-separated
+        // so it slides along fences/walls/trees/furniture, and the
+        // blocked axis BOUNCES back instead of entering or wedging.
+        const bounce = loaded ? 0.32 : 0.45;
+        const nx = sl.x + sl.vx * h, ny = sl.y + sl.vy * h;
+        if (this._sledFootprintFree(nx, sl.y, sl.ang)) sl.x = nx;
+        else sl.vx = Math.abs(sl.vx) > 28 ? -sl.vx * bounce : 0;
+        if (this._sledFootprintFree(sl.x, ny, sl.ang)) sl.y = ny;
+        else sl.vy = Math.abs(sl.vy) > 28 ? -sl.vy * bounce : 0;
+        // never under Nathaniel
+        this._separateSledFromPlayer(loaded);
+        // rope hard limit: it can stretch, never snap or drag the
+        // sled through a wall — only reposition into free space,
+        // keeping the body gap from Nathaniel
+        const hx = p.x - sl.x, hy = p.y - sl.y, hd = Math.hypot(hx, hy);
+        const hardMax = P.rope + (loaded ? 64 : 44);
+        if (hd > hardMax) {
+          const cx = p.x - (hx / hd) * hardMax, cy = p.y - (hy / hd) * hardMax;
+          if (this._sledFootprintFree(cx, cy, sl.ang)) { sl.x = cx; sl.y = cy; }
+          else if (this._sledFootprintFree(cx, sl.y, sl.ang)) sl.x = cx;
+          else if (this._sledFootprintFree(sl.x, cy, sl.ang)) sl.y = cy;
+          this._separateSledFromPlayer(loaded);
+        }
+      }
+      sl.moveSp = Math.hypot(sl.vx, sl.vy);
+      let wantAng = null;
+      if (sl.moveSp > 14) {
+        sl.moveAng = Math.atan2(sl.vy, sl.vx);
+        // heading chases travel direction at the mass's turn rate:
+        // loaded = wide lazy arc, empty = snappy
+        wantAng = wrapAng(turnToward(sl.ang, sl.moveAng, P.turn * dt));
+      } else if (Math.hypot(p.x - sl.x, p.y - sl.y) > 34) {
+        wantAng = wrapAng(turnToward(sl.ang, Math.atan2(p.y - sl.y, p.x - sl.x), P.turn * 1.6 * dt));
+      }
+      if (wantAng != null) {
+        // v2.0.31: turning must not swing a corner into an obstacle;
+        // try the full turn, then half, else keep the heading.
+        if (this._sledFootprintFree(sl.x, sl.y, wantAng)) sl.ang = wantAng;
+        else {
+          const half = wrapAng(sl.ang + wrapAng(wantAng - sl.ang) * 0.5);
+          if (this._sledFootprintFree(sl.x, sl.y, half)) sl.ang = half;
+        }
+      }
+      this._separateSledFromPlayer(loaded);
+      const b = this._loadedBoar();
+      if (b) { b.x = sl.x; b.y = sl.y - 4; b.ang = sl.ang; b.dir = dirOf(sl.ang); b.moving = false; }
+    }
+    // v2.0.41: park the boar sled in its safe playground spot
+    // after delivery (game.js boar scene calls this instead of
+    // making it vanish at the door).
+    parkYardSled() {
+      const sl = this.yardSled;
+      if (!sl) return null;
+      sl.x = YARD_SLED_PARK.x; sl.y = YARD_SLED_PARK.y;
+      sl.ang = YARD_SLED_PARK.ang; sl.vx = 0; sl.vy = 0;
+      sl.state = 'yard'; sl.boarId = null; sl.trail = [];
+      return { x: sl.x, y: sl.y, state: sl.state,
+        footprintFree: this._sledFootprintFree(sl.x, sl.y, sl.ang) };
+    }
+    sledQuestState() {
+      const sl = this.yardSled || {};
+      const down = this._downBoar(), loaded = this._loadedBoar();
+      return { state: sl.state || 'gone', x: Math.round(sl.x || 0), y: Math.round(sl.y || 0),
+        home: { ...YARD_SLED_HOME }, park: { ...YARD_SLED_PARK },
+        questDone: !!this.boarQuestDone,
+        deliveries: this.boarSledDeliveries || 0,
+        downBoar: down ? { id: down.id, x: Math.round(down.x), y: Math.round(down.y) } : null,
+        loadedBoar: loaded ? { id: loaded.id, x: Math.round(loaded.x), y: Math.round(loaded.y) } : null,
+        nearSled: this.p ? this.nearYardSled() : false,
+        ang: Number((sl.ang || 0).toFixed(3)),
+        moveAng: sl.moveAng == null ? null : Number(sl.moveAng.toFixed(3)),
+        moveSp: Math.round(sl.moveSp || 0), boarOnTop: true,
+        speedCap: sl.state === 'loaded' ? 94 : sl.state === 'carried' ? 168 : null,
+        sledVx: Math.round(sl.vx || 0), sledVy: Math.round(sl.vy || 0),
+        ropeDist: this.p ? Math.round(Math.hypot(this.p.x - sl.x, this.p.y - sl.y)) : null,
+        footprintFree: sl.state && sl.state !== 'gone'
+          ? this._sledFootprintFree(sl.x, sl.y, sl.ang || 0) : null,
+        minPlayerDist: sl.state === 'loaded' ? 48 : 42,
+        physics: sl.state === 'loaded' ? 'heavy' : sl.state === 'carried' ? 'light' : null,
+        // v2.0.43 QA: detach/attach + hill ride gate + rink lamps
+        attached: this.sledAttached(),
+        parkedLoaded: sl.state === 'parkedLoaded',
+        boarOnParkedSled: sl.state === 'parkedLoaded' && !!loaded &&
+          Math.round(loaded.x) === Math.round(sl.x),
+        nearHill: this.p ? this.nearSled() : false,
+        rideReady: !!(this.p && this.nearSled() && sl.state === 'carried'),
+        rinkLamps: RINK_LAMPS.map((lp) => ({ x: lp.x, y: lp.y, r: LAMP_R,
+          baseBlocked: !free(lp.x, lp.y, 15, true),
+          behindFree: free(lp.x, lp.y - 26, 15, true),
+          frontFree: free(lp.x - 18, lp.y + 20, 15, true), // diagonal: clear of the rink parent by the NE lamp
+          sideFree: free(lp.x + 26, lp.y, 15, true),
+          sledSampleBlocked: !free(lp.x, lp.y, 6, true),
+          sledBehindFree: free(lp.x, lp.y - 16, 6, true) })) };
+    }
+    // ---------- v2.0.26: Cioci's outdoor visit ----------
+    // Every 2 minutes (timer in game.js) Cioci comes out of the
+    // house, tracks Nathaniel down wherever he is outside (yard,
+    // rink field, snow playground — through the proper gates,
+    // steering around every obstacle), greets him with a bubble
+    // (NO voice), stands a moment, follows him for a few seconds,
+    // complains about the cold in a bubble, and walks back home.
+    // She is a separate yard entity: the indoor Cioci NPC and the
+    // kurde/Boo/euro loop are completely untouched.
+    startCiociVisit() {
+      if (this.cioci || !this.p) return false;
+      const pick = (arr, last) => {
+        let i = Math.floor(Math.random() * arr.length);
+        if (arr.length > 1 && i === last) i = (i + 1) % arr.length;
+        return i;
+      };
+      this._ciociLineIdx = pick(CIOCI_LINES, this._ciociLineIdx);
+      this._ciociColdIdx = pick(CIOCI_COLD_LINES, this._ciociColdIdx);
+      this.cioci = {
+        x: SPAWN.x, y: SPAWN.y, r: 16, ang: Math.PI, curSp: 0, walk: 0,
+        dir: 'left', moving: false, phase: 'exit', phaseT: 0, seekT: 0,
+        bubble: '', bubbleT: 0, route: [], routeZone: null,
+        path: null, pathT: 0, avoidSide: 0, avoidT: 0,
+        line: CIOCI_LINES[this._ciociLineIdx],
+        coldLine: CIOCI_COLD_LINES[this._ciociColdIdx],
+        greeted: false, saidCold: false, fledBoars: false, scoopT: 0,
+        returnT: 0, progT: 0, stuckN: 0, recovered: false, pathGoal: null, bestHome: null, winBestHome: null,
+        minBoarDist: 9999, usedRoadGap: false, routeLog: [],
+      };
+      return true;
+    }
+    // v2.0.28: Cioci speaks with her recorded clips. Same-speaker
+    // rule in the mixer means she never talks over herself; the
+    // newest line is the loud one, older voices duck under it.
+    // v2.0.32: Grok's regenerated pack (see CIOCI_OUTDOOR_VOICE).
+    _ciociSay(c, line, bubbleT) {
+      if (!c || !line) return;
+      c.bubble = line.text; c.bubbleT = bubbleT || 3.8;
+      c.lastVoice = CIOCI_OUTDOOR_VOICE ? line.voice : null;
+      if (!CIOCI_OUTDOOR_VOICE) return;
+      // v2.0.29: her voice fades and muffles with distance like every
+      // other outdoor sound — no shouting across the whole yard.
+      // v2.0.33: LIVE — approaching her mid-line makes the rest of
+      // it louder and clearer; popping indoors silences her.
+      const vol = this.spatialAt(c.x, c.y).vol;
+      const volumeFn = () => (this.active ? this.spatialAt(c.x, c.y).vol : 0);
+      if (this.audio.playVoice) this.audio.playVoice(line.voice, { priority: true, recordedOnly: true, volume: vol, volumeFn });
+      else if (this.audio.speak) this.audio.speak(line.voice, true, null, vol, true, volumeFn);
+    }
+
+    // ---------- v2.0.35: Uncle Remek + hopscotch girls ----------
+    // One voice path for the new yard NPCs: bubble + recorded clip
+    // through the priority mixer (newest loudest, older ducked, the
+    // same speaker never doubles), spatial volume that follows
+    // Nathaniel live while the line plays (v2.0.33 rule).
+    // v2.0.37: the girls share one voice lane in the mixer — the
+    // second girl WAITS for the first to finish instead of starting
+    // on a fixed timer mid-clip, repeats inside the cooldown are
+    // refused, and the bubble pops when the voice actually starts
+    // (onStart), not when it was queued. A refused repeat still
+    // flashes a short bubble so a tap never feels dead, but the
+    // clip itself is not replayed.
+    _npcSay(ent, line, opts = {}) {
+      if (!ent || !line) return false;
+      const showBubble = () => {
+        ent.bubble = line.bubble; ent.bubbleT = opts.bubbleT || 3.6;
+        ent.lastVoice = line.voice;
+        this._facePlayer(ent);
+      };
+      const vol = this.spatialAt(ent.x, ent.y).vol;
+      const volumeFn = () => (this.active ? this.spatialAt(ent.x, ent.y).vol : 0);
+      // v2.0.39: hearing gate (Mr Fix-It) — beyond earshot there is
+      // no voice at all, only the bubble for whoever can see him;
+      // indoors Nathaniel hears nothing of the yard.
+      if (opts.hearingGate && (!this.active || vol <= 0.03)) {
+        ent.bubble = line.bubble; ent.bubbleT = opts.bubbleT || 3.6;
+        return false;
+      }
+      let accepted = false;
+      if (this.audio.playVoice) accepted = this.audio.playVoice(line.voice,
+        { priority: !opts.ambient, recordedOnly: true, volume: vol, volumeFn, onStart: showBubble });
+      else if (this.audio.speak) accepted = this.audio.speak(line.voice, !opts.ambient, null, vol, true, volumeFn, showBubble);
+      if (!accepted) { // repeat on cooldown: short silent bubble only
+        ent.bubble = line.bubble; ent.bubbleT = Math.min(opts.bubbleT || 3.6, 1.8);
+        this._facePlayer(ent);
+      }
+      return accepted;
+    }
+    _facePlayer(ent) {
+      if (this.p) ent.ang = Math.atan2(this.p.y - ent.y, this.p.x - ent.x);
+    }
+    _shedProps() {
+      return PROPS.filter((pr) => pr.x > SHED.x && pr.x < SHED.x + SHED.w &&
+        pr.y > SHED.y && pr.y < SHED.y + SHED.h);
+    }
+    // Nathaniel smashed something in Remek's shed: he stops work,
+    // turns, shakes a fist and tells him off — louder every time.
+    // Smashing the lot earns €2 once per round ("for the show").
+    _remekSmash(n) {
+      const r = this.remek;
+      if (!r || n <= 0) return;
+      r.smashCount += n;
+      r.state = 'react'; r.reactT = 2.8; r.kurdeT = 0.9; r.working = false;
+      this._facePlayer(r);
+      const alive = this._shedProps().filter((pr) => pr.alive).length;
+      if (alive === 0) {
+        if (!this.remekPaid) {
+          this.remekPaid = true;
+          if (this.onGainEuros) this.onGainEuros(2, 'remek');
+          this.float(r.x, r.y - 52, '+€2 🔨', '#ffe866');
+          this.stars(r.x, r.y - 16, '#ffe866', 16);
+        }
+        this._npcSay(r, REMEK_LINES.all, { bubbleT: 4.2 });
+        r.reactCd = 5;
+      } else if (r.reactCd <= 0) {
+        const key = r.smashCount <= 1 ? 'smash1' : r.smashCount === 2 ? 'smash2' :
+          r.smashCount === 3 ? 'smash3' : (r.smashCount % 2 ? 'smash4' : 'smash2');
+        this._npcSay(r, REMEK_LINES[key]);
+        r.reactCd = 4.2;
+      } else {
+        r.bubble = 'Oi!! 😤'; r.bubbleT = 1.4; // voice on cooldown, fist still shakes
+      }
+    }
+    _updateRemek(dt) {
+      const r = this.remek, p = this.p;
+      if (!r || !p) return;
+      if (r.bubbleT > 0) r.bubbleT -= dt;
+      if (r.reactCd > 0) r.reactCd -= dt;
+      if (r.kurdeT > 0) r.kurdeT -= dt;
+      if (r.tapCd > 0) r.tapCd -= dt;
+      const distP = Math.hypot(p.x - r.x, p.y - r.y);
+      if (!r.greeted && this.insideShed() && distP < 300 && !this.fleeing) {
+        r.greeted = true;
+        r.state = 'react'; r.reactT = 3; r.working = false;
+        this._facePlayer(r);
+        this._npcSay(r, REMEK_LINES.hello, { bubbleT: 4 });
+      }
+      if (r.state === 'react') {
+        this._facePlayer(r);
+        r.reactT -= dt;
+        if (r.reactT <= 0) {
+          const sp = REMEK_SPOTS[r.spot];
+          r.state = Math.hypot(sp.x - r.x, sp.y - r.y) > 8 ? 'walk' : 'work';
+          if (r.state === 'work') r.workT = Math.max(r.workT, 7);
+        }
+      } else if (r.state === 'walk') {
+        const sp = REMEK_SPOTS[r.spot];
+        const dx = sp.x - r.x, dy = sp.y - r.y, d = Math.hypot(dx, dy);
+        r.working = false;
+        if (d < 5) { r.x = sp.x; r.y = sp.y; r.state = 'work'; r.workT = 11 + Math.random() * 6; }
+        else if (distP > 40) { // never shoves through Nathaniel
+          r.ang = Math.atan2(dy, dx);
+          r.x += (dx / d) * 58 * dt; r.y += (dy / d) * 58 * dt;
+          r.walk += dt * 9;
+        } else this._facePlayer(r);
+      } else { // work: hammering/sawing at his spot, glances at Nathaniel up close
+        r.working = true;
+        const sp = REMEK_SPOTS[r.spot];
+        r.ang = distP < 78 ? Math.atan2(p.y - r.y, p.x - r.x) : sp.face;
+        r.clankT -= dt;
+        if (r.clankT <= 0) { r.clankT = 2.3 + Math.random() * 1.2; this._clank(r); }
+        r.workT -= dt;
+        if (r.workT <= 0) { r.spot = (r.spot + 1) % REMEK_SPOTS.length; r.state = 'walk'; }
+        // quiet muttering to himself while Nathaniel is in the shed
+        if (this.insideShed() && !this.fleeing) {
+          r.ambientT -= dt;
+          if (r.ambientT <= 0) {
+            r.ambientT = 26 + Math.random() * 10;
+            if (r.reactCd <= 0 && r.bubbleT <= 0)
+              this._npcSay(r, REMEK_LINES.ambient, { ambient: true, bubbleT: 3 });
+          }
+        }
+      }
+      // soft separation: Nathaniel never stands inside Uncle Remek
+      if (!this.fleeing && distP > 0.01 && distP < 32)
+        move(p, ((p.x - r.x) / distP) * (32 - distP), ((p.y - r.y) / distP) * (32 - distP), p.r, true);
+    }
+    _girlWalkTo(g, x, y, after) {
+      g.tx = x; g.ty = y; g.after = after || null; g.state = 'walkTo';
+    }
+    _girlsResume() {
+      // back to their own game: Oliwia hops from square 1, Lena watches
+      const [o, l] = this.girls;
+      o.role = 'hop'; o.sq = 0; o.dir = 1;
+      const st0 = hopStand(HOP_SQUARES[0]);
+      this._girlWalkTo(o, st0.x, st0.y,
+        () => { o.state = 'hopPause'; o.pauseT = 0.7; o.ang = 0; });
+      l.role = 'watch';
+      this._girlWalkTo(l, GIRL_IDLE_WATCH.x, GIRL_IDLE_WATCH.y, () => { l.state = 'watch'; });
+      this.hopGame.phase = 'idle'; this.hopGame.next = 1;
+    }
+    _hopSquareAt(x, y) {
+      // v2.0.45: judged by Nathaniel's FEET (shadow ~19 px below his
+      // sprite centre), so standing with his feet in the middle of
+      // the square counts — same centre rule as the girls.
+      const feetY = y + 19;
+      for (const sq of HOP_SQUARES)
+        if (Math.abs(x - sq.cx) <= 17 && Math.abs(feetY - sq.cy) <= 20) return sq.n;
+      return 0;
+    }
+    _hopComplete() {
+      const hg = this.hopGame;
+      hg.phase = 'celebrate'; hg.resumeT = 3.4;
+      for (const g of this.girls) { g.jumpT = 1.6; g.clapT = 1.6; this._facePlayer(g); }
+      this.stars(this.p.x, this.p.y - 18, '#ffe866', 22);
+      this.float(this.p.x, this.p.y - 56, 'TEN! 🎉', '#ffe866');
+      if (!this.hopPaid) {
+        this.hopPaid = true;
+        if (this.onGainEuros) this.onGainEuros(2, 'hopscotch');
+        this._npcSay(this.girls[0], GIRL_LINES.oliwia.cheer, { bubbleT: 4 });
+        // v2.0.37: queued in the mixer, starts when Oliwia finishes
+        this._npcSay(this.girls[1], GIRL_LINES.lena.cheer);
+      } else {
+        this._npcSay(this.girls[1], GIRL_LINES.lena.cheer, { bubbleT: 3.6 });
+        this._npcSay(this.girls[0], GIRL_LINES.oliwia.tap);
+      }
+    }
+    _updateGirls(dt) {
+      const hg = this.hopGame, p = this.p;
+      if (!this.girls || !p) return;
+      if (this.npcSwordCd > 0) this.npcSwordCd -= dt;
+      // v2.0.37: no fixed-timer second lines any more — the mixer's
+      // girls' lane queues them until the first girl finishes.
+      // the thrown stone arcs onto square 10 when Nathaniel's turn starts
+      const st = hg.stone;
+      if (st.t < 1) {
+        st.t = Math.min(1, st.t + dt / 0.55);
+        st.x = st.fromX + (st.tx - st.fromX) * st.t;
+        st.y = st.fromY + (st.ty - st.fromY) * st.t - Math.sin(st.t * Math.PI) * 26;
+      }
+      if (hg.oopsCd > 0) hg.oopsCd -= dt;
+      if (hg.phase === 'intro') {
+        hg.introT -= dt;
+        if (hg.introT <= 0) { hg.phase = 'active'; hg.next = 1; hg.awayT = 0; }
+      } else if (hg.phase === 'celebrate') {
+        hg.resumeT -= dt;
+        if (hg.resumeT <= 0) this._girlsResume();
+      } else if (hg.phase === 'active' && !this.fleeing && !this._isPlayerDown()) {
+        if (Math.hypot(p.x - HOP_CENTRE.x, p.y - HOP_CENTRE.y) > 470) {
+          hg.awayT += dt;
+          if (hg.awayT > 2.5) { // wandered off mid-game: girls carry on without him
+            const l = this.girls[1];
+            l.bubble = 'Come back soon, Nathaniel! 👋'; l.bubbleT = 3;
+            this._girlsResume();
+          }
+        } else {
+          hg.awayT = 0;
+          const n = this._hopSquareAt(p.x, p.y);
+          if (n === hg.next) {
+            this.float(p.x, p.y - 48, n + '! 🎲', '#ffe866');
+            this._tone('sine', 560 + n * 55, 700 + n * 55, 0.16, 0.16, p);
+            p.hop = Math.max(p.hop || 0, 0.3); // a proper little hop
+            for (const g of this.girls) g.clapT = 0.8;
+            hg.next++;
+            if (hg.next > 10) this._hopComplete();
+          } else if (n > 0 && n !== hg.next - 1 && hg.oopsCd <= 0) {
+            hg.oopsCd = 2.6; hg.next = 1;
+            const g = this.girls[Math.random() < 0.5 ? 0 : 1];
+            this._facePlayer(g);
+            this._npcSay(g, GIRL_LINES[g.id].oops);
+            this.float(p.x, p.y - 48, 'Oops! 🙈', '#ffb3c8');
+          }
+        }
+      }
+      for (const g of this.girls) {
+        if (g.bubbleT > 0) g.bubbleT -= dt;
+        if (g.tapCd > 0) g.tapCd -= dt;
+        if (g.clapT > 0) g.clapT -= dt;
+        if (g.jumpT > 0) g.jumpT -= dt;
+        g.bounce = 0;
+        if (g.state === 'walkTo') {
+          const dx = g.tx - g.x, dy = g.ty - g.y, d = Math.hypot(dx, dy);
+          if (d < 5) {
+            g.x = g.tx; g.y = g.ty;
+            const after = g.after; g.after = null;
+            if (after) after(); else g.state = 'watch';
+          } else {
+            g.ang = Math.atan2(dy, dx);
+            g.x += (dx / d) * 98 * dt; g.y += (dy / d) * 98 * dt;
+            g.walk += dt * 11;
+          }
+        } else if (g.state === 'hopPause') {
+          g.bounce = Math.abs(Math.sin(this.time * 7 + g.sq)) * 3;
+          g.ang = g.dir > 0 ? 0 : Math.PI;
+          g.pauseT -= dt;
+          if (g.pauseT <= 0) {
+            const nextSq = g.sq + g.dir;
+            if (nextSq < 0) { // back at square 1: swap turns with her sister
+              const other = this.girls.find((it) => it !== g);
+              g.role = 'watch'; other.role = 'hop'; other.sq = 0; other.dir = 1;
+              this._girlWalkTo(g, GIRL_IDLE_WATCH.x, GIRL_IDLE_WATCH.y, () => { g.state = 'watch'; });
+              const st1 = hopStand(HOP_SQUARES[0]);
+              this._girlWalkTo(other, st1.x, st1.y,
+                () => { other.state = 'hopPause'; other.pauseT = 0.8; other.ang = 0; });
+            } else {
+              g.fromX = g.x; g.fromY = g.y;
+              const stN = hopStand(HOP_SQUARES[nextSq]); g.tx = stN.x; g.ty = stN.y; // v2.0.45 land feet-centre
+              g.hopT = 0; g.state = 'hopping'; g.pendingSq = nextSq;
+            }
+          }
+        } else if (g.state === 'hopping') {
+          g.hopT += dt / 0.42;
+          const f = Math.min(1, g.hopT);
+          g.x = g.fromX + (g.tx - g.fromX) * f;
+          g.y = g.fromY + (g.ty - g.fromY) * f;
+          g.ang = Math.atan2(g.ty - g.fromY, g.tx - g.fromX);
+          if (f >= 1) {
+            g.sq = g.pendingSq;
+            if (g.sq === HOP_SQUARES.length - 1) {
+              g.dir = -1; g.pauseT = 1.1; // ten! turn around
+              const other = this.girls.find((it) => it !== g);
+              if (other) other.clapT = 1;
+              this.float(g.x, g.y - 46, '10! 🎉', '#ffd1e3');
+            } else g.pauseT = 0.5;
+            g.state = 'hopPause';
+          }
+        } else if (g.state === 'startle') {
+          g.startleT -= dt;
+          g.bounce = Math.abs(Math.sin(this.time * 14)) * 5;
+          this._facePlayer(g);
+          if (g.startleT <= 0) {
+            const resume = g.resume; g.resume = null;
+            if (resume) resume();
+            else g.state = 'watch';
+          }
+        } else { // watch: face the action (Nathaniel's turn, or her sister)
+          if (hg.phase !== 'idle') this._facePlayer(g);
+          else {
+            const other = this.girls.find((it) => it !== g);
+            if (other) g.ang = Math.atan2(other.y - g.y, other.x - g.x);
+          }
+          g.bounce = g.clapT > 0 ? Math.abs(Math.sin(this.time * 12)) * 4 : 0;
+        }
+        // soft separation, same as Remek
+        const dp = Math.hypot(p.x - g.x, p.y - g.y);
+        if (!this.fleeing && dp > 0.01 && dp < 30)
+          move(p, ((p.x - g.x) / dp) * (30 - dp), ((p.y - g.y) / dp) * (30 - dp), p.r, true);
+      }
+    }
+    // ---------- v2.0.39: Mr Fix-It rebuilds everything ----------
+    _fixitSay(line, opts = {}) {
+      const f = this.fixit;
+      if (!f || !line) return false;
+      return this._npcSay(f, line, { hearingGate: true, bubbleT: opts.bubbleT || 3.8, ambient: !!opts.ambient });
+    }
+    // A free standing spot beside a round thing he has to repair.
+    _fixitStand(tx, ty, rad, inside) {
+      // inside: barn/shed rect — he stands IN the building he is
+      // rebuilding, never poking his hammer through the wall.
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2 + 0.4;
+        const x = tx + Math.cos(a) * rad, y = ty + Math.sin(a) * rad;
+        if (inside && !(x > inside.x + 16 && x < inside.x + inside.w - 16 &&
+            y > inside.y + 16 && y < inside.y + inside.h - 16)) continue;
+        if (fixitPassable(x, y, 11)) return { x, y }; // slim: squeezes between repaired props
+      }
+      return null;
+    }
+    // Everything currently broken, as repair jobs. The €2 rewards
+    // stay once-per-round (remekPaid/hopPaid), so rebuilding can
+    // never be farmed — it just makes the yard whole again.
+    _fixitJobs() {
+      const jobs = [];
+      PROPS.forEach((pr, i) => {
+        if (pr.alive) return;
+        const inside = (pr.x > SHED.x && pr.x < SHED.x + SHED.w && pr.y > SHED.y && pr.y < SHED.y + SHED.h) ? SHED :
+          (pr.x > BARN.x && pr.x < BARN.x + BARN.w && pr.y > BARN.y && pr.y < BARN.y + BARN.h) ? BARN : null;
+        const st = this._fixitStand(pr.x, pr.y, pr.r + 36, inside) ||
+          (inside && this._fixitStand(pr.x, pr.y, pr.r + 24, inside));
+        if (st) jobs.push({ key: 'prop' + i, kind: 'prop', x: st.x, y: st.y, tx: pr.x, ty: pr.y,
+          shed: pr.x > SHED.x && pr.x < SHED.x + SHED.w && pr.y > SHED.y && pr.y < SHED.y + SHED.h,
+          apply: () => { pr.alive = true; this.propsSmashed = Math.max(0, this.propsSmashed - 1); } });
+      });
+      SNOW_FIGURES.forEach((sf, i) => {
+        if (sf.alive) return;
+        const st = this._fixitStand(sf.x, sf.y, sf.r + 36);
+        if (st) jobs.push({ key: 'snow' + i, kind: 'snow', x: st.x, y: st.y, tx: sf.x, ty: sf.y,
+          apply: () => { sf.alive = true; this.snowSmashed = Math.max(0, this.snowSmashed - 1); } });
+      });
+      FORTS.forEach((ft, i) => {
+        if (ft.hp >= 3) return;
+        const cx = ft.x + ft.w / 2, cy = ft.y + ft.h / 2;
+        const st = this._fixitStand(cx, cy, Math.max(ft.w, ft.h) / 2 + 40);
+        if (st) jobs.push({ key: 'fort' + i, kind: 'fort', x: st.x, y: st.y, tx: cx, ty: cy,
+          apply: () => { ft.hp = 3; ft.fallT = 0; } });
+      });
+      (this.laundry || []).forEach((line, li) => {
+        line.items.forEach((it, k) => {
+          if (!it.cut) return;
+          const pos = laundryItemPos(line, k);
+          const st = this._fixitStand(pos.x, pos.y + 58, 26) || { x: pos.x, y: pos.y + 84 };
+          jobs.push({ key: 'laundry' + li + '-' + k, kind: 'laundry', x: st.x, y: st.y, tx: pos.x, ty: pos.y,
+            apply: () => {
+              it.cut = false;
+              this.laundryCut = Math.max(0, this.laundryCut - 1);
+              const fi = (this.fallenLaundry || []).findIndex((fl) => fl.it === it);
+              if (fi >= 0) this.fallenLaundry.splice(fi, 1);
+            } });
+        });
+      });
+      return jobs;
+    }
+    _fixitGoTo(x, y) {
+      const f = this.fixit;
+      // Whole-world A* (Cioci's grid: no rink ice, no boar road —
+      // Mr Fix-It walks the proper gates like everyone else).
+      f.path = findPath(f.x, f.y, x, y, 11,
+        { grid: FIXIT_GRID, walk: fixitWalkGrid(11), seg: fixitSegmentFree, cornerCut: true });
+      if (!f.path) {
+        // v2.0.39: repaired props are solid again and can seal the
+        // grid pocket he is standing in (shed/barn). Head for the
+        // building door first — continuous space still fits him —
+        // then plan from outside.
+        const exits = [
+          { inside: SHED, x: 1246, y: 765 },
+          { inside: BARN, x: 1236, y: 533 },
+        ];
+        for (const ex of exits) {
+          if (!(f.x > ex.inside.x && f.x < ex.inside.x + ex.inside.w &&
+              f.y > ex.inside.y && f.y < ex.inside.y + ex.inside.h)) continue;
+          const rest = findPath(ex.x, ex.y, x, y, 11,
+            { grid: FIXIT_GRID, walk: fixitWalkGrid(11), seg: fixitSegmentFree, cornerCut: true });
+          if (rest) { f.path = [{ x: ex.x, y: ex.y }].concat(rest); break; }
+        }
+      }
+      f.progT = 0; f.progX = f.x; f.progY = f.y;
+      return !!f.path;
+    }
+    _fixitPickJob() {
+      const f = this.fixit;
+      const jobs = this._fixitJobs()
+        .filter((j) => !(f.skip[j.key] > this.time))
+        .sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y));
+      for (const job of jobs) {
+        if (this._fixitGoTo(job.x, job.y)) { f.job = job; f.state = 'toJob'; return true; }
+        f.skip[job.key] = this.time + 45; // unreachable for now, try the next
+      }
+      return false;
+    }
+    // v2.0.43: Mr Fix-It only works while Nathaniel is OUTSIDE.
+    // Indoors he is frozen exactly where he was left — position,
+    // job and path remembered — like the rest of the yard, so
+    // coming back out finds him in the very same spot.
+    updateFixit(dt) { if (this.active && this.worldBuilt && this.fixit) this._updateFixit(dt); }
+    _updateFixit(dt) {
+      const f = this.fixit, p = this.p;
+      if (!f) return;
+      if (f.bubbleT > 0) f.bubbleT -= dt;
+      if (f.tapCd > 0) f.tapCd -= dt;
+      if (f.remekCd > 0) f.remekCd -= dt;
+      if (f.voiceCd > 0) f.voiceCd -= dt;
+      const distP = (this.active && p) ? Math.hypot(p.x - f.x, p.y - f.y) : Infinity;
+      // First meeting: he introduces himself (only if Nathaniel is
+      // actually out here and close enough to hear him).
+      if (!f.greeted && distP < 190 && !this.fleeing) {
+        f.greeted = true;
+        this._facePlayer(f);
+        this._fixitSay(FIXIT_LINES.hello, { bubbleT: 4.2 });
+      }
+      // Passing Uncle Remek: offer to help rebuild the shed.
+      const r = this.remek;
+      if (r && f.remekCd <= 0 && Math.hypot(r.x - f.x, r.y - f.y) < 150) {
+        f.remekCd = 100;
+        f.ang = Math.atan2(r.y - f.y, r.x - f.x);
+        this._fixitSay(FIXIT_LINES.remek, { bubbleT: 4.2 });
+        if (r.bubbleT <= 0) { r.bubble = 'Thanks, Mr Fix-It! 🔨'; r.bubbleT = 3; }
+      }
+      const walkPath = (speed) => {
+        if (!f.path || !f.path.length) return true;
+        // close enough to the repair spot counts as arrived — he
+        // does not need the exact pixel to swing his hammer.
+        // v2.0.40: but never while standing in the smashed thing's
+        // own footprint — he once stopped 46px short inside a dead
+        // barrel, rebuilt it around himself and wedged forever.
+        if (f.job && Math.hypot(f.job.x - f.x, f.job.y - f.y) < 46 &&
+            Math.hypot(f.job.tx - f.x, f.job.ty - f.y) >= 34) { f.path = []; return true; }
+        const wp = f.path[0];
+        const dx = wp.x - f.x, dy = wp.y - f.y, d = Math.hypot(dx, dy);
+        if (d < Math.max(9, speed * dt + 2)) { f.path.shift(); return !f.path.length; }
+        f.ang = Math.atan2(dy, dx);
+        // step straight, sliding around corners instead of wedging
+        // axis-by-axis into door frames and log piles
+        const step = Math.min(d, speed * dt);
+        // v2.0.40 escape: if he somehow stands inside a solid (a
+        // prop rebuilt around him, a gate shut on him), slim steps
+        // out are allowed — point-passable still forbids walls,
+        // fences, ice and the boar road, so he squeezes out of
+        // the prop, never through a building.
+        const stepR = fixitPassable(f.x, f.y, 11) ? 11 : 0;
+        let stepped = false;
+        for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6]) {
+          const a = f.ang + off;
+          const nx = f.x + Math.cos(a) * step, ny = f.y + Math.sin(a) * step;
+          if (fixitPassable(nx, ny, stepR)) { f.x = nx; f.y = ny; stepped = true; break; }
+        }
+        if (!stepped) { // axis slide, same passable rule (v2.0.40)
+          if (fixitPassable(f.x + (dx / d) * step, f.y, stepR)) f.x += (dx / d) * step;
+          if (fixitPassable(f.x, f.y + (dy / d) * step, stepR)) f.y += (dy / d) * step;
+        }
+        f.walk += dt * 8.5;
+        // stuck? give the job a rest and move on to the next one
+        f.progT += dt;
+        if (f.progT > 4) {
+          const moved = Math.hypot(f.x - f.progX, f.y - f.progY);
+          f.progT = 0; f.progX = f.x; f.progY = f.y;
+          if (moved < 14) return 'stuck';
+        }
+        return false;
+      };
+      if (f.state === 'idle') {
+        f.idleT -= dt;
+        f.ang += Math.sin(this.time * 0.7) * dt * 0.5; // looking around
+        if (f.idleT <= 0) {
+          if (!this._fixitPickJob() && this._fixitJobs().length > 0) {
+            f.idleT = 4; // work exists but is momentarily unreachable: wait, retry
+          } else if (!f.job) {
+            const pt = FIXIT_PATROL[f.patrolI % FIXIT_PATROL.length];
+            f.patrolI++;
+            if (this._fixitGoTo(pt.x, pt.y)) { f.job = null; f.state = 'patrol'; }
+            else f.idleT = 3;
+          }
+        }
+      } else if (f.state === 'toJob' || f.state === 'patrol') {
+        const res = walkPath(62); // slow, steady handyman pace
+        if (res === 'stuck') {
+          if (f.job) f.skip[f.job.key] = this.time + 45;
+          f.job = null; f.path = null; f.state = 'idle'; f.idleT = 1.5;
+        } else if (res === true) {
+          if (f.state === 'toJob' && f.job) {
+            f.state = 'work'; f.workT = 2.4 + Math.random() * 1.4; f.clankT = 0.2;
+            f.ang = Math.atan2(f.job.ty - f.y, f.job.tx - f.x);
+            if (f.job.kind === 'laundry' && f.voiceCd <= 0) {
+              f.voiceCd = 24; this._fixitSay(FIXIT_LINES.laundry);
+            } else if (f.job.kind === 'snow' && f.voiceCd <= 0) {
+              f.voiceCd = 24; this._fixitSay(FIXIT_LINES.snow);
+            } else if (f.job.shed && f.remekCd > 90) {
+              // already told Remek on the way in; no double line
+            }
+          } else { f.state = 'idle'; f.idleT = 2.5 + Math.random() * 2.5; }
+        }
+      } else if (f.state === 'work') {
+        f.workT -= dt;
+        f.clankT -= dt;
+        if (f.clankT <= 0) {
+          f.clankT = 0.55;
+          if (this.active) this._clank(f); // spatial: only heard nearby
+          if (this.active && distP < 520) this.stars(f.job.tx, f.job.ty - 8, '#ffd93d', 3);
+        }
+        if (f.workT <= 0 && f.job) {
+          const job = f.job;
+          job.apply();
+          f.repairs++;
+          f.job = null; f.state = 'idle'; f.idleT = 1.2;
+          if (this.active && distP < 520) {
+            this.float(job.tx, job.ty - 34, '🔧 FIXED!', '#8be28b');
+            this.stars(job.tx, job.ty - 10, '#ffe866', 10);
+          }
+          const left = this._fixitJobs().length;
+          if (f.voiceCd <= 0) {
+            f.voiceCd = 18;
+            this._fixitSay(left === 0 ? FIXIT_LINES.done :
+              FIXIT_LINES[['work1', 'work2', 'work3'][f.repairs % 3]]);
+          }
+        }
+      }
+      // soft separation: Nathaniel never stands inside Mr Fix-It
+      if (this.active && !this.fleeing && distP > 0.01 && distP < 33)
+        move(p, ((p.x - f.x) / distP) * (33 - distP), ((p.y - f.y) / distP) * (33 - distP), p.r, true);
+    }
+    fixitState() {
+      const f = this.fixit;
+      if (!f) return null;
+      return { x: Math.round(f.x), y: Math.round(f.y), state: f.state,
+        job: f.job ? f.job.kind : null, repairs: f.repairs,
+        bubble: f.bubble, bubbleT: Number((f.bubbleT || 0).toFixed(2)),
+        lastVoice: f.lastVoice, greeted: !!f.greeted,
+        jobsLeft: this._fixitJobs().length,
+        vol: this.active ? this.spatialAt(f.x, f.y).vol : 0 };
+    }
+    // v2.0.39 QA: what is broken right now (persistence checks)
+    damageState() {
+      return {
+        propsAlive: PROPS.filter((pr) => pr.alive).length, propsTotal: PROPS.length,
+        snowAlive: SNOW_FIGURES.filter((sf) => sf.alive).length, snowTotal: SNOW_FIGURES.length,
+        fortsHp: FORTS.map((ft) => ft.hp),
+        laundryCut: this.laundryCut || 0,
+        gatesOpen: PEN_GATES.map((g) => !!g.open),
+        dogs: (this.dogs || []).map((d) => d.state),
+        hasSword: !!this.hasSword, rememberedSword: !!this.rememberedSword,
+        swordOnGround: !!(this.sword && this.sword.onGround),
+        trapsCarried: this.trapsCarried,
+        worldBuilt: !!this.worldBuilt,
+      };
+    }
+    // v2.0.37: nearest tappable character for the purple context
+    // button (same pill as PET SKY / PET KAJTEK). Standing near
+    // Oliwia, Lena or Uncle Remek offers TALK TO ... and pressing
+    // it runs tapNpcAt on that character — exactly the canvas tap,
+    // no second interaction path to drift out of sync.
+    nearTapNpc() {
+      if (!this.p || this.fleeing || this._isPlayerDown()) return null;
+      const cands = [];
+      if (this.remek) cands.push({ ent: this.remek, kind: 'remek', label: 'TALK TO UNCLE REMEK!' });
+      if (this.fixit) cands.push({ ent: this.fixit, kind: 'fixit', label: 'TALK TO MR FIX-IT!' });
+      for (const g of this.girls || [])
+        cands.push({ ent: g, kind: 'girl', label: 'TALK TO ' + (g.id === 'lena' ? 'LENKA' : g.id.toUpperCase()) + '!' }); // v2.0.41: Lenka, not Lena
+      let best = null, bd = 125;
+      for (const c of cands) {
+        const d = Math.hypot(this.p.x - c.ent.x, this.p.y - c.ent.y);
+        if (d < bd) { bd = d; best = c; }
+      }
+      return best ? { ...best, dist: Math.round(bd) } : null;
+    }
+    // Tap Uncle Remek / Oliwia / Lena (canvas tap path in game.js).
+    tapNpcAt(wx, wy) {
+      if (!this.p || this.fleeing || this._isPlayerDown()) return false;
+      const cands = [];
+      if (this.remek) cands.push({ ent: this.remek, kind: 'remek' });
+      if (this.fixit) cands.push({ ent: this.fixit, kind: 'fixit' });
+      for (const g of this.girls || []) cands.push({ ent: g, kind: 'girl' });
+      let best = null, bd = 64;
+      for (const c of cands) {
+        const k = Math.hypot(c.ent.x - wx, c.ent.y - (wy + 8));
+        if (k < bd) { bd = k; best = c; }
+      }
+      if (!best) return false;
+      const ent = best.ent;
+      const distP = Math.hypot(this.p.x - ent.x, this.p.y - ent.y);
+      if (distP > 330 || (best.kind === 'remek' && !this.insideShed() && distP > 150)) {
+        ent.bubble = 'Come closer! 👋'; ent.bubbleT = 2.4;
+        return true;
+      }
+      if (ent.tapCd > 0) return true;
+      ent.tapCd = 2.6;
+      this._facePlayer(ent);
+      if (best.kind === 'remek') {
+        ent.state = 'react'; ent.reactT = 2.6; ent.working = false;
+        this._npcSay(ent, REMEK_LINES[ent.tapIdx++ % 2 ? 'tap2' : 'tap1']);
+        return true;
+      }
+      if (best.kind === 'fixit') {
+        ent.greeted = true;
+        const keys = ['tap', 'work1', 'work2', 'done'];
+        this._fixitSay(FIXIT_LINES[keys[ent.tapIdx++ % keys.length]]);
+        return true;
+      }
+      const hg = this.hopGame, other = this.girls.find((it) => it !== ent);
+      if (hg.phase === 'idle') {
+        // Nathaniel's turn: hello from the tapped girl, rules from
+        // her sister, stone tossed to square 10, squares light up.
+        hg.phase = 'intro'; hg.introT = 3.6; hg.next = 1; hg.awayT = 0;
+        this._npcSay(ent, GIRL_LINES[ent.id].hello, { bubbleT: 3.8 });
+        // v2.0.37: sister's rules queue behind the hello (mixer lane)
+        if (other) this._npcSay(other, GIRL_LINES[other.id].turn);
+        for (const g of this.girls) {
+          const spot = GIRL_WATCH[g.id];
+          this._girlWalkTo(g, spot.x, spot.y, () => { g.state = 'watch'; });
+        }
+        const st = hg.stone;
+        st.fromX = st.x; st.fromY = st.y;
+        st.tx = HOP_SQUARES[9].cx + 8; st.ty = HOP_SQUARES[9].cy + 6; st.t = 0;
+        this.say('Hopscotch! 🎲');
+      } else if (hg.phase === 'celebrate') {
+        this._npcSay(ent, GIRL_LINES[ent.id].tap);
+      } else {
+        this._npcSay(ent, GIRL_LINES[ent.id].turn); // gentle reminder mid-game
+      }
+      return true;
+    }
+    // Sword waved at the new NPCs (no prop smashed this swing).
+    _slashNpcs() {
+      const p = this.p;
+      if (!p) return;
+      const fx = this.fixit;
+      if (fx && fx.voiceCd <= 0 && Math.hypot(fx.x - p.x, fx.y - p.y) < 104) {
+        fx.voiceCd = 8;
+        this._facePlayer(fx);
+        this._fixitSay(FIXIT_LINES.tap);
+        return;
+      }
+      const r = this.remek;
+      if (r && r.reactCd <= 0 && Math.hypot(r.x - p.x, r.y - p.y) < 104) {
+        r.state = 'react'; r.reactT = 2.4; r.kurdeT = 0.7; r.working = false; r.reactCd = 5;
+        this._facePlayer(r);
+        this._npcSay(r, REMEK_LINES.sword);
+        return;
+      }
+      if (this.npcSwordCd > 0) return;
+      for (const g of this.girls || []) {
+        if (Math.hypot(g.x - p.x, g.y - p.y) >= 104) continue;
+        this.npcSwordCd = 6;
+        this._facePlayer(g);
+        this._npcSay(g, GIRL_LINES[g.id].sword);
+        const hg = this.hopGame;
+        const back = hg.phase !== 'idle' ? GIRL_WATCH[g.id] :
+          g.role === 'hop' ? hopStand(HOP_SQUARES[g.sq]) : { ...GIRL_IDLE_WATCH };
+        const away = Math.atan2(g.y - p.y, g.x - p.x);
+        g.resume = () => this._girlWalkTo(g, back.x, back.y, () => {
+          g.state = hg.phase === 'idle' && g.role === 'hop' ? 'hopPause' : 'watch';
+          if (g.state === 'hopPause') g.pauseT = 0.6;
+        });
+        g.x += Math.cos(away) * 30; g.y += Math.sin(away) * 30; // hops aside
+        g.state = 'startle'; g.startleT = 1.1;
+        break;
+      }
+    }
+    npcState35() {
+      const r = this.remek, hg = this.hopGame;
+      return {
+        remek: r ? { x: Math.round(r.x), y: Math.round(r.y), state: r.state,
+          bubble: r.bubble, bubbleT: Number((r.bubbleT || 0).toFixed(2)),
+          lastVoice: r.lastVoice, smashCount: r.smashCount, greeted: !!r.greeted,
+          insideShed: r.x > SHED.x && r.x < SHED.x + SHED.w && r.y > SHED.y && r.y < SHED.y + SHED.h,
+          shedPropsAlive: this._shedProps().filter((pr) => pr.alive).length,
+          shedPropsTotal: this._shedProps().length, paid: !!this.remekPaid } : null,
+        girls: (this.girls || []).map((g) => ({ id: g.id, x: Math.round(g.x), y: Math.round(g.y),
+          // v2.0.45 QA: feet/shadow landing point vs square centre
+          feetX: Math.round(g.x), feetY: Math.round(g.y + HOP_FEET_DY),
+          role: g.role, state: g.state, sq: g.sq, bubble: g.bubble,
+          bubbleT: Number((g.bubbleT || 0).toFixed(2)), lastVoice: g.lastVoice })),
+        hopGame: hg ? { phase: hg.phase, next: hg.next, paid: !!this.hopPaid,
+          courtY: HOP_Y, feetDy: HOP_FEET_DY,
+          watch: { oliwia: { ...GIRL_WATCH.oliwia }, lena: { ...GIRL_WATCH.lena } },
+          idleWatch: { ...GIRL_IDLE_WATCH },
+          squares: HOP_SQUARES.map((sq) => ({ n: sq.n, cx: sq.cx, cy: sq.cy })) } : null,
+        fixit: this.fixitState ? this.fixitState() : null, // v2.0.39
+        damage: this.damageState ? this.damageState() : null, // v2.0.39
+        // v2.0.37 QA: purple talk button target + offered action
+        nearTapNpc: (() => { const t = this.nearTapNpc();
+          return t ? { id: t.ent.id || 'remek', kind: t.kind, label: t.label, dist: t.dist } : null; })(),
+        action: this.getAction ? this.getAction() : null,
+      };
+    }
+    _ciociZone(x, y) {
+      if (x < 600 && y < -30) return 'play';
+      if (y < 14 && x >= 600) return 'field';
+      if (y < 14) return 'corridor';
+      return 'yard';
+    }
+    // v2.0.28: the boar road is Cioci's no-go area. She never takes
+    // the road/gap route to the playground — she goes through the
+    // snowmen gate, along the south side of the rink (beside the
+    // ice, never across it) and in through the west gap.
+    _inBoarZone(x, y) { return inBoarZone(x, y); } // v2.0.32: shared with her A* grid
+    _nearestBoar(x, y) {
+      let best = null, bd = 1e9;
+      for (const b of this.boars || []) {
+        if (!b.alive || b.trapped || b.down) continue;
+        const d = Math.hypot(b.x - x, b.y - y);
+        if (d < bd) { bd = d; best = b; }
+      }
+      return { boar: best, dist: bd };
+    }
+    // v2.0.32: no hand-placed zone waypoints any more. Those were
+    // the bug: from the field's west lane she looped along the ice
+    // edge, from the corridor her waypoint sat inside the boar-road
+    // no-go zone she may never enter, and by the barn she orbited a
+    // waypoint she could not reach — after the cold line she simply
+    // never got home. Now _ciociStep A*-plans a genuinely walkable
+    // route (her grid: no ice, no boar road, real gates/fences) to
+    // wherever she is headed, from wherever she actually is.
+    _ciociRouteToPlayer(c) {
+      const pz = this._ciociZone(this.p.x, this.p.y);
+      if (c.routeZone !== pz) { c.path = null; c.pathGoal = null; }
+      c.routeZone = pz;
+      c.route = [];
+    }
+    _ciociRouteHome(c) {
+      c.route = [{ x: SPAWN.x, y: SPAWN.y }];
+      c.routeZone = 'home';
+      c.path = null; c.pathGoal = null;
+      c.returnT = 0; c.progT = 0; c.stuckN = 0; c.bestHome = null; c.winBestHome = null;
+      c.routeLog = c.route.map((w) => ({ x: w.x, y: w.y }));
+    }
+    // Where Cioci may stand to greet Nathaniel: if he is on the boar
+    // road or out on the rink ice, she waits at the nearest safe
+    // edge instead of walking in after him.
+    _ciociSafeTarget() {
+      const p = this.p;
+      if (this.insideBarn() || this.insideCoop()) return { x: 1212, y: 533 }; // v2.0.29 coop: she waits at the barn door
+      if (this.insideShed()) return { x: 1246, y: 765 };
+      const pen = penAt(p.x, p.y);
+      if (pen) return { x: penCx(pen), y: pen.y + pen.h + 52 };
+      if (!this._inBoarZone(p.x, p.y) && !onIceField(p.x, p.y)) return { x: p.x, y: p.y };
+      const c = this.cioci;
+      let best = null, bd = 1e9;
+      for (let rad = 70; rad <= 300; rad += 26) {
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 14) {
+          const x = p.x + Math.cos(a) * rad, y = p.y + Math.sin(a) * rad;
+          if (this._inBoarZone(x, y) || onIceField(x, y) || !free(x, y, 16)) continue;
+          const near = this._nearestBoar(x, y).dist;
+          if (near < 130) continue;
+          // Reachable from her side without crossing the boar road
+          // or the ice — otherwise A* leads her into the no-go zone
+          // and she oscillates on its edge.
+          let crosses = false;
+          for (let s = 1; s < 12; s++) {
+            const sx = c.x + (x - c.x) * s / 12, sy = c.y + (y - c.y) * s / 12;
+            if (this._inBoarZone(sx, sy) || onIceField(sx, sy)) { crosses = true; break; }
+          }
+          if (crosses) continue;
+          const d = Math.hypot(x - c.x, y - c.y) + rad * 0.35;
+          if (d < bd) { bd = d; best = { x, y }; }
+        }
+        if (best) break;
+      }
+      return best || { x: 620, y: 560 };
+    }
+    // One steering step toward (tx,ty). A* around yard obstacles,
+    // whisker steering everywhere, the rink ice and (unless she is
+    // already fleeing between them) the boars themselves treated
+    // as things to arc around, never through.
+    _ciociStep(c, tx, ty, sp, dt) {
+      const dist = Math.hypot(tx - c.x, ty - c.y);
+      let px = tx, py = ty;
+      // v2.0.32: A* route planning EVERYWHERE (yard, field,
+      // playground, corridor), on her own grid — before, planning
+      // only ran in the yard (c.y > 40) and she steered blind at
+      // waypoints through fences/ice edges everywhere else. The
+      // plan is kept while the target stays put; it is redone when
+      // the target moves on, when she strays far off the route, or
+      // when the watchdog says she is wedged.
+      if (!ciociSegmentFree(c.x, c.y, tx, ty, c.r + 1)) {
+        const goalMoved = !c.pathGoal ||
+          Math.hypot(c.pathGoal.x - tx, c.pathGoal.y - ty) > 70;
+        c.pathT -= dt;
+        if (!c.path || goalMoved || (c.pathT <= 0 && c.phase !== 'return' && c.phase !== 'flee')) {
+          c.path = findCiociPath(c.x, c.y, tx, ty, c.r);
+          c.pathGoal = { x: tx, y: ty };
+          c.pathT = 1.6;
+          if (c.path) c.routeLog = c.path.map((w) => ({ x: Math.round(w.x), y: Math.round(w.y) }));
+        }
+        if (c.path && c.path.length > 1) {
+          const pp = pursuitPoint(c.path, c.x, c.y, 56); px = pp.x; py = pp.y;
+          // strayed far off the planned route (boar shove, slide):
+          // drop the plan so the next step replans from here
+          if (Math.hypot(pp.x - c.x, pp.y - c.y) > 190) { c.path = null; c.pathGoal = null; }
+        }
+      } else { c.path = null; c.pathGoal = null; }
+      let vx = px - c.x, vy = py - c.y;
+      const vd = Math.hypot(vx, vy) || 1; vx /= vd; vy /= vd;
+      const fleeing = c.phase === 'flee';
+      const returning = c.phase === 'return';
+      for (const b of this.boars || []) {
+        if (!b.alive || b.trapped || b.down) continue;
+        const dx = c.x - b.x, dy = c.y - b.y, d = Math.hypot(dx, dy);
+        // v2.0.32: on the way home the planned route (which already
+        // avoids the boar road) wins — boars only nudge her, they
+        // must not shove her into a fence corner loop again.
+        const range = fleeing ? 105 : returning ? 130 : 175;
+        if (d < range && d > 0.01) {
+          const k = (1 - d / range) * (fleeing ? 1.15 : returning ? 1.1 : 2.1);
+          vx += dx / d * k; vy += dy / d * k;
+        }
+      }
+      if (!fleeing && this._inBoarZone(c.x + vx * 70, c.y + vy * 70)) {
+        // Slide along the edge of the boar road instead of entering it
+        const side = (c.x + c.y) > 620 ? 1 : -1;
+        vx += -vy * side * 1.4; vy += vx * side * 0.4;
+      }
+      const ciociFree = (x, y, r) => free(x, y, r) && !onIceField(x, y) &&
+        (fleeing || !this._inBoarZone(x, y) || this._inBoarZone(c.x, c.y));
+      steer(c, Math.atan2(vy, vx), Math.min(sp, 46 + dist * 1.6),
+        dt, c.r, ciociFree, { turn: fleeing ? 3.4 : 2.7, accel: 560, look: 86 });
+      c.walk += dt * (4 + c.curSp * 0.085);
+      c.dir = dirOf(c.ang);
+      const nb = this._nearestBoar(c.x, c.y).dist;
+      if (nb < c.minBoarDist) c.minBoarDist = nb;
+      if (c.x > 120 && c.x < 220 && c.y > -60 && c.y < 60) c.usedRoadGap = true;
+      return dist;
+    }
+    _updateCioci(dt) {
+      const c = this.cioci;
+      if (!c || !this.p) return;
+      if (c.bubbleT > 0) c.bubbleT -= dt;
+      const p = this.p;
+      const dp = Math.hypot(p.x - c.x, p.y - c.y);
+      const facePlayer = () => {
+        c.ang = wrapAng(turnToward(c.ang, Math.atan2(p.y - c.y, p.x - c.x), 3.2 * dt));
+        c.dir = dirOf(c.ang); c.moving = false; c.curSp = Math.max(0, c.curSp - 420 * dt);
+      };
+      if (c.scoopT > 0) { // v2.0.27 packing a snowball to throw back
+        c.scoopT -= dt;
+        facePlayer();
+        if (c.scoopT <= 0 && !this.fleeing) {
+          const lead = Math.hypot(p.x - c.x, p.y - c.y) / 520 * 0.85;
+          this._throwSnowball(c.x, c.y - 14, p.x + (p.vx || 0) * lead, (p.y - 12) + (p.vy || 0) * lead, 'cioci');
+          this._ciociSay(c, { text: 'Take that! ❄️😄', voice: 'cioci_snowball_back' }, 2.6);
+          this.ciociSnowThrows = (this.ciociSnowThrows || 0) + 1;
+        }
+        return;
+      }
+      if (this.fleeing && c.phase !== 'return' && c.phase !== 'flee') {
+        c.phase = 'return'; this._ciociRouteHome(c);
+      }
+      // v2.0.28: following Nathaniel and the boars show up — she
+      // bolts home between them instead of strolling through.
+      if ((c.phase === 'follow' || c.phase === 'stand') && this._nearestBoar(c.x, c.y).dist < 245) {
+        c.phase = 'flee'; c.fledBoars = true;
+        c.bubble = 'Boars! Home, home! 🐗💨'; c.bubbleT = 3.0;
+        this._ciociRouteHome(c);
+      }
+      if (c.phase === 'exit') {
+        if (this._ciociStep(c, 600, 804, 150, dt) < 22) { c.phase = 'seek'; c.seekT = 0; c.routeZone = null; }
+      } else if (c.phase === 'seek') {
+        c.seekT += dt;
+        this._ciociRouteToPlayer(c);
+        const target = this._ciociSafeTarget();
+        const dTarget = Math.hypot(target.x - c.x, target.y - c.y);
+        const playerUnsafe = this._inBoarZone(p.x, p.y) || onIceField(p.x, p.y);
+        const canGreet = dTarget < 62 || dp < 76 ||
+          (playerUnsafe && dp < 330 && dTarget < 190 && !this._inBoarZone(c.x, c.y));
+        if (canGreet) {
+          c.phase = 'stand'; c.phaseT = 2.6;
+          if (!c.greeted) { c.greeted = true; this._ciociSay(c, c.line, 4.2); }
+        } else if (c.seekT > 90) {
+          c.phase = 'return'; this._ciociRouteHome(c);
+        } else if (c.route.length) {
+          const wp = c.route[0];
+          if (this._ciociStep(c, wp.x, wp.y, 158, dt) < 28) { c.route.shift(); c.path = null; }
+        } else {
+          this._ciociStep(c, target.x, target.y, 158, dt);
+        }
+      } else if (c.phase === 'stand') {
+        facePlayer();
+        c.phaseT -= dt;
+        if (c.phaseT <= 0) { c.phase = 'follow'; c.phaseT = 6.5; }
+      } else if (c.phase === 'follow') {
+        c.phaseT -= dt;
+        const target = this._ciociSafeTarget();
+        const dTarget = Math.hypot(target.x - c.x, target.y - c.y);
+        if (dTarget > 82) this._ciociStep(c, target.x, target.y, 172, dt);
+        else facePlayer();
+        if (c.phaseT <= 0) {
+          c.phase = 'return';
+          if (!c.saidCold) { c.saidCold = true; this._ciociSay(c, c.coldLine, 3.6); }
+          this._ciociRouteHome(c);
+        }
+      } else if (c.phase === 'return' || c.phase === 'flee') {
+        // v2.0.32: home is one target (the porch spawn) and
+        // _ciociStep A*-plans the walkable way there from wherever
+        // she is — field, playground, corridor, barn door. A
+        // watchdog watches real progress: wedged for 4 s means the
+        // plan is dropped and replanned from the spot; wedged three
+        // times running she steps to the nearest walkable ground
+        // toward home; and a hard cap guarantees she is never left
+        // stranded outside forever (the old bug).
+        if (!c.route.length) this._ciociRouteHome(c);
+        const sp = c.phase === 'flee' ? 212 : 158;
+        c.returnT = (c.returnT || 0) + dt;
+        // Progress means CLOSER TO HOME, not just moving: the old
+        // movement check missed her orbiting in a pocket between a
+        // fort and the fence, busy but going nowhere.
+        const distHomeNow = Math.hypot(SPAWN.x - c.x, SPAWN.y - c.y);
+        if (c.bestHome == null || distHomeNow < c.bestHome) c.bestHome = distHomeNow;
+        c.progT = (c.progT || 0) + dt;
+        if (c.progT >= 5) {
+          const improved = (c.winBestHome == null ? Infinity : c.winBestHome) - c.bestHome;
+          if (improved < 30 && distHomeNow > 60) {
+            c.stuckN = (c.stuckN || 0) + 1;
+            c.path = null; c.pathGoal = null; c.pathT = 0; // replan from here
+            if (c.stuckN >= 2) {
+              // Wedged in a pocket the plan cannot lead her out of:
+              // step to the nearest ground she may stand on that is
+              // clearly closer to home. Small real step, only after
+              // ~10 s of no progress — never a teleport home.
+              let best = null;
+              for (let rad = 30; rad <= 240 && !best; rad += 15) {
+                let bd = 1e18;
+                for (let a = 0; a < Math.PI * 2; a += Math.PI / 20) {
+                  const x = c.x + Math.cos(a) * rad, y = c.y + Math.sin(a) * rad;
+                  if (!ciociPassable(x, y, c.r)) continue;
+                  const d = Math.hypot(SPAWN.x - x, SPAWN.y - y);
+                  if (d < distHomeNow - 50 && d + rad * 0.4 < bd) { bd = d + rad * 0.4; best = { x, y }; }
+                }
+              }
+              if (best) { c.x = best.x; c.y = best.y; c.curSp = 0; c.recovered = true; c.bestHome = null; }
+              c.stuckN = 0;
+            }
+          } else c.stuckN = 0;
+          c.progT = 0; c.winBestHome = c.bestHome; c.bestHome = distHomeNow;
+        }
+        const dHome = this._ciociStep(c, SPAWN.x, SPAWN.y, sp, dt);
+        if (dHome < 26 || c.returnT > 70) {
+          this.cioci = null;
+          if (this.onCiociDone) this.onCiociDone();
+        }
+      }
+    }
     // v2.0.21: pen gate on the south fence of each pen — stand there to
     // let that dog out (it then roams the yard and hunts boars).
     // v2.0.23: the gate works from BOTH sides and toggles — Nathaniel
@@ -796,18 +3063,71 @@
       }
       return best;
     }
+    // v2.0.25: top of the icy run on the playground hill.
+    // v2.0.43: no sled waits up here — the ride only opens with
+    // Nathaniel's own sled attached and dragged up the hill with
+    // him; without it the button says NEED SLED! (see getAction).
+    nearSled() { return Math.hypot(this.p.x - SLED_START.x, this.p.y - SLED_START.y) < 74; }
+    // v2.0.26: back from the sled run (finished, exited early, or
+    // backed out of the intro) — placed south of the start flags on
+    // the playground. v2.0.43: his sled is still attached and
+    // trails down after him; he can park it wherever he likes.
+    returnFromSled() {
+      if (!this.p) return;
+      this.p.x = SLED_RETURN.x; this.p.y = SLED_RETURN.y;
+      this.p.vx = 0; this.p.vy = 0; this.p.facing = Math.PI / 2;
+      this.cam.x = this.p.x; this.cam.y = this.p.y;
+      this.say('Back on the playground! 🛷');
+    }
+    // v2.0.25: a placed trap (set or already sprung) can be picked
+    // back up and thrown again — traps are conserved, never duped.
+    nearPlacedTrap() {
+      let best = null, bd = 54;
+      for (const tr of this.traps || []) {
+        if (tr.flyT > 0) continue;
+        const d = Math.hypot(tr.x - this.p.x, tr.y - this.p.y);
+        if (d < bd) { bd = d; best = tr; }
+      }
+      return best;
+    }
     canSetTrap() {
-      if (this.trapsCarried <= 0 || this.insideBarn() || this.insideShed()) return false;
+      if (this.trapsCarried <= 0 || this.insideBarn() || this.insideShed() || this.insideCoop()) return false;
       if (this.p.x > 650 && this.p.x < 812 && this.p.y > 758) return false; // v2.0.14: not on the porch
       return true;
     }
     getAction() {
-      if (this.fleeing || (this.p && this.p.fallT > 0)) return null;
+      if (this.fleeing || this._isPlayerDown()) return null;
+      if (this.nearEggBasket())
+        return { icon: '🥚', text: this.eggsCarried >= 20 ? 'TAKE EGGS TO BABCI!'
+          : this.eggCd > 0 ? 'HENS RESTING ' + Math.ceil(this.eggCd) + 's' : 'CATCH EGGS!' };
       if (this.nearDoor()) return { icon: '🚪', text: 'GO INSIDE' };
+      if (this.nearYardSled()) return { icon: '🛷',
+        text: this.yardSled.state === 'parkedLoaded' ? 'TAKE BOAR SLED!' : 'TAKE SLED' };
+      if (this.yardSled && this.yardSled.state === 'carried' && this.nearDownBoar())
+        return { icon: '🐗', text: 'LOAD BOAR!' };
+      if (this.nearDownBoar()) return { icon: '🛷', text: 'NEED SLED!' };
       const stall = this.nearStall();
       if (stall) return { icon: stall.icon, text: stall.label };
       const mush = this.nearMushroom();
       if (mush) return { icon: '🍄', text: 'PICK MUSHROOM ' + this.mushroomPicked + '/3' };
+      if (this.nearSled()) {
+        // v2.0.43: the icy run needs his own sled attached (empty —
+        // a boar-loaded sled has to be parked first, boar and all).
+        const st = this.yardSled ? this.yardSled.state : 'gone';
+        if (st === 'loaded') return { icon: '🐗', text: 'PARK THE BOAR FIRST!' };
+        if (st !== 'carried') return { icon: '🛷', text: 'NEED SLED!' };
+        return { icon: '🛷', text: this.sledCd > 0 ? 'SLED RESTING ' + Math.ceil(this.sledCd) + 's' : 'RIDE THE SLED!' };
+      }
+      const peekKamil = this.nearKamil(); // v2.0.43 hidden Kamil up close
+      if (peekKamil) return { icon: '👀', text: 'PEEK!' };
+      // v2.0.43: PARK SLED (detach) is always on the button while
+      // the sled is attached — only the spot actions above (door,
+      // load boar, stall, mushrooms, the hill ride itself) outrank
+      // it, and tapping the sled detaches even there.
+      if (this.sledAttached())
+        return { icon: '🛷', text: this.yardSled.state === 'loaded' ? 'PARK BOAR SLED' : 'PARK SLED' };
+      const placedTrap = this.nearPlacedTrap();
+      if (placedTrap) return { icon: '🪤', text: placedTrap.shut ? 'TAKE TRAP BACK' : 'PICK UP TRAP' };
       const gateDog = this.nearPenGate();
       if (gateDog) {
         if (gateDog.state === 'pen') return { icon: '🐕', text: 'LET ' + gateDog.name.toUpperCase() + ' OUT!' };
@@ -817,8 +3137,84 @@
       if (this.nearSword()) return { icon: '⚔️', text: 'PICK UP SWORD' };
       if (this.nearTrapSpot()) return { icon: '🪤', text: 'TAKE TRAP' };
       const dg = this.nearDog(); if (dg) return { icon: '🐕', text: 'PET ' + dg.name.toUpperCase() };
+      const tapNpc = this.nearTapNpc(); // v2.0.37 purple talk button by the girls / Remek
+      if (tapNpc) return { icon: '💬', text: tapNpc.label };
       if (this.canSetTrap()) return { icon: '🪤', text: 'SET TRAP (' + this.trapsCarried + ')' };
       return null;
+    }
+    // ---------- v2.0.29: coop hens + Nu Pogodi egg catch ----------
+    // The basket opens the egg-catch mini-game (minigames.js):
+    // catch 20 eggs left/right/up/down at rising tempo, misses
+    // just splat. The full basket then rides in the HUD until
+    // Babci at home trades it for €3; the hens' cooldown starts
+    // only after that delivery (game.js owns both).
+    startEggCatch() {
+      if (this.fleeing) return false;
+      if (this.eggsCarried >= 20) {
+        this.say('Basket full! 🥚 Take the eggs home to Babci!');
+        return false;
+      }
+      if (this.eggCd > 0) {
+        this.say('Hens are resting! 🐔 ' + Math.ceil(this.eggCd) + 's');
+        return false;
+      }
+      for (const h of this.chickens || []) { h.flapT = 0.6; h.cluckCd = Math.min(h.cluckCd, 0.2 + Math.random() * 0.5); }
+      if (this.onEggCatch) return this.onEggCatch();
+      return false;
+    }
+    eggState() {
+      return { coop: { ...COOP }, passage: { ...COOP_PASSAGE }, basket: { ...EGG_BASKET },
+        nests: COOP_NESTS.map((n) => ({ ...n })),
+        insideCoop: this.insideCoop(), nearBasket: this.nearEggBasket(),
+        chickens: (this.chickens || []).map((h) => ({ x: Math.round(h.x), y: Math.round(h.y),
+          flapT: Number((h.flapT || 0).toFixed(2)), bubbleT: Number((h.bubbleT || 0).toFixed(2)) })),
+        eggCd: Number((this.eggCd || 0).toFixed(1)),
+        eggsCarried: this.eggsCarried || 0,
+        passageFree: free(COOP_PASSAGE.x + 14, COOP_PASSAGE.y + 33, 15, true),
+        passageWallNorthBlocked: !free(COOP_PASSAGE.x + 14, COOP_PASSAGE.y - 26, 15, true),
+        passageWallSouthBlocked: !free(COOP_PASSAGE.x + 14, COOP_PASSAGE.y + COOP_PASSAGE.h + 26, 15, true),
+        coopEastWallBlocked: !free(COOP.x + COOP.w - 7, 533, 15, true) };
+    }
+    // Hens potter about the coop, peck at the straw, and scatter with
+    // flapping wings and clucks when Nathaniel comes too close.
+    _updateChickens(dt) {
+      const p = this.p;
+      for (const h of this.chickens || []) {
+        if (h.flapT > 0) h.flapT -= dt;
+        if (h.bubbleT > 0) h.bubbleT -= dt;
+        if (h.cluckCd > 0) h.cluckCd -= dt;
+        h.peckT -= dt;
+        if (h.peckT < -0.9) h.peckT = 1.2 + Math.random() * 2.6;
+        const dp = p ? Math.hypot(p.x - h.x, p.y - h.y) : 9999;
+        const scared = !!(p && this.insideCoop() && dp < 92 && !this.fleeing);
+        if (scared) {
+          if (h.flapT <= 0 && dp < 58) h.flapT = 0.55;
+          if (h.cluckCd <= 0) { h.cluckCd = 1.6 + Math.random() * 1.6; h.bubbleT = 1.2; this._cluck(h); }
+          const ax = h.x + (h.x - p.x) * 1.7, ay = h.y + (h.y - p.y) * 1.7;
+          h.tx = Math.max(COOP.x + 42, Math.min(COOP.x + COOP.w - 42, ax));
+          h.ty = Math.max(COOP.y + 50, Math.min(COOP.y + COOP.h - 50, ay));
+          h.goalT = 0.4;
+        }
+        h.goalT -= dt;
+        if (h.goalT <= 0 || Math.hypot(h.tx - h.x, h.ty - h.y) < 12) {
+          h.goalT = 2 + Math.random() * 3;
+          h.tx = COOP.x + 48 + Math.random() * (COOP.w - 96);
+          h.ty = COOP.y + 56 + Math.random() * (COOP.h - 112);
+        }
+        const dx = h.tx - h.x, dy = h.ty - h.y, d = Math.hypot(dx, dy);
+        const sp = scared ? 128 : 42;
+        if (d > 4) {
+          const want = Math.atan2(dy, dx);
+          h.ang = wrapAng(turnToward(h.ang, want, (scared ? 5.2 : 2.4) * dt));
+          h.curSp = Math.min(sp, (h.curSp || 0) + 420 * dt);
+          h.x += Math.cos(h.ang) * h.curSp * dt;
+          h.y += Math.sin(h.ang) * h.curSp * dt;
+          h.x = Math.max(COOP.x + 34, Math.min(COOP.x + COOP.w - 34, h.x));
+          h.y = Math.max(COOP.y + 44, Math.min(COOP.y + COOP.h - 44, h.y));
+          h.dir = Math.cos(h.ang) < 0 ? -1 : 1;
+          h.walk += dt * (scared ? 17 : 9);
+        } else h.curSp = Math.max(0, (h.curSp || 0) - 420 * dt);
+      }
     }
     // v2.0.21: buy from a field stall — real euros out of the round
     // (game.js owns the purse), real bonus in return. No charge when
@@ -951,12 +3347,42 @@
       }
     }
     doAction() {
-      if (this.fleeing) return;
+      if (this.fleeing || this._isPlayerDown()) return; // v2.0.31: no actions while lying/getting up
+      if (this.nearEggBasket()) { this.startEggCatch(); return; }
       if (this.nearDoor()) { this.exit(); return; }
+      if (this.nearYardSled()) { this.takeYardSled(); return; }
+      if (this.yardSled && this.yardSled.state === 'carried' && this.nearDownBoar()) { this.loadBoarOnSled(); return; }
+      if (this.nearDownBoar()) { this.say('I need the sled! 🛷'); return; }
       const stall = this.nearStall();
       if (stall) { this._buyStall(stall); return; }
       const mush = this.nearMushroom();
       if (mush) { this._pickMushroom(mush); return; }
+      if (this.nearSled()) { // v2.0.25: sled run mini-game (cooldown stops euro farming)
+        // v2.0.43: no attached sled, no ride — bring the yard sled
+        // up the hill first. A boar on the sled blocks it too.
+        const st = this.yardSled ? this.yardSled.state : 'gone';
+        if (st === 'loaded') { this.say('Park the boar sled first! 🐗🛷'); return; }
+        if (st !== 'carried') { this.say('I need my sled for the hill! 🛷 Bring it up here!'); return; }
+        if (this.sledCd > 0) { this.say('Sled is resting! 🛷 ' + Math.ceil(this.sledCd) + 's'); return; }
+        // v2.0.26: cooldown starts when the ride actually starts
+        // (game.js onPlayStart), not on opening the intro — backing
+        // out of an accidental entry costs nothing.
+        if (this.onSled) this.onSled();
+        return;
+      }
+      const peekKamil = this.nearKamil(); // v2.0.43
+      if (peekKamil) { this.discoverKamil(peekKamil); return; }
+      if (this.sledAttached()) { this.dropYardSled(); return; } // v2.0.43 PARK SLED button
+      const placedTrap = this.nearPlacedTrap();
+      if (placedTrap) { // v2.0.25: take a set/sprung trap back and throw it again
+        this.traps = this.traps.filter((tr) => tr !== placedTrap);
+        this.trapsCarried = Math.min(2, this.trapsCarried + 1);
+        this.trapsReused = (this.trapsReused || 0) + 1;
+        this.say(placedTrap.shut ? 'Trap back! Throw it again! 🪤' : 'Got my trap back! 🪤');
+        this.float(placedTrap.x, placedTrap.y - 30, '🪤 +1', '#dff2ff');
+        this._clank();
+        return;
+      }
       const gateDog = this.nearPenGate();
       if (gateDog) {
         if (gateDog.state === 'pen') this._releaseDog(gateDog);
@@ -965,6 +3391,8 @@
       }
       if (this.nearSword()) {
         this.sword.onGround = false; this.hasSword = true;
+        this.rememberedSword = true; // v2.0.41: remembered for good
+        if (this.onSwordRemembered) this.onSwordRemembered();
         this.say('A sword! Hiyaa!'); this.audio.sfxCoin && this.audio.sfxCoin(false); return;
       }
       if (this.nearTrapSpot()) {
@@ -985,14 +3413,29 @@
         if (this.petSoundCd <= 0) { this.petSoundCd = 1.6; this._happyBark(dg); }
         return;
       }
+      // v2.0.37: purple TALK TO ... button = the canvas tap itself
+      const tapNpc = this.nearTapNpc();
+      if (tapNpc) { this.tapNpcAt(tapNpc.ent.x, tapNpc.ent.y - 8); return; }
       if (this.canSetTrap()) {
+        // v2.0.25: Nathaniel THROWS the trap — it arcs out in front of
+        // him and lands armed (it cannot catch anything mid-flight,
+        // and if the landing spot is inside a solid it drops at his feet).
         const a = this.p.facing;
-        this.traps.push({ x: this.p.x + Math.cos(a) * 30, y: this.p.y + Math.sin(a) * 30 + 8, shut: false, t: 0 });
-        this.trapsCarried--; this.say('Trap set!'); this._clank();
+        let lx = this.p.x + Math.cos(a) * 96, ly = this.p.y + Math.sin(a) * 96 + 8;
+        if (!free(lx, ly, 12, true)) { lx = this.p.x + Math.cos(a) * 34; ly = this.p.y + Math.sin(a) * 34 + 8; }
+        this.traps.push({ x: this.p.x, y: this.p.y + 8, sx: this.p.x, sy: this.p.y + 8,
+          lx, ly, flyT: 0.42, flyDur: 0.42, shut: false, t: 0 });
+        this.trapsCarried--; this.say('Trap away! 🪤'); this._whoosh();
       }
     }
     doSlash() {
-      if (this.fleeing || (this.p && this.p.fallT > 0) || !this.hasSword || this.swing > 0) return false;
+      // v2.0.29: the sled is tied behind him — hands stay free for
+      // the sword (and snowballs) with the boar loaded, no unhitching.
+      if (this.fleeing || this._isPlayerDown() || !this.hasSword || this.swing > 0) return false;
+      if (this.snowHeld) { // v2.0.25: sword comes back out, snowball drops
+        this.snowHeld = false;
+        this.float(this.p.x, this.p.y - 40, '⚔️', '#dff2ff');
+      }
       this.swing = 0.32;
       this._whoosh();
       for (const b of this.boars) {
@@ -1004,15 +3447,325 @@
         if (Math.abs(da) < 1.15 || d < 34) this._defeat(b, '+1 BOAR!');
       }
       this._slashLaundry();
-      this._slashProps();
+      const smashedProps = this._slashProps();
+      if (!smashedProps) this._slashNpcs(); // v2.0.35 sword waved at Remek / the girls
       this._slashSnow();
+      this._slashKids();  // v2.0.25: whack a chasing kid — falls, gives up
+      this._slashChickens(); // v2.0.29 hens scatter, never harmed
+      this._slashForts(); // v2.0.25: demolish snow forts
       return true;
+    }
+    // v2.0.25: sword vs kids — only kids who are after Nathaniel
+    // (chasing from the rink, or pelting him on the playground) get
+    // whacked: they fall over and give up for a good while, so he
+    // does not have to take the hit every time. Innocent skaters
+    // just get a whoosh.
+    _slashKids() {
+      let hit = 0;
+      const all = (this.iceKids || []).concat(this.playKids || []);
+      for (const k of all) {
+        if (k.state === 'fallen') continue;
+        // v2.0.44: off the rink ANY rink kid can be whacked — he gets
+        // up where it happened, mills around that spot and throws
+        // snow back. On the ice only an attacking kid (innocent
+        // skaters still just get a whoosh), playground as before.
+        const offRink = !k.play && !onIceField(k.x, k.y);
+        if (!(k.state === 'attack' || k.play || offRink)) continue;
+        const dx = k.x - this.p.x, dy = k.y - this.p.y, d = Math.hypot(dx, dy);
+        if (d > 86) continue;
+        let da = Math.atan2(dy, dx) - this.p.facing;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) >= 1.2 && d >= 42) continue;
+        k.state = 'fallen'; k.fallT = 1.5; k.giveUpT = 9; k.attackCd = 9;
+        if (offRink) { // v2.0.44: up again HERE, snowball fight from this spot
+          k.afterFall = 'yard'; k.giveUpT = 0; k.attackCd = 0;
+          k.anchorX = k.x; k.anchorY = k.y; k.throwT = 0.9;
+        }
+        const nx = d > 0.01 ? dx / d : 1, ny = d > 0.01 ? dy / d : 0;
+        k.vx = nx * 190; k.vy = ny * 190; k.curSp = 0;
+        hit++;
+        this.float(k.x, k.y - 44, 'WHACK! 💫', '#ffe866');
+        this.stars(k.x, k.y - 8, '#ffffff', 12);
+      }
+      if (hit) { this._snowPoof(); this.say('Ha! Take that! ⚔️'); }
+      return hit;
+    }
+    // v2.0.25: snow forts take 3 sword hits, shedding chunks each
+    // time, then collapse into rubble (collision goes with them).
+    _slashForts() {
+      let hit = 0;
+      for (const f of FORTS) {
+        if (f.hp <= 0) continue;
+        const cx = Math.max(f.x, Math.min(this.p.x, f.x + f.w));
+        const cy = Math.max(f.y, Math.min(this.p.y, f.y + f.h));
+        if (Math.hypot(cx - this.p.x, cy - this.p.y) > 74) continue;
+        f.hp--; hit++;
+        // v2.0.26: the killing hit collapses the WHOLE wall/pillar —
+        // chunks burst along its full length and fall to the ground
+        // footprint, then only a flat rubble pile remains (no snow
+        // left hanging where the pillar stood, no pillar shadow).
+        const down = f.hp === 0;
+        if (down) f.fallT = 0.5;
+        const nChunks = down ? 34 : 16;
+        for (let i = 0; i < nChunks; i++) {
+          const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 150;
+          const along = down ? Math.random() : 0.5;
+          const sx = down ? f.x + along * f.w : cx + (Math.random() - 0.5) * 30;
+          const sy = down ? f.y + along * f.h : cy;
+          this.snowChunks.push({ x: sx, y: sy - 10 - Math.random() * 18,
+            vx: Math.cos(a) * sp + Math.cos(this.p.facing) * 60, vy: -60 - Math.random() * 150,
+            r: 2.5 + Math.random() * 5, life: 0.9 + Math.random() * 0.4,
+            groundY: sy + 8 + Math.random() * 12 });
+        }
+        this.float(cx, cy - 34, f.hp > 0 ? 'CRACK! 🧱' : 'FORT DOWN! 😈', '#dff2ff');
+        if (down) this.say('Snow fort demolished! ⚔️☃️');
+      }
+      if (hit) this._snowPoof();
+      return hit;
+    }
+    _slashChickens() {
+      if (!this.insideCoop()) return 0;
+      let scared = 0;
+      for (const h of this.chickens || []) {
+        const dx = h.x - this.p.x, dy = h.y - this.p.y, d = Math.hypot(dx, dy);
+        if (d > 92) continue;
+        let da = Math.atan2(dy, dx) - this.p.facing;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) >= 1.25 && d >= 44) continue;
+        h.flapT = 0.9; h.bubbleT = 1.4; h.cluckCd = 0;
+        h.tx = Math.max(COOP.x + 42, Math.min(COOP.x + COOP.w - 42, h.x + (dx || 30) * 2));
+        h.ty = Math.max(COOP.y + 50, Math.min(COOP.y + COOP.h - 50, h.y + (dy || 20) * 2));
+        this._cluck(h);
+        scared++;
+      }
+      if (scared) this.say('Bok bok! 🐔💨');
+      return scared;
+    }
+    // v2.0.26: snowball button state for the HUD. On bare ice (rink
+    // or frozen pool) there is no snow to scoop, so canScoop is
+    // false there — but a ball scooped earlier can still be thrown
+    // from the ice (canThrow stays true while holding one).
+    // v2.0.31: the gravel road/driveway is the same — no snow on
+    // the szuter, scoop blocked, throw kept.
+    // v2.0.27: EVERYONE leaves prints in the snow — Nathaniel, the
+    // dogs, the boars, the kids and Cioci. People alternate left /
+    // right foot (never one-footed), dogs alternate paws, boars
+    // leave cloven hoof marks. No prints on bare ice. Prints fade
+    // out over a few seconds and sit in the ground layer.
+    _trackPrints(e, kind, stride, yOff, spread, life, scale) {
+      if (!e) return;
+      if (e.printX == null) { e.printX = e.x; e.printY = e.y; return; }
+      if (Math.hypot(e.x - e.printX, e.y - e.printY) < stride) return;
+      const ang = Math.atan2(e.y - e.printY, e.x - e.printX);
+      e.printX = e.x; e.printY = e.y;
+      if (onIceSurface(e.x, e.y)) return; // skating, not stepping
+      if (e === this.p && (this.insideBarn() || this.insideShed() || this.insideCoop())) return; // v2.0.29 no snow prints on straw
+      e.printSide = -(e.printSide || 1);
+      this.prints.push({
+        x: e.x - Math.sin(ang) * spread * e.printSide,
+        y: e.y + yOff + Math.cos(ang) * spread * e.printSide,
+        ang, kind, life, s: scale || 1,
+      });
+    }
+    snowballState() {
+      const onIce = !!(this.p && onIceSurface(this.p.x, this.p.y));
+      const onGravel = !!(this.p && onGravelSurface(this.p.x, this.p.y));
+      const noSnow = onIce || onGravel;
+      const down = this._isPlayerDown(); // v2.0.31: no scoop/throw while lying or getting up
+      return { holding: !!this.snowHeld, onIce, onGravel, noSnow, down,
+        canScoop: !this.snowHeld && !noSnow && !down, canThrow: !!this.snowHeld && !down };
+    }
+    // v2.0.25: SNOWBALLS — tap SNOWBALL: Nathaniel sheathes the
+    // sword, scoops and packs a snowball (held in his hand, button
+    // flips to THROW!); tap again to throw it, auto-aimed at the
+    // nearest kid/boar in front of him. Slashing drops the ball and
+    // brings the sword back out, so the sword is never lost.
+    snowballAction() {
+      // v2.0.29: snowballs work with the sled hitched too
+      if (this.fleeing || !this.p || this._isPlayerDown()) return false;
+      if (!this.snowHeld) {
+        // v2.0.26: no loose snow on the rink / frozen pool — where
+        // would he get it from? Scooping is blocked on the ice;
+        // step off onto snow first. (Throwing a held ball on the
+        // ice below is untouched.)
+        // v2.0.31: same on the gravel road/driveway — no snow on
+        // the szuter, scoop blocked, held ball still throws.
+        if (onIceSurface(this.p.x, this.p.y)) {
+          this.say('No snow on the ice! ⛸️');
+          this.float(this.p.x, this.p.y - 44, 'NO SNOW! ⛸️', '#dff2ff');
+          return false;
+        }
+        if (onGravelSurface(this.p.x, this.p.y)) {
+          this.say('No snow on the road! 🛣️');
+          this.float(this.p.x, this.p.y - 44, 'NO SNOW! 🛣️', '#dff2ff');
+          return false;
+        }
+        if (this.throwCd > 0) return false;
+        this.snowHeld = true;
+        this.scoopT = 0.38;
+        this.say(this.hasSword ? 'Sword away... snowball! ❄️' : 'Snowball! ❄️');
+        this.stars(this.p.x, this.p.y + 12, '#ffffff', 7);
+        this._snowPoof();
+        return true;
+      }
+      // throw: auto-aim at nearest kid/boar within 340px in a wide cone
+      let tx = this.p.x + Math.cos(this.p.facing) * 300;
+      let ty = this.p.y + Math.sin(this.p.facing) * 300;
+      let best = null, bd = 340;
+      const targets = (this.iceKids || []).concat(this.playKids || [],
+        (this.boars || []).filter((b) => b.alive && !b.trapped),
+        this.cioci ? [this.cioci] : []); // v2.0.27 Cioci is fair game too
+      for (const o of targets) {
+        const dx = o.x - this.p.x, dy = o.y - this.p.y, d = Math.hypot(dx, dy);
+        if (d > bd || d < 24) continue;
+        let da = Math.atan2(dy, dx) - this.p.facing;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) > 1.25) continue;
+        bd = d; best = o;
+      }
+      if (best) { tx = best.x + (best.vx || 0) * 0.25; ty = best.y + (best.vy || 0) * 0.25; }
+      this._throwSnowball(this.p.x, this.p.y - 14, tx, ty, 'nath');
+      this.snowHeld = false;
+      this.throwCd = 0.45;
+      this.say('Take that! ❄️');
+      return true;
+    }
+    _throwSnowball(sx, sy, tx, ty, from) {
+      const dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy) || 1;
+      const sp = 520; // v2.0.25: fast enough to tag a running kid
+      this.snowballs.push({ x: sx, y: sy, vx: dx / d * sp, vy: dy / d * sp,
+        t: 0, dur: Math.min(0.95, d / sp), from, sx, sy, tx, ty });
+      this._whoosh({ x: sx, y: sy }); // v2.0.29 heard from where it was thrown
+    }
+    _updateSnowballs(dt) {
+      const p = this.p;
+      for (let i = this.snowballs.length - 1; i >= 0; i--) {
+        const b = this.snowballs[i];
+        b.t += dt;
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        let dead = b.t >= b.dur;
+        const splat = (x, y) => {
+          this.stars(x, y, '#ffffff', 10);
+          this.float(x, y - 26, 'SPLAT! ❄️', '#dff2ff');
+          this._snowPoof({ x, y }); // v2.0.29 splat volume by distance
+        };
+        if (b.from === 'nath') {
+          const all = (this.iceKids || []).concat(this.playKids || []);
+          for (const k of all) {
+            if (k.state === 'fallen') continue;
+            if (Math.hypot(k.x - b.x, (k.y - 12) - b.y) < 30) {
+              k.state = 'fallen'; k.fallT = 1.3; k.giveUpT = 8; k.attackCd = 8;
+              // v2.0.43: a rink kid tagged OFF the rink gets up into
+              // yard snow play and throws back; on the ice / playground
+              // kids keep the old give-up behaviour.
+              if (!k.play && !onIceField(k.x, k.y)) { k.afterFall = 'yard'; k.giveUpT = 0;
+                k.anchorX = k.x; k.anchorY = k.y; k.throwT = 0.9; } // v2.0.44 stay at the hit spot
+              k.vx = b.vx * 0.35; k.vy = b.vy * 0.35; k.curSp = 0;
+              this.snowHits = (this.snowHits || 0) + 1;
+              splat(k.x, k.y - 16);
+              this.say('Gotcha! ❄️😈');
+              dead = true; break;
+            }
+          }
+          if (!dead && this.remek &&
+              Math.hypot(this.remek.x - b.x, (this.remek.y - 12) - b.y) < 30) {
+            // v2.0.35 snowball in Uncle Remek: same telling-off
+            const r = this.remek;
+            this.snowHits = (this.snowHits || 0) + 1;
+            splat(r.x, r.y - 16);
+            if (r.reactCd <= 0) {
+              r.state = 'react'; r.reactT = 2.4; r.kurdeT = 0.7; r.working = false; r.reactCd = 5;
+              this._facePlayer(r);
+              this._npcSay(r, REMEK_LINES.sword);
+            }
+            this.say('Got Uncle Remek! ❄️😈');
+            dead = true;
+          }
+          if (!dead) for (const g of this.girls || []) {
+            if (Math.hypot(g.x - b.x, (g.y - 12) - b.y) >= 28) continue;
+            // v2.0.35 snowball in a hopscotch girl: squeal + hop aside
+            this.snowHits = (this.snowHits || 0) + 1;
+            splat(g.x, g.y - 16);
+            if (this.npcSwordCd <= 0) {
+              this.npcSwordCd = 6;
+              this._facePlayer(g);
+              this._npcSay(g, GIRL_LINES[g.id].oops);
+            }
+            this.say('Got ' + (g.id === 'oliwia' ? 'Oliwia' : 'Lenka') + '! ❄️😈');
+            dead = true; break;
+          }
+          if (!dead && this.cioci &&
+              Math.hypot(this.cioci.x - b.x, (this.cioci.y - 12) - b.y) < 30) {
+            // v2.0.28: snowball in Cioci! She yelps in her real
+            // voice, scoops up snow and throws right back.
+            const c = this.cioci;
+            this.snowHits = (this.snowHits || 0) + 1;
+            this.ciociSnowHits = (this.ciociSnowHits || 0) + 1;
+            splat(c.x, c.y - 16);
+            this._ciociSay(c, { text: 'Hey! You cheeky boy! ❄️😄', voice: 'cioci_snowball' }, 3.2);
+            c.scoopT = 0.85; // bend down, pack a ball, throw back
+            this.say('Got Cioci! ❄️😈');
+            dead = true;
+          }
+          if (!dead) for (const bo of this.boars || []) {
+            if (!bo.alive || bo.trapped) continue;
+            if (Math.hypot(bo.x - b.x, bo.y - b.y) < 26) {
+              // v2.0.26: snowball scares the boar off — it bolts a
+              // few steps away, then turns in a smooth arc and comes
+              // back to chase Nathaniel. fleeAng starts at its CURRENT
+              // heading and only rotates toward "away" (see boar
+              // update), and speed ramps through steer() accel, so
+              // there is no instant reversal or speed snap.
+              bo.fleeAng = bo.ang;
+              bo.snowScareT = 1.15; bo.snowReturnT = 2.4;
+              bo.fleeT = 0; bo.retreatT = 0;
+              this.snowHits = (this.snowHits || 0) + 1;
+              splat(bo.x, bo.y - 10);
+              this.float(bo.x, bo.y - 40, 'OINK! 🐗❄️', '#dff2ff');
+              this.say('Scared him! ❄️🐗');
+              dead = true; break;
+            }
+          }
+        } else if (b.from === 'cioci') { // v2.0.27 Cioci throws back
+          if (!this.fleeing && Math.hypot(p.x - b.x, (p.y - 12) - b.y) < 26 &&
+              this._knockPlayerFlat(b.vx * 0.3, b.vy * 0.3)) {
+            // v2.0.31: knocked flat, lies still, gets up — NO energy loss
+            splat(p.x, p.y - 16);
+            this.say('Whoa! Cioci got me! ❄️😂');
+            // her "Take that!" already played as she threw (v2.0.28)
+            this.ciociSnowBack = (this.ciociSnowBack || 0) + 1;
+            dead = true;
+          }
+        } else { // a playground kid threw it
+          if (!this.fleeing && p.fallT <= 0 &&
+              Math.hypot(p.x - b.x, (p.y - 12) - b.y) < 24) {
+            this.snowSlowT = 0.9; // splat slows him briefly, no energy loss
+            splat(p.x, p.y - 16);
+            this.say('Hey! Cold! ❄️');
+            dead = true;
+          } else {
+            for (const k of this.playKids || []) {
+              if (k.state === 'fallen' || k === b.thrower) continue;
+              if (Math.hypot(k.x - b.x, (k.y - 12) - b.y) < 22) {
+                k.state = 'fallen'; k.fallT = 1.1; k.giveUpT = 4;
+                k.vx = b.vx * 0.3; k.vy = b.vy * 0.3; k.curSp = 0;
+                splat(k.x, k.y - 16);
+                dead = true; break;
+              }
+            }
+          }
+        }
+        if (dead) {
+          if (b.t >= b.dur) splat(b.x, b.y);
+          this.snowballs.splice(i, 1);
+        }
+      }
     }
     // v2.0.16: hay bales, crates and the barrel in the barn/shed smash
     // apart under the sword — straw/wood burst, the prop is gone (and its
     // collision with it) until the next visit to the yard.
     _slashProps() {
-      let smashed = 0;
+      let smashed = 0, shedSmashed = 0;
       for (const pr of PROPS) {
         if (!pr.alive) continue;
         const dx = pr.x - this.p.x, dy = pr.y - this.p.y, d = Math.hypot(dx, dy);
@@ -1021,6 +3774,7 @@
         da = Math.atan2(Math.sin(da), Math.cos(da));
         if (Math.abs(da) >= 1.2 && d >= 44) continue;
         pr.alive = false; smashed++; this.propsSmashed++;
+        if (pr.x > SHED.x && pr.x < SHED.x + SHED.w && pr.y > SHED.y && pr.y < SHED.y + SHED.h) shedSmashed++;
         const col = pr.kind === 'hay' ? '#e8c85a' : '#b07a3f';
         this.stars(pr.x, pr.y, col, 18);
         this.float(pr.x, pr.y - 30, pr.kind === 'hay' ? 'WHACK! 🌾' : 'CRASH! 📦', '#ffe866');
@@ -1030,6 +3784,7 @@
         if (this.propsSmashed === smashed) this.say('Hehe! Smash it all! ⚔️');
         else if (this.propsSmashed >= PROPS.length) this.say('Everything is SMASHED! 😈');
       }
+      if (shedSmashed) this._remekSmash(shedSmashed); // v2.0.35 Uncle Remek objects!
       return smashed;
     }
     // v2.0.19: snowmen / snow animals between the dog pens burst into
@@ -1066,11 +3821,38 @@
       return smashed;
     }
     _defeat(b, txt) {
-      b.alive = false; b.respawn = 10;
+      b.alive = false; b.trapped = 0; b.moving = false; b.curSp = 0;
       this.kills++;
       this.stars(b.x, b.y, '#ffe866', 16);
       this.float(b.x, b.y - 30, txt, '#ffe866');
-      this._squeal();
+      this._squeal(b); // v2.0.29 a far dog-kill is not heard at the house
+      // v2.0.29: EVERY defeated boar rolls onto his side and lies
+      // there (dedicated side pose in animals.js) — none vanish on
+      // the spot or lie on their belly. The quest boar stays down
+      // for the sled; the others lie a few seconds, fade into the
+      // snow and only then respawn.
+      b.down = true; b.loaded = false;
+      if (!this.boarQuestDone && this.downBoarId == null && !this._loadedBoar()) {
+        // v2.0.31: the sled quest boar lies exactly as before —
+        // classic side pose, no varied rotation/folding.
+        b.questDown = true; b.downT = Infinity; b.respawn = Infinity; this.downBoarId = b.id;
+        b.downPose = null;
+        this.float(b.x, b.y - 56, '🐗💫 HE STAYS!', '#ffe866');
+        this.say('He stays! Get the sled! 🛷');
+      } else {
+        b.questDown = false; b.downT = 7; b.respawn = 4;
+        // v2.0.31: every other defeated boar lands differently —
+        // varied rotation, flip and leg/ear/tail folding, sequenced
+        // by kill count alone: rot/variant/flip cycles (6/3/2) give
+        // six distinct landings in a row, so no two neighbours match.
+        const ROTS = [-0.8, -0.42, -0.15, 0.28, 0.62, 1.0];
+        const seq = this.kills; // kill order decides
+        b.downPose = {
+          rot: ROTS[seq % ROTS.length],
+          flip: seq % 2 === 0,
+          variant: 1 + (seq % 3),
+        };
+      }
     }
     // v2.0.14: with the sword Nathaniel can also slash the washing on the
     // diagonal clotheslines — items in the swing arc are cut down, tumble
@@ -1129,10 +3911,14 @@
         trapsInBarn: this.trapsInBarn, trapsCarried: this.trapsCarried,
         props: PROPS.map((pr) => ({ kind: pr.kind, x: pr.x, y: pr.y, alive: pr.alive })),
         propsSmashed: this.propsSmashed || 0,
-        // v2.0.18 QA: canopies exactly over the entrances + ice state
-        barnDoorGap: { y0: 520, y1: 580 }, barnCanopy: { y0: 520, y1: 580, cy: 550 },
+        // v2.0.47 QA: NO door canopies (daszki) any more — Nathaniel
+        // walked ON them. Both buildings have a ground-level wooden
+        // plank entrance instead (deck + open door panels + posts).
+        barnDoorGap: { y0: 500, y1: 566 }, barnCanopy: null,
+        barnEntrance: { type: 'wood-planks', y0: 500, y1: 566, cy: 533, deckX0: BARN.x - 48, deckX1: BARN.x + 18 },
         barnDoorPanel: null, // v2.0.19: red cross panel removed
-        shedOpening: { y0: 730, y1: 800 }, shedCanopy: { y0: 730, y1: 800, cy: 765 },
+        shedOpening: { y0: 730, y1: 800 }, shedCanopy: null,
+        shedEntrance: { type: 'wood-planks', y0: 730, y1: 800, cy: 765, deckX0: SHED.x - 48, deckX1: SHED.x + 18 },
         pool: { ...POOL }, onIce: !!this.onIce,
         // v2.0.19 QA: snow figures between the pens + red door panel gone
         snowFigures: SNOW_FIGURES.map((sf) => ({ kind: sf.kind, x: sf.x, y: sf.y, alive: sf.alive })),
@@ -1164,15 +3950,32 @@
         goodBoyRange: GOOD_BOY_RANGE,
         lastDogKillPraise: this.lastDogKillPraise || null,
         bubble: this.bubble || '', bubbleT: Number((this.bubbleT || 0).toFixed(2)),
+        npc35: this.npcState35 ? this.npcState35() : null, // v2.0.35 Remek + girls
         dogs21: (this.dogs || []).map((d) => ({ name: d.name, state: d.state,
-          x: Math.round(d.x), y: Math.round(d.y), released: d.state !== 'pen' })),
+          x: Math.round(d.x), y: Math.round(d.y), released: d.state !== 'pen',
+          callT: Number((d.callT || 0).toFixed(2)), trickT: Number((d.trickT || 0).toFixed(2)) })),
+        lastDogCall: this.lastDogCall || null, // v2.0.26 tap-to-call QA
+        // v2.0.26 QA: Cioci visit (bubble only, no voice)
+        ciociLines: CIOCI_LINES.slice(), ciociColdLines: CIOCI_COLD_LINES.slice(),
+        cioci: this.cioci ? { x: Math.round(this.cioci.x), y: Math.round(this.cioci.y),
+          phase: this.cioci.phase, bubble: this.cioci.bubble,
+          bubbleT: Number((this.cioci.bubbleT || 0).toFixed(2)),
+          greeted: !!this.cioci.greeted, saidCold: !!this.cioci.saidCold,
+          distToPlayer: this.p ? Math.round(Math.hypot(this.p.x - this.cioci.x, this.p.y - this.cioci.y)) : null } : null,
         boars21: (this.boars || []).map((b) => ({ alive: b.alive, hp: b.hp,
           x: Math.round(b.x), y: Math.round(b.y) })),
         energy: this.energy,
         playerFallT: this.p ? Number((this.p.fallT || 0).toFixed(2)) : 0,
+        playerGetupT: this.p ? Number((this.p.getupT || 0).toFixed(2)) : 0,
+        playerFallGraceT: this.p ? Number((this.p.fallGraceT || 0).toFixed(2)) : 0,
+        playerDown: this._isPlayerDown(),
+        playerVel: this.p ? { vx: Math.round(this.p.vx || 0), vy: Math.round(this.p.vy || 0) } : null,
         iceKids: (this.iceKids || []).map((k) => ({ x: Math.round(k.x), y: Math.round(k.y), state: k.state,
           girl: !!k.girl,
           fallT: Number((k.fallT || 0).toFixed(2)), attackCd: Number((k.attackCd || 0).toFixed(2)),
+          yardT: Number((k.yardT || 0).toFixed(1)),
+          anchorX: Math.round(k.anchorX || 0), anchorY: Math.round(k.anchorY || 0),
+          anchorDist: Math.round(Math.hypot(k.x - (k.anchorX || 0), k.y - (k.anchorY || 0))),
           onIce: onIceField(k.x, k.y) })),
         secretFound: !!this.secretFound, secretStar: { ...SECRET_STAR },
         dogsDir: (this.dogs || []).map((d) => ({ name: d.name, dir: d.dir })),
@@ -1196,40 +3999,193 @@
         boars22: (this.boars || []).map((b) => ({ alive: b.alive, dir: b.dir,
           x: Math.round(b.x), y: Math.round(b.y),
           ang: Number((b.ang || 0).toFixed(3)), fleeAng: Number((b.fleeAng || 0).toFixed(3)),
-          curSp: Math.round(b.curSp || 0), fleeT: Number((b.fleeT || 0).toFixed(2)) })) };
+          curSp: Math.round(b.curSp || 0), fleeT: Number((b.fleeT || 0).toFixed(2)),
+          snowScareT: Number((b.snowScareT || 0).toFixed(2)),
+          snowReturnT: Number((b.snowReturnT || 0).toFixed(2)) })),
+        // v2.0.25 QA: playground, gate panel, forts, tables, snowballs, traps
+        play: { ...PLAY }, sledStart: { ...SLED_START }, sledCd: Number((this.sledCd || 0).toFixed(1)),
+        // v2.0.43 QA: no sled waits on the hill (flags only, hilltop
+        // open), the ride needs his attached yard sled, return spot
+        // clear. Rink lamps: small base point only (see sledQuest).
+        sledSolid: null, hillSledDrawn: false, rideNeedsAttachedSled: true,
+        sledReturn: { ...SLED_RETURN },
+        sledCentreBlocked: !free(SLED_START.x, SLED_START.y, 15, true),
+        sledReturnFree: free(SLED_RETURN.x, SLED_RETURN.y, 15, true),
+        nearSled: this.p ? this.nearSled() : false,
+        inPlayground: this.p ? inPlayground(this.p.x, this.p.y) : false,
+        playGapFree: free(600, -270, 15), playGapFenceBlocked: !free(600, -420, 15),
+        roadGapFree: free(170, 14, 15), roadGateFree: free(170, -30, 15),
+        northFenceBlocked: !free(600, 14, 15),
+        gatePanel: { x: GATE.x1 + 6, y: GATE.y + 13, flat: true, side: 'east-yard' },
+        gatePassageFree: free(GATE.cx, GATE.y, 15),
+        forts: FORTS.map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h, hp: f.hp,
+          fallT: Number((f.fallT || 0).toFixed(2)), rubble: f.hp <= 0, rubbleShadow: false, rubbleGroundLayer: true })), // v2.0.27 pile = floor
+        fortSolid: !free(FORTS[0].x + FORTS[0].w / 2, FORTS[0].y + FORTS[0].h / 2, 15),
+        tables: YARD_TABLES.map((tb) => ({ ...tb })), benches: YARD_BENCHES.map((bn) => ({ ...bn })),
+        tableSolidForDog: !free(YARD_TABLES[0].x, YARD_TABLES[0].y, 15),
+        tableWalkOver: free(YARD_TABLES[0].x, YARD_TABLES[0].y, 15, true),
+        onFurniture: !!(this.p && this.p.onFurniture),
+        playKids: (this.playKids || []).map((k) => ({ x: Math.round(k.x), y: Math.round(k.y),
+          state: k.state, giveUpT: Number((k.giveUpT || 0).toFixed(1)) })),
+        iceKids25: (this.iceKids || []).map((k) => ({ x: Math.round(k.x), y: Math.round(k.y),
+          state: k.state, giveUpT: Number((k.giveUpT || 0).toFixed(1)),
+          inStall: STALLS.some((s) => k.x > s.x && k.x < s.x + s.w && k.y > s.y && k.y < s.y + s.h) })),
+        snowHeld: !!this.snowHeld, snowballs: (this.snowballs || []).length,
+        // v2.0.26 QA: scoop blocked on rink/pool ice, throw kept;
+        // road centreline walkable end to end through both gates,
+        // and the NW fence corner is a wall again (road bent away).
+        snowball: this.snowballState ? this.snowballState() : null,
+        roadPath: ROAD_PATH.map((pt) => ({ x: pt.x, y: pt.y, free: free(pt.x, pt.y, 15, true) })),
+        roadGateCx: ROAD_GAP.cx,
+        // v2.0.27 QA: unified gravel + prints + snowfall
+        gravel: { diagonal: 460, bend: 210, drivewayEach: 240, scatter: 'hash', stripes: false },
+        prints: (this.prints || []).length,
+        bootPrints: (this.prints || []).filter((f) => f.kind === 'boot').length,
+        pawPrints: (this.prints || []).filter((f) => f.kind === 'paw').length,
+        flakes: (this.flakes || []).length,
+        hoofPrints: (this.prints || []).filter((f) => f.kind === 'hoof').length,
+        ciociSnow: { hits: this.ciociSnowHits || 0, throws: this.ciociSnowThrows || 0,
+          knockedDown: this.ciociSnowBack || 0, energyLoss: 0 },
+        // v2.0.28 QA: Cioci route/voices + boar sled quest
+        cioci28: this.cioci ? { phase: this.cioci.phase, lastVoice: this.cioci.lastVoice || null,
+          line: this.cioci.line, coldLine: this.cioci.coldLine,
+          fledBoars: !!this.cioci.fledBoars, usedRoadGap: !!this.cioci.usedRoadGap,
+          minBoarDist: Math.round(this.cioci.minBoarDist || 9999),
+          route: this.cioci.routeLog || [], inBoarZone: this._inBoarZone(this.cioci.x, this.cioci.y),
+          onIce: onIceField(this.cioci.x, this.cioci.y) } : null,
+        ciociLineVoices: CIOCI_LINES.map((l) => l.voice),
+        ciociColdVoices: CIOCI_COLD_LINES.map((l) => l.voice),
+        // v2.0.32 QA: Grok voice pack v2.3 outdoors; return watchdog
+        cioci32: { outdoorVoice: CIOCI_OUTDOOR_VOICE,
+          returnT: this.cioci ? Number((this.cioci.returnT || 0).toFixed(1)) : null,
+          stuckN: this.cioci ? (this.cioci.stuckN || 0) : null,
+          recovered: this.cioci ? !!this.cioci.recovered : null,
+          pathLen: this.cioci && this.cioci.path ? this.cioci.path.length : 0 },
+        sledQuest: this.sledQuestState ? this.sledQuestState() : null,
+        kamils: this.kamilState ? this.kamilState() : null, // v2.0.43
+        hudThrowLabel: false,
+        nwCornerFenceBlocked: !free(70, 14, 15) && !free(14, 70, 15),
+        snowHits: this.snowHits || 0,
+        traps: (this.traps || []).map((tr) => ({ x: Math.round(tr.x), y: Math.round(tr.y),
+          shut: !!tr.shut, flying: tr.flyT > 0 })),
+        trapsCarried: this.trapsCarried, trapsInBarn: this.trapsInBarn,
+        trapsTotal: this.trapsInBarn + this.trapsCarried + (this.traps || []).length,
+        trapsReused: this.trapsReused || 0,
+        audiRings: { orientation: 'vertical', x: SOLIDS[1].x + 13.5, headlightX: SOLIDS[1].x + 4 },
+        // v2.0.29 QA: spatial sound, boar-on-side, sled, coop + eggs
+        spatial: {
+          last: this.lastSpatialSound || null,
+          atHousePlayKid: this.p ? (() => { const px = this.p.x, py = this.p.y;
+            this.p.x = SPAWN.x; this.p.y = SPAWN.y;
+            const r = this.spatialAt(432, -198); this.p.x = px; this.p.y = py; return r; })() : null,
+          samples: [100, 300, 500, 680, 1050].map((d) => {
+            const px = this.p ? this.p.x : 0, py = this.p ? this.p.y : 0;
+            if (this.p) { this.p.x = 0; this.p.y = 0; }
+            const r = this.spatialAt(d, 0);
+            if (this.p) { this.p.x = px; this.p.y = py; }
+            return { d, vol: r.vol, cutoff: r.cutoff, audible: r.audible };
+          }),
+        },
+        boars29: (this.boars || []).map((b) => ({ id: b.id, alive: b.alive, down: !!b.down,
+          questDown: !!b.questDown, loaded: !!b.loaded,
+          downT: b.downT === Infinity ? 'inf' : Number((b.downT || 0).toFixed(1)),
+          pose: b.down || b.loaded ? 'side' : 'standing',
+          downRot: b.downPose ? Number(b.downPose.rot.toFixed(2)) : null,
+          downFlip: b.downPose ? !!b.downPose.flip : null,
+          downVariant: b.downPose ? b.downPose.variant : 0,
+          x: Math.round(b.x), y: Math.round(b.y) })),
+        coop29: this.eggState ? this.eggState() : null,
+        insideCoop: this.p ? this.insideCoop() : false,
+        stallHeads: STALLS.map((s) => ({ id: s.id, vendorHeadTop: s.y - 19.5,
+          awningEdgeBottom: s.y - 13.4, faceY: s.y - 3,
+          headClear: (s.y - 13.4) < (s.y - 3) })) };
     }
     exit() {
+      // v2.0.28: dragging the boar in through the door starts the
+      // hallway scene in game.js instead of the plain exit.
+      if (this.yardSled && this.yardSled.state === 'loaded' && this.onBoarSledHome) {
+        this.active = false;
+        this.onBoarSledHome();
+        return;
+      }
+      // v2.0.43: going indoors unhitches an empty attached sled
+      // right where it stands outside — it stays there, remembered,
+      // instead of snapping after Nathaniel when he comes back out.
+      // A parked boar sled likewise stays put with its boar.
+      if (this.yardSled && this.yardSled.state === 'carried') {
+        this.yardSled.state = 'yard';
+        this.yardSled.vx = 0; this.yardSled.vy = 0; this.yardSled.trail = [];
+      }
       this.active = false;
       if (this.onExit) this.onExit();
     }
 
     // ---------- tiny Web Audio SFX ----------
+    // v2.0.29 SPATIAL SOUND, like the rooms indoors: full volume up
+    // close, then quieter AND muffled (lowpass closing down, the way
+    // a voice sounds through a wall) as the source gets further, and
+    // complete silence beyond range. The playground snowball fight is
+    // ~1050 px from the house door, so under the house it is not
+    // heard at all; it grows in as Nathaniel walks toward the field.
+    // Same rule for rink crashes, dog barks (they carry a bit
+    // further), trap snaps, boar squeals and Cioci's voice. Stall and
+    // mushroom sounds only ever fire with Nathaniel standing there.
+    spatialAt(x, y, maxDist) {
+      const max = maxDist || 680, full = 150;
+      const dist = this.p ? Math.hypot(x - this.p.x, y - this.p.y) : 0;
+      let vol;
+      if (dist <= full) vol = 1;
+      else if (dist >= max) vol = 0;
+      else { const t = (dist - full) / (max - full); vol = (1 - t) * (1 - t) * (1 + 0.6 * t); }
+      const cutoff = Math.round(16000 * Math.pow(420 / 16000, Math.pow(1 - vol, 1.15)));
+      return { dist: Math.round(dist), vol: Number(vol.toFixed(3)), cutoff, audible: vol > 0.004, maxDist: max };
+    }
     _ctx() { try { return this.audio.ctx || this.audio.audioCtx || (this._ac = this._ac || new (global.AudioContext || global.webkitAudioContext)()); } catch (e) { return null; } }
-    _tone(type, f0, f1, dur, vol) {
-      const ac = this._ctx(); if (!ac) return;
+    _tone(type, f0, f1, dur, vol, src) {
+      const at = src || this.p || { x: 0, y: 0 };
+      const sp = this.spatialAt(at.x, at.y, at.maxDist);
+      this.lastSpatialSound = { ...sp, x: Math.round(at.x), y: Math.round(at.y),
+        px: this.p ? Math.round(this.p.x) : null, py: this.p ? Math.round(this.p.y) : null };
+      if (!sp.audible || (this.audio && this.audio.muted)) return false;
+      const ac = this._ctx(); if (!ac) return false;
       try {
         const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
         o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
-        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
-      } catch (e) {}
+        g.gain.setValueAtTime(Math.max(0.0002, vol * sp.vol), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        const lp = ac.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = sp.cutoff; lp.Q.value = 0.4;
+        o.connect(g); g.connect(lp);
+        lp.connect((this.audio && this.audio.masterGain) || ac.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+        return true;
+      } catch (e) { return false; }
     }
-    _snap() { this._tone('square', 1800, 120, 0.12, 0.25); this._tone('triangle', 900, 60, 0.25, 0.2); }
-    _clank() { this._tone('square', 700, 500, 0.08, 0.12); }
-    _whoosh() { this._tone('sawtooth', 500, 90, 0.18, 0.09); }
+    _snap(src) { this._tone('square', 1800, 120, 0.12, 0.25, src); this._tone('triangle', 900, 60, 0.25, 0.2, src); }
+    _clank(src) { this._tone('square', 700, 500, 0.08, 0.12, src); }
+    _whoosh(src) { this._tone('sawtooth', 500, 90, 0.18, 0.09, src); }
     // v2.0.18: glassy ice scrape — high sine gliss + a soft crackle tone
-    _iceSound() { this._tone('sine', 2400, 900, 0.45, 0.07); this._tone('triangle', 3400, 1600, 0.3, 0.045); }
-    _snip() { this._tone('square', 2600, 500, 0.09, 0.14); this._tone('triangle', 1500, 300, 0.16, 0.1); } // v2.0.14: fabric cut
-    _snowPoof() { this._tone('sine', 900, 140, 0.28, 0.22); this._tone('triangle', 1500, 300, 0.2, 0.12); } // v2.0.19: snow bursting apart
-    _squeal() { this._tone('sawtooth', 900, 1500, 0.22, 0.1); }
+    _iceSound(src) { this._tone('sine', 2400, 900, 0.45, 0.07, src); this._tone('triangle', 3400, 1600, 0.3, 0.045, src); }
+    _snip(src) { this._tone('square', 2600, 500, 0.09, 0.14, src); this._tone('triangle', 1500, 300, 0.16, 0.1, src); } // v2.0.14: fabric cut
+    _snowPoof(src) { this._tone('sine', 900, 140, 0.28, 0.22, src); this._tone('triangle', 1500, 300, 0.2, 0.12, src); } // v2.0.19: snow bursting apart
+    _squeal(src) { this._tone('sawtooth', 900, 1500, 0.22, 0.1, src); }
+    _cluck(h) { // v2.0.29 hen protest, spatial like everything else
+      this._tone('square', 880, 420, 0.09, 0.07, h);
+      this._tone('triangle', 1240, 620, 0.07, 0.05, h);
+    }
+    _eggPop(e) { this._tone('sine', e && e.golden ? 1560 : 1180, 760, 0.14, 0.14, e); }
     // v2.0.10: Kajtek & Shrek bark like dogs (noise + formants in audio.js),
     // Kajtek higher, Shrek deeper, quieter the further Nathaniel stands.
+    // v2.0.29: no more 0.35 volume floor — a dog barking out on the
+    // field is silent at the house, muffled halfway, full up close.
     _dogPitch(dg) { return dg && dg.name === 'Kajtek' ? 1.28 : 0.82; }
     _bark(dg) {
-      const dist = dg && this.p ? Math.hypot(dg.x - this.p.x, dg.y - this.p.y) : 140;
-      const volume = Math.max(0.35, Math.min(1, 1.05 - dist / 520));
+      const sp = this.spatialAt(dg ? dg.x : 0, dg ? dg.y : 0, 900); // barks carry further
+      this.lastSpatialSound = { ...sp, kind: 'bark', x: dg ? Math.round(dg.x) : null, y: dg ? Math.round(dg.y) : null };
+      if (sp.vol <= 0.02) return;
       // v2.0.12: growl "wrr" first, then the barks (bubble says "wrr!")
-      if (this.audio.sfxDogBark) this.audio.sfxDogBark({ pitch: this._dogPitch(dg), volume, count: 2, growl: true });
+      if (this.audio.sfxDogBark) this.audio.sfxDogBark({ pitch: this._dogPitch(dg),
+        volume: Math.max(0.05, sp.vol), count: 2, growl: true, cutoff: sp.cutoff });
     }
     // v2.0.16: dog facing with hysteresis. Walking slowly past a pen used
     // to flip Kajtek/Shrek right-up-right-up every frame (the diagonal
@@ -1254,15 +4210,33 @@
       if (this.audio.sfxDogHappy) this.audio.sfxDogHappy({ pitch: this._dogPitch(dg), volume: 1, delay: 0.55 });
     }
 
+    // v2.0.31: knocked down means DOWN — he topples, lies still
+    // for a beat with no steering and no actions, then gets up
+    // (still no steering), and only then control returns. A short
+    // grace after getting up stops chain knock-downs. No more
+    // sliding sideways with walking legs.
+    _isPlayerDown() {
+      return !!(this.p && (this.p.fallT > 0 || this.p.getupT > 0));
+    }
+    _knockPlayerFlat(vx, vy) {
+      const p = this.p;
+      if (!p || this._isPlayerDown() || p.fallGraceT > 0 || this.fleeing) return false;
+      p.fallT = 1.05;   // lying still
+      p.getupT = 0;     // then 0.45 s getting up (update)
+      p.fallSide = vx >= 0 ? 1 : -1;
+      const ksp = Math.hypot(vx, vy), kcap = ksp > 150 ? 150 / ksp : 1;
+      p.vx = vx * kcap; p.vy = vy * kcap; // short topple slide, killed fast in update
+      p.hop = 0;
+      this.swing = 0;
+      this.scoopT = 0;
+      return true;
+    }
     // v2.0.20: Nathaniel falls on the ice — about 8% energy per fall,
     // and at 30% or below he packs up and runs home, exactly like the
     // boar-hit rule. One charge per fall (fallT guards re-entry).
     _fallPlayer(vx, vy) {
       const p = this.p;
-      if (!p || p.fallT > 0 || p.getupT > 0 || this.fleeing) return false;
-      p.fallT = 0.95;
-      p.fallSide = vx >= 0 ? 1 : -1;
-      p.vx = vx; p.vy = vy;
+      if (!this._knockPlayerFlat(vx, vy)) return false;
       // v2.0.21: hot cocoa warmth halves the fall cost (8% -> 4%)
       const cost = this.warmT > 0 ? 4 : 8;
       this.energy = Math.max(0, this.energy - cost);
@@ -1270,47 +4244,170 @@
       this.stars(p.x, p.y + 8, '#dff6ff', 12);
       this._iceSound();
       this.say('Whoa! Ouch! 🧊');
-      if (this.energy <= 30) this._startFlee();
+      // v2.0.31: even on low energy he lies, gets up, THEN runs home
+      if (this.energy <= 30) this.fleePending = true;
       return true;
+    }
+    // v2.0.44: a rink kid who ends up OFF the rink stays where it
+    // happened. He mills around the incident spot (anchor, ~95 px
+    // radius) and throws snow at Nathaniel from there — he does NOT
+    // wander the whole yard, does NOT head straight back after
+    // getting even, and never queues at the rink entrance. Only
+    // after a long snow-play stay does he drift back, staggered so
+    // no two kids funnel through the gate together.
+    _kidLocalPoint(k) {
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * Math.PI * 2, rr = 34 + Math.random() * 62;
+        const gx = k.anchorX + Math.cos(a) * rr, gy = k.anchorY + Math.sin(a) * rr * 0.82;
+        if (!free(gx, gy, k.r)) continue;
+        if (onIceField(gx, gy)) continue; // snow play stays off the ice
+        if (Math.hypot(gx - POOL.x, gy - POOL.y) < 118) continue;
+        let bad = false;
+        for (const rc of [SOLIDS[0], SOLIDS[2], SOLIDS[3], BARN, SHED, COOP, PORCH]) {
+          if (gx > rc.x - 20 && gx < rc.x + rc.w + 20 && gy > rc.y - 20 && gy < rc.y + rc.h + 20) { bad = true; break; }
+        }
+        if (bad) continue;
+        return { x: gx, y: gy };
+      }
+      return { x: k.anchorX, y: k.anchorY };
+    }
+    _kidToYard(k, secs) {
+      // anchor = where the incident happened (set by the caller for
+      // falls; here for a payback bump it is simply where he stands)
+      if (k.afterFall !== 'yard' || k.anchorX == null) { k.anchorX = k.x; k.anchorY = k.y; }
+      k.state = 'yard'; k.yardT = secs || 45; k.goalT = 0;
+      k.giveUpT = 0; k.afterFall = null; k.attackCd = 0;
+      const pt = this._kidLocalPoint(k); k.tx = pt.x; k.ty = pt.y;
+      this.float(k.x, k.y - 42, '⛄', '#dff2ff');
     }
     // v2.0.20: kids skate loops on the ice field. Crash into one and it
     // bounces off, falls, gets up angry and charges Nathaniel; a landed
-    // charge knocks Nathaniel down too (see _fallPlayer). Nobody wedges:
-    // bodies are pushed apart and fallen kids slide with friction.
+    // charge ON THE ICE knocks Nathaniel down too (see _fallPlayer).
+    // v2.0.43: off the rink a kid collision never knocks him down —
+    // the kid bumps him (payback), then wanders the yard throwing
+    // snowballs back and forth before returning to the rink.
+    // Nobody wedges: bodies are pushed apart, fallen kids slide.
     _updateIceKids(dt) {
       const p = this.p;
       for (const k of this.iceKids || []) {
         if (k.attackCd > 0) k.attackCd -= dt;
+        if (k.giveUpT > 0) k.giveUpT -= dt; // v2.0.25: whacked/snowballed kids stay given up
         k.walk += dt * 9;
         if (k.state === 'fallen') {
           k.fallT -= dt;
           const fr = Math.exp(-1.8 * dt);
           k.vx *= fr; k.vy *= fr;
-          k.x += k.vx * dt; k.y += k.vy * dt;
-          if (!onIceField(k.x, k.y)) { // slide stops at the snowy edge
-            k.x -= k.vx * dt; k.y -= k.vy * dt; k.vx *= 0.3; k.vy *= 0.3;
+          // v2.0.25: the slide respects solids — no sliding through
+          // a stall or fence while fallen either.
+          if (free(k.x + k.vx * dt, k.y + k.vy * dt, k.r)) { k.x += k.vx * dt; k.y += k.vy * dt; }
+          else { k.vx *= 0.3; k.vy *= 0.3; }
+          if (k.fallT <= 0) {
+            if (k.afterFall === 'yard') { // v2.0.43 snow play: up, into the yard, throws back
+              this._kidToYard(k, 45); k.throwT = Math.min(k.throwT || 1, 0.8);
+            } else if (k.giveUpT > 0) { k.state = 'skate'; this.float(k.x, k.y - 40, '😵', '#dff2ff'); }
+            else { k.state = 'attack'; this.float(k.x, k.y - 40, '😤', '#ffb3b3'); }
           }
-          if (k.fallT <= 0) { k.state = 'attack'; this.float(k.x, k.y - 40, '😤', '#ffb3b3'); }
+          continue;
+        }
+        if (k.state === 'yard') { // v2.0.44 mill around the incident spot, throw snow, stay put
+          k.yardT -= dt;
+          if (k.yardT <= 0) {
+            // staggered return: if another kid is already funnelling
+            // back through the gate, keep milling here a while longer
+            // instead of forming a queue at the entrance.
+            const returning = (this.iceKids || []).some((o) => o !== k &&
+              o.state === 'skate' && !onIceField(o.x, o.y) && o.y > -560);
+            if (returning) k.yardT = 7 + Math.random() * 6;
+            else { k.state = 'skate'; continue; }
+          }
+          k.goalT -= dt;
+          if (k.goalT <= 0 || Math.hypot(k.tx - k.x, k.ty - k.y) < 20) {
+            const pt = this._kidLocalPoint(k); k.tx = pt.x; k.ty = pt.y;
+            k.goalT = 3.2 + Math.random() * 2.6;
+          }
+          steer(k, Math.atan2(k.ty - k.y, k.tx - k.x), 74, dt, k.r,
+            (x, y, r) => free(x, y, r), { turn: 2.7, accel: 520, look: 78 });
+          k.facing = k.ang;
+          // snow play from this spot: throw at Nathaniel when he is
+          // in range (splat slows him, never knocks him down here)
+          k.throwT -= dt;
+          const dpk = Math.hypot(p.x - k.x, p.y - k.y);
+          if (k.throwT <= 0 && !this.fleeing && p.fallT <= 0 && dpk < 370 && dpk > 55 &&
+              !onIceField(k.x, k.y)) {
+            k.throwT = 2.7 + Math.random() * 1.7;
+            k.facing = Math.atan2(p.y - k.y, p.x - k.x); k.ang = k.facing;
+            const before = this.snowballs.length;
+            this._throwSnowball(k.x, k.y - 14,
+              p.x + (p.vx || 0) * 0.22 + (Math.random() - 0.5) * 24,
+              p.y - 10 + (p.vy || 0) * 0.22 + (Math.random() - 0.5) * 18, 'kid');
+            if (this.snowballs.length > before) this.snowballs[this.snowballs.length - 1].thrower = k;
+            this.float(k.x, k.y - 42, '❄️', '#dff2ff');
+          } else if (k.throwT <= 0) k.throwT = 0.7;
           continue;
         }
         if (k.state === 'attack' && !this.fleeing) {
           const dx = p.x - k.x, dy = p.y - k.y, d = Math.hypot(dx, dy) || 1;
-          if (d > 340 || p.fallT > 0) {
-            k.state = 'skate'; // too far / already down: back to skating
+          if (d > 430 || p.fallT > 0 || k.giveUpT > 0) {
+            // v2.0.44: chase ends OFF the rink -> stay right here,
+            // mill around this spot and throw snow; on the ice he
+            // simply goes back to his skating loop.
+            if (!onIceField(k.x, k.y) && k.giveUpT <= 0) {
+              k.anchorX = k.x; k.anchorY = k.y; k.afterFall = null;
+              this._kidToYard(k, 45); k.throwT = Math.min(k.throwT || 1, 1.2);
+            } else k.state = 'skate';
+            continue;
           } else {
-            const sp = onIceField(k.x, k.y) ? 165 : 120;
-            k.vx = (dx / d) * sp; k.vy = (dy / d) * sp;
-            k.x += k.vx * dt; k.y += k.vy * dt;
-            k.facing = Math.atan2(dy, dx);
-            if (d < 30 && k.attackCd <= 0 && p.getupT <= 0) {
+            // v2.0.25: the chase uses the same steering as the dogs —
+            // whiskers arc the kid around stalls, parents, fences
+            // (through the gate gap, never through the fence) and
+            // yard tables instead of skating over/through them.
+            const sp = onIceField(k.x, k.y) ? 168 : 126;
+            steer(k, Math.atan2(dy, dx), sp, dt, k.r, (x, y, r) => free(x, y, r),
+              { turn: 2.9, accel: 620, look: 86 });
+            k.facing = k.ang;
+            if (d < 30 && k.attackCd <= 0 && !this._isPlayerDown() && p.fallGraceT <= 0) {
               k.attackCd = 2.6;
               k.vx = -(dx / d) * 130; k.vy = -(dy / d) * 130; // kid bounces back
-              k.x += k.vx * dt * 4; k.y += k.vy * dt * 4;
-              this._fallPlayer((dx / d) * 230 + p.vx * 0.3, (dy / d) * 230 + p.vy * 0.3);
-              k.state = 'skate';
+              if (free(k.x + k.vx * dt * 4, k.y + k.vy * dt * 4, k.r)) {
+                k.x += k.vx * dt * 4; k.y += k.vy * dt * 4;
+              }
+              k.curSp = 0;
+              if (onIceField(p.x, p.y)) {
+                // on the rink the payback charge still fells him
+                this._fallPlayer((dx / d) * 230 + p.vx * 0.3, (dy / d) * 230 + p.vy * 0.3);
+              } else {
+                // v2.0.43: off the rink NO knockdown — a bump, snow
+                // poof, he stumbles but stays on his feet.
+                p.vx += (dx / d) * 150; p.vy += (dy / d) * 150;
+                this.stars(p.x, p.y + 6, '#ffffff', 10);
+                this.float(p.x, p.y - 44, '💢', '#ffb3b3');
+                this.say('Hey! No fair! 😤❄️');
+                this._snowPoof();
+              }
+              // v2.0.44: payback done — he STAYS here milling
+              // around this spot throwing snow, no straight return.
+              k.anchorX = k.x; k.anchorY = k.y; k.afterFall = null;
+              this._kidToYard(k, 45); k.throwT = Math.min(k.throwT || 1, 1.4);
             }
             continue;
           }
+        }
+        // v2.0.25: a kid who chased Nathaniel off the rink skates
+        // back properly — through the gate gap, around the stalls —
+        // instead of beelining through the fence to its loop.
+        if (!onIceField(k.x, k.y) && k.y > -560) {
+          // v2.0.44: each kid returns through his own lane of the
+          // gate (offset by his loop centre), staggered by the yard
+          // timer — nobody queues at the entrance waiting.
+          const lane = GATE.cx + Math.max(-26, Math.min(26, (k.cx - 1050) / 9));
+          let tx2 = 1050, ty2 = -350;
+          if (k.x < 600 && k.y < -30) { tx2 = 665; ty2 = -270; }     // playground: out the west gap
+          else if (k.y > GATE.y - 6) { tx2 = lane; ty2 = -86; }        // south of fence: aim at the gate
+          else if (k.y > -120 && (k.x < 840 || k.x > 1240)) { tx2 = lane; ty2 = -150; } // stall row: funnel to the path
+          steer(k, Math.atan2(ty2 - k.y, tx2 - k.x), 138, dt, k.r, (x, y, r) => free(x, y, r),
+            { turn: 2.7, accel: 560, look: 80 });
+          k.facing = k.ang;
+          continue;
         }
         // skating loop (ellipse), easing back onto it after a chase
         k.phase += dt * k.speed * k.dir;
@@ -1336,7 +4433,7 @@
           const relVx = p.vx - k.vx, relVy = p.vy - k.vy;
           const impact = relVx * nx + relVy * ny;
           const push = (29 - d) / 2 + 0.5;
-          k.x += nx * push; k.y += ny * push;
+          if (free(k.x + nx * push, k.y + ny * push, k.r)) { k.x += nx * push; k.y += ny * push; } // v2.0.25: never shoved into a stall/fence
           move(p, -nx * push, -ny * push, p.r, true);
           // Only a crash Nathaniel drives into fells the kid — a kid
           // skating past a standing Nathaniel just gets pushed aside,
@@ -1345,18 +4442,100 @@
           if (k.state !== 'fallen' && impact > 55 && playerImpact > 45) {
             k.state = 'fallen';
             k.fallT = 1.15;
+            // v2.0.44: crashed into OFF the rink -> gets up here,
+            // mills around the spot and throws snow (no chase home)
+            if (!onIceField(k.x, k.y)) {
+              k.afterFall = 'yard'; k.giveUpT = 0;
+              k.anchorX = k.x; k.anchorY = k.y; k.throwT = 1.0;
+            }
             k.vx = nx * (150 + impact * 0.8);
             k.vy = ny * (150 + impact * 0.8);
             this.float(k.x, k.y - 40, '💫', '#dff6ff');
             this.stars(k.x, k.y + 6, '#ffffff', 10);
-            this._iceSound();
-            if (impact > 150) {
+            this._iceSound(k);
+            if (impact > 150 && onIceField(p.x, p.y)) {
               this._fallPlayer(-nx * 160 + p.vx * 0.25, -ny * 160 + p.vy * 0.25);
-            } else {
+            } else { // v2.0.43 off the rink a kid crash never fells him
               p.vx *= 0.35; p.vy *= 0.35; // Nathaniel bounces off, stays up
             }
           }
         }
+      }
+    }
+
+    // v2.0.25: playground kids — run between the snow forts (steering
+    // around forts/props/figures), scoop and throw snowballs at each
+    // other, and at Nathaniel when he joins the battlefield. A sword
+    // whack or a snowball in the face fells them and they give up
+    // throwing for a while.
+    _updatePlayKids(dt) {
+      const p = this.p;
+      for (const k of this.playKids || []) {
+        if (k.attackCd > 0) k.attackCd -= dt;
+        if (k.giveUpT > 0) k.giveUpT -= dt;
+        k.walk += dt * 9;
+        if (k.state === 'fallen') {
+          k.fallT -= dt;
+          const fr = Math.exp(-2.2 * dt);
+          k.vx *= fr; k.vy *= fr;
+          if (free(k.x + k.vx * dt, k.y + k.vy * dt, k.r)) { k.x += k.vx * dt; k.y += k.vy * dt; }
+          else { k.vx *= 0.3; k.vy *= 0.3; }
+          if (k.fallT <= 0) { k.state = 'wander'; k.goalT = 0; }
+          continue;
+        }
+        k.goalT -= dt;
+        if (k.goalT <= 0 || Math.hypot(k.tx - k.x, k.ty - k.y) < 20) {
+          for (let i = 0; i < 10; i++) {
+            const gx = 110 + Math.random() * 410, gy = -470 + Math.random() * 360;
+            if (free(gx, gy, k.r) && Math.hypot(gx - k.x, gy - k.y) > 110) { k.tx = gx; k.ty = gy; break; }
+          }
+          k.goalT = 3.5 + Math.random() * 3;
+        }
+        const dx = k.tx - k.x, dy = k.ty - k.y, d = Math.hypot(dx, dy) || 1;
+        steer(k, Math.atan2(dy, dx), Math.min(118, 36 + d * 1.2), dt, k.r,
+          (x, y, r) => free(x, y, r), { turn: 2.8, accel: 560, look: 76 });
+        k.facing = k.ang;
+        // snowball throwing
+        k.throwT -= dt;
+        if (k.throwT <= 0 && k.giveUpT <= 0 && !this.fleeing) {
+          k.throwT = 2.6 + Math.random() * 2.6;
+          const pInPlay = inPlayground(p.x, p.y) && p.fallT <= 0;
+          const dp = Math.hypot(p.x - k.x, p.y - k.y);
+          let target = null;
+          if (pInPlay && dp < 390 && Math.random() < 0.55) target = p;
+          else {
+            let bd = 430;
+            for (const o of this.playKids) {
+              if (o === k || o.state === 'fallen') continue;
+              const dd = Math.hypot(o.x - k.x, o.y - k.y);
+              if (dd < bd && dd > 70) { bd = dd; target = o; }
+            }
+          }
+          if (target) {
+            k.facing = Math.atan2(target.y - k.y, target.x - k.x);
+            k.ang = k.facing;
+            const lead = target === p ? 0.22 : 0.3;
+            const before = this.snowballs.length;
+            this._throwSnowball(k.x, k.y - 14,
+              target.x + (target.vx || 0) * lead + (Math.random() - 0.5) * 26,
+              target.y - 10 + (target.vy || 0) * lead + (Math.random() - 0.5) * 20, 'kid');
+            if (this.snowballs.length > before) this.snowballs[this.snowballs.length - 1].thrower = k;
+            this.float(k.x, k.y - 42, '❄️', '#dff2ff');
+          }
+        }
+      }
+      // gentle separation so they never stack inside each other / Nathaniel
+      const all = (this.playKids || []).concat([p]);
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j];
+        let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        if (d >= 27 || a.state === 'fallen' || b.state === 'fallen') continue;
+        if (d < 0.01) { dx = 1; dy = 0.3; d = Math.hypot(dx, dy); }
+        const push = (27 - d) / 2 + 0.4, nx = dx / d, ny = dy / d;
+        if (b !== p && free(b.x + nx * push, b.y + ny * push, 13)) { b.x += nx * push; b.y += ny * push; }
+        if (a !== p && free(a.x - nx * push, a.y - ny * push, 13)) { a.x -= nx * push; a.y -= ny * push; }
+        if (b === p) move(p, nx * push * 0.5, ny * push * 0.5, p.r, true);
+        if (a === p) move(p, -nx * push * 0.5, -ny * push * 0.5, p.r, true);
       }
     }
 
@@ -1467,6 +4646,37 @@
         dg.walk += dt * (4 + dg.curSp * 0.085);
         return;
       }
+      // v2.0.26: called by tap — run to Nathaniel, circle him doing
+      // tricks (orbit + wag + hearts + a happy bark), then back to
+      // roaming/hunting. Overrides the hunt while it lasts; if
+      // Nathaniel is beyond the fence (field/playground) the dog
+      // comes to the fence line below him instead.
+      if (dg.callT > 0) {
+        dg.callT -= dt; dg.state = 'called'; dg.idleT = 0;
+        const anchor = p.y < 60
+          ? { x: Math.max(90, Math.min(1410, p.x)), y: 98 }
+          : { x: p.x, y: p.y };
+        const dAnchor = Math.hypot(anchor.x - dg.x, anchor.y - dg.y);
+        dg.wagBoost = Math.max(dg.wagBoost || 0, 0.6);
+        if (dg.trickT > 0) {
+          dg.trickT -= dt;
+          dg.orbitA += dt * 3.4 * (dg.name === 'Kajtek' ? 1 : -1);
+          const ox = anchor.x + Math.cos(dg.orbitA) * 56;
+          const oy = anchor.y + Math.sin(dg.orbitA) * 44;
+          stepTo(ox, oy, 208, 3.2, false);
+          if (Math.random() < dt * 2.4) this.float(dg.x, dg.y - 40, '❤️', '#ff6fa5');
+          if (dg.trickT <= 0) { dg.callT = 0; dg.goalT = 0; dg.idleT = 0.3; dg.path = null; }
+        } else if (dAnchor < 64) {
+          dg.trickT = 2.8;
+          dg.orbitA = Math.atan2(dg.y - anchor.y, dg.x - anchor.x);
+          dg.bubbleT = 1.8; this._bark(dg);
+          for (let i = 0; i < 5; i++) this.fx.push({ x: dg.x + (Math.random() - 0.5) * 30, y: dg.y - 24, vx: (Math.random() - 0.5) * 60, vy: -80 - Math.random() * 60, life: 0.9, c: '#ff6fa5' });
+          if (dg.callT < 3.4) dg.callT = 3.4;
+        } else {
+          stepTo(anchor.x, anchor.y, 222, 2.9, true);
+        }
+        return;
+      }
       // hunt: nearest live boar on the yard/forest side
       let prey = null, pd = 580;
       for (const b of this.boars) {
@@ -1538,6 +4748,19 @@
       if (this.warmT > 0) this.warmT -= dt;             // v2.0.21 cocoa
       if (this.stallCd > 0) this.stallCd -= dt;
       if (this.mushroomCd > 0) this.mushroomCd -= dt;
+      if (this.sledCd > 0) this.sledCd -= dt;       // v2.0.25
+      // v2.0.44: pixelation waits until Kamil has been seen waving
+      if (this.kamilPixelDelayT > 0) {
+        this.kamilPixelDelayT = Math.max(0, this.kamilPixelDelayT - dt);
+        if (this.kamilPixelDelayT <= 0) this.kamilPixelT = this.kamilPixelDur || 1.15;
+      } else if (this.kamilPixelT > 0) this.kamilPixelT = Math.max(0, this.kamilPixelT - dt);
+      for (const km of this.kamils || []) if (km.morphT > 0) km.morphT = Math.max(0, km.morphT - dt);
+      if (this.eggCd > 0) this.eggCd -= dt;         // v2.0.29 hens resting
+      for (const f of FORTS) if (f.fallT > 0) f.fallT = Math.max(0, f.fallT - dt); // v2.0.26 fort collapse settles
+      this._updateCioci(dt); // v2.0.26 Cioci outdoor visit
+      if (this.throwCd > 0) this.throwCd -= dt;
+      if (this.scoopT > 0) this.scoopT = Math.max(0, this.scoopT - dt);
+      if (this.snowSlowT > 0) this.snowSlowT -= dt;
       for (const m of this.mushrooms || []) if (m.popT < 1) m.popT = Math.min(1, m.popT + dt * 2.4);
       // v2.0.21: approaching the forest clearing behind the rink
       // sprouts the mushroom patch (once per cooldown).
@@ -1545,25 +4768,38 @@
           p.y < -552 && p.x > 800 && p.x < 1320) this._spawnMushrooms();
 
       let mx = 0, my = 0, speed = this.speedBoostT > 0 ? 268 : 200;
+      // v2.0.28: dragging the sled is slow work, loaded slowest of all
+      if (this.yardSled && this.yardSled.state === 'loaded') speed = Math.min(speed, 94);
+      else if (this.yardSled && this.yardSled.state === 'carried') speed = Math.min(speed, 168);
+      p.onFurniture = onFurniture(p.x, p.y); // v2.0.25: climbing over tables/benches
+      if (p.onFurniture) speed *= 0.84;
+      if (this.snowSlowT > 0) speed *= 0.55; // v2.0.25: snowball splat
       if (this.fleeing) {
         const wp = this.fleePts[0];
         if (!wp) { this.exit(); return; }
         const dx = wp.x - p.x, dy = wp.y - p.y, d = Math.hypot(dx, dy);
         if (d < 14) { this.fleePts.shift(); if (!this.fleePts.length) { this.exit(); return; } }
-        else { mx = dx / d; my = dy / d; speed = 290; }
-      } else if (input && !(p.fallT > 0)) {
+        else { mx = dx / d; my = dy / d; speed = this.yardSled && this.yardSled.state === 'loaded' ? 126 : 290; }
+      } else if (input && !this._isPlayerDown()) { // v2.0.31: no steering while lying/getting up
         mx = input.dx; my = input.dy;
         const m = Math.hypot(mx, my);
         if (m > 1) { mx /= m; my /= m; }
         if (m < 0.08) { mx = 0; my = 0; }
       }
-      // v2.0.20: fallen on the ice — no steering until he gets back up,
-      // then a short grace so the kids cannot chain-knock him down.
+      // v2.0.31: lying still -> getting up -> control back, with a
+      // short grace so nobody can chain-knock him down.
       if (p.fallT > 0) {
         p.fallT = Math.max(0, p.fallT - dt);
-        if (p.fallT === 0) p.getupT = 1.0;
+        if (p.fallT === 0) { p.getupT = 0.45; p.vx = 0; p.vy = 0; }
+      } else if (p.getupT > 0) {
+        p.getupT = Math.max(0, p.getupT - dt);
+        if (p.getupT === 0) {
+          p.fallGraceT = 0.8;
+          if (this.fleePending) { this.fleePending = false; this._startFlee(); }
+        }
       }
-      if (p.getupT > 0) p.getupT = Math.max(0, p.getupT - dt);
+      if (p.fallGraceT > 0) p.fallGraceT = Math.max(0, p.fallGraceT - dt);
+      const playerDown = this._isPlayerDown();
       // v2.0.18: frozen pool — Nathaniel hops on and slides with inertia.
       // On the ice velocity only eases toward the input (low grip, long
       // glide with no input); stepping off, the leftover momentum bleeds
@@ -1571,7 +4807,7 @@
       // off for the player, other solids still stop (and kill) that axis.
       if (this.iceCd > 0) this.iceCd -= dt;
       if (p.hop > 0) p.hop = Math.max(0, p.hop - dt);
-      const onIce = Math.hypot(p.x - POOL.x, p.y - POOL.y) < POOL.r || onIceField(p.x, p.y); // v2.0.20: pool OR ice field
+      const onIce = onIceSurface(p.x, p.y); // v2.0.20 pool OR ice field; v2.0.26 shared with snowball scoop rule
       if (onIce && !this.onIce && !this.fleeing) {
         p.hop = 0.38; // little hop onto the ice
         this.stars(p.x, p.y + 10, '#dff6ff', 10);
@@ -1580,13 +4816,26 @@
       }
       this.onIce = onIce;
       const tx = mx * speed, ty = my * speed;
-      if (p.fallT > 0) {
-        const k = 1 - Math.exp(-1.6 * dt); // sliding to a stop on his bum
+      if (playerDown) {
+        // v2.0.31: topple slide dies fast, then he lies perfectly
+        // still — no sideways walking while flat on the ground.
+        const k = 1 - Math.exp(-16 * dt);
         p.vx += (0 - p.vx) * k; p.vy += (0 - p.vy) * k;
+        if (Math.hypot(p.vx, p.vy) < 14) { p.vx = 0; p.vy = 0; }
       } else if (onIce) {
         const grip = this.fleeing ? 5 : ((mx || my) ? 2.4 : 0.55);
         const k = 1 - Math.exp(-grip * dt);
         p.vx += (tx - p.vx) * k; p.vy += (ty - p.vy) * k;
+      } else if (this.yardSled && (this.yardSled.state === 'loaded' || this.yardSled.state === 'carried') && !this.fleeing) {
+        // v2.0.29: the sled's mass is in Nathaniel's legs too — a
+        // loaded sled takes a moment to get rolling and a moment to
+        // stop; the empty one barely slows his starts and stops.
+        const loadedSled = this.yardSled.state === 'loaded';
+        const accel = (tx || ty) ? (loadedSled ? 165 : 540) : (loadedSled ? 250 : 700);
+        const dvx = tx - p.vx, dvy = ty - p.vy, dv = Math.hypot(dvx, dvy);
+        const maxDv = accel * dt;
+        if (dv <= maxDv) { p.vx = tx; p.vy = ty; }
+        else { p.vx += dvx / dv * maxDv; p.vy += dvy / dv * maxDv; }
       } else if (this.wasSliding) {
         const k = 1 - Math.exp(-7 * dt);
         p.vx += (tx - p.vx) * k; p.vy += (ty - p.vy) * k;
@@ -1599,16 +4848,25 @@
         if (Math.abs(p.x - ox) < Math.abs(p.vx * dt) * 0.4) p.vx = 0; // wall kills that axis, no grinding/wedging
         if (Math.abs(p.y - oy) < Math.abs(p.vy * dt) * 0.4) p.vy = 0;
         if (this.fleeing && Math.hypot(p.x - ox, p.y - oy) < 0.5) { p.x += mx * speed * dt; p.y += my * speed * dt; } // never stall on the run home
-        if (mx || my) p.facing = Math.atan2(my, mx);
-        else if (onIce) p.facing = Math.atan2(p.vy, p.vx);
-        p.walk += dt * (onIce ? 4.5 : 13); // legs mostly still while gliding
-        if (onIce) {
-          if (spd > 55 && Math.random() < dt * 22)
-            this.iceTrails.push({ x: p.x, y: p.y + 14, ang: Math.atan2(p.vy, p.vx), life: 2.6 });
-        } else if (Math.random() < dt * 8) this.prints.push({ x: p.x, y: p.y + 16, life: 6 });
+        if (!playerDown) { // v2.0.31: facing/legs/prints freeze while down
+          if (mx || my) p.facing = Math.atan2(my, mx);
+          else if (onIce) p.facing = Math.atan2(p.vy, p.vx);
+          p.walk += dt * (onIce ? 4.5 : 13); // legs mostly still while gliding
+          if (onIce) {
+            if (spd > 55 && Math.random() < dt * 22)
+              this.iceTrails.push({ x: p.x, y: p.y + 14, ang: Math.atan2(p.vy, p.vx), life: 2.6 });
+          } else this._trackPrints(p, 'boot', 30, 15, 7, 6, 1); // v2.0.27 two feet alternating
+        }
       }
 
+      this._updateYardSled(dt); // v2.0.28 sled trails Nathaniel's path
       this._updateIceKids(dt); // v2.0.20: skating kids + crashes + attacks
+      this._updatePlayKids(dt); // v2.0.25: playground snowball fight
+      this._updateSnowballs(dt); // v2.0.25
+      this._updateChickens(dt);  // v2.0.29 coop hens
+      this._updateRemek(dt);     // v2.0.35 Uncle Remek in the shed
+      this._updateGirls(dt);     // v2.0.35 Oliwia & Lena hopscotch
+      this._updateFixit(dt);     // v2.0.39 Mr Fix-It rebuilds
 
       // Audi line — v2.0.16: minimum 30 s between repeats (was 8 s, so it
       // fired almost every time Nathaniel walked away and came back)
@@ -1641,6 +4899,7 @@
         dg.wag += dt * 14;
         if (dg.bubbleT > 0) dg.bubbleT -= dt;
         if (dg.barkCd > 0) dg.barkCd -= dt;
+        if (dg.callCd > 0) dg.callCd -= dt; // v2.0.26 tap-to-call
         if (dg.state !== 'pen') { // v2.0.21: released — roam/patrol/hunt
           this._updateFreeDog(dg, dt);
           if (dg.wagBoost > 0) dg.wagBoost -= dt;
@@ -1658,6 +4917,30 @@
           }
           dg.tx = pen.x + pen.w / 2; dg.ty = pen.y + 60;
         };
+        // v2.0.26: called while penned — run to the gate, spin and
+        // wag there for Nathaniel, then go back to pen life.
+        if (dg.callT > 0) {
+          dg.callT -= dt; dg.idleT = 0;
+          const gx = penCx(pen), gy = pen.y + pen.h - 46;
+          const gd = Math.hypot(gx - dg.x, gy - dg.y);
+          dg.wagBoost = Math.max(dg.wagBoost || 0, 0.6);
+          if (gd > 14) {
+            steer(dg, Math.atan2(gy - dg.y, gx - dg.x), Math.min(165, 44 + gd * 1.6),
+              dt, dg.r, penFree, { turn: 3.0, accel: 560, look: 58 });
+            faceHeading(dg, dt, 0.14);
+            dg.walk += dt * (4 + dg.curSp * 0.085);
+          } else {
+            dg.moving = false; dg.curSp = 0;
+            dg.ang = wrapAng(dg.ang + dt * 6.5); // happy spin at the gate
+            dg.dir = dirOf(dg.ang);
+            dg.walk += dt * 10;
+            if (dg.barkCd <= 0) { dg.barkCd = 2.6; dg.bubbleT = 1.6; this._bark(dg); }
+            if (Math.random() < dt * 2.2) this.float(dg.x, dg.y - 40, '❤️', '#ff6fa5');
+            if (dg.callT > 3.2) dg.callT = 3.2; // trick a few seconds, then release
+          }
+          if (dg.wagBoost > 0) dg.wagBoost -= dt;
+          continue;
+        }
         const near = circRect(p.x, p.y, 120, pen);
         if (!near) { dg.anchorX = null; dg.anchorY = null; }
         if (near) {
@@ -1716,6 +4999,14 @@
       // gradual too, and the forest road is kept with a soft pull
       // toward its centre instead of instant mirror reflections.
       for (const b of this.boars) {
+        if (b.down || b.loaded) { // v2.0.29 lying on his side / riding the sled
+          b.moving = false; b.curSp = 0;
+          if (b.down && !b.questDown && !b.loaded) {
+            b.downT -= dt;
+            if (b.downT <= 0) { b.down = false; b.downPose = null; b.respawn = Math.max(b.respawn || 0, 0.01); }
+          }
+          continue;
+        }
         if (!b.alive) { b.respawn -= dt; if (b.respawn <= 0) Object.assign(b, this._newBoar(b.id)); continue; }
         if (b.trapped > 0) { b.moving = false; b.curSp = 0; b.trapped -= dt; if (b.trapped <= 0) { this._defeat(b, '+1 BOAR! 🪤'); } continue; }
         const dpx = p.x - b.x, dpy = p.y - b.y, dp = Math.hypot(dpx, dpy);
@@ -1728,8 +5019,15 @@
           if (d < hd) { hd = d; hunter = dg; }
         }
         if (b.retreatT > 0) b.retreatT -= dt;
+        if (b.snowScareT > 0) b.snowScareT -= dt;       // v2.0.26
+        else if (b.snowReturnT > 0) b.snowReturnT -= dt;
         let desired = b.wanderAng, sp = 58, turn = 1.7;
-        if (hunter) {
+        const sledNear = this.yardSled && this.yardSled.state === 'loaded' &&
+          Math.hypot(b.x - this.yardSled.x, b.y - this.yardSled.y) < 195;
+        if (sledNear && !hunter) {
+          // v2.0.28: the other boars want nothing to do with the sled
+          desired = Math.atan2(b.y - this.yardSled.y, b.x - this.yardSled.x); sp = 132; turn = 2.5;
+        } else if (hunter) {
           const rawAway = Math.atan2(b.y - hunter.y, b.x - hunter.x);
           // Hysteresis: the committed escape line swings toward the new
           // away-direction at max ~83°/s, never in one frame.
@@ -1738,6 +5036,17 @@
             : rawAway;
           b.fleeT = 0.65;
           desired = b.fleeAng; sp = 140; turn = 2.75;
+        } else if (b.snowScareT > 0) {
+          // v2.0.26 snowball scare: committed escape line rotates
+          // toward "away from Nathaniel" at a limited rate and the
+          // body arcs after it — a few frightened steps, no snap.
+          const rawAway = Math.atan2(b.y - p.y, b.x - p.x);
+          b.fleeAng = wrapAng(turnToward(b.fleeAng, rawAway, 2.3 * dt));
+          desired = b.fleeAng; sp = 152; turn = 2.55;
+        } else if (b.snowReturnT > 0 && !this.fleeing && dp < 470) {
+          // ...then it comes back for Nathaniel, turning in one
+          // smooth arc (gentler turn rate than the bolt).
+          desired = Math.atan2(dpy, dpx); sp = 118; turn = 1.95;
         } else if (b.retreatT > 0) {
           desired = b.fleeAng; sp = 158; turn = 2.6; // bitten / bounced off Nathaniel
           if (b.fleeT > 0) b.fleeT -= dt;
@@ -1768,14 +5077,14 @@
         b.walk = (b.walk || 0) + dt * (2 + (b.curSp || 0) * 0.14);
         b.facing = Math.cos(b.ang) < 0 ? -1 : 1;
         for (const tr of this.traps) {
-          if (!tr.shut && Math.hypot(tr.x - b.x, tr.y - b.y) < 24) {
+          if (!tr.shut && !(tr.flyT > 0) && Math.hypot(tr.x - b.x, tr.y - b.y) < 24) {
             tr.shut = true; b.trapped = 1.6; b.x = tr.x; b.y = tr.y - 4;
-            this._snap(); this.stars(tr.x, tr.y, '#dfe8ff', 14);
+            this._snap(tr); this.stars(tr.x, tr.y, '#dfe8ff', 14);
             this.float(tr.x, tr.y - 34, 'SNAP! 🪤🐗', '#ffffff');
             this.say('Gotcha, boar! Haha!');
           }
         }
-        if (!this.fleeing && !b.trapped && !hunter && dp < 30 && this.invuln <= 0) { // v2.0.21: dogs keep him safe
+        if (!this.fleeing && !b.trapped && !hunter && !sledNear && dp < 30 && this.invuln <= 0) { // v2.0.21: dogs keep him safe
           this.energy = Math.max(0, this.energy - 18);
           this.invuln = 0.9;
           // v2.0.22: bounce off along a committed retreat heading with
@@ -1809,7 +5118,16 @@
           move(b, dx / d * push, dy / d * push, 16);
         }
       }
-      for (const tr of this.traps) if (tr.shut) tr.t += dt;
+      for (const tr of this.traps) { // v2.0.25: thrown trap arcs to its landing spot, then arms
+        if (tr.shut) tr.t += dt;
+        if (tr.flyT > 0) {
+          tr.flyT = Math.max(0, tr.flyT - dt);
+          const f = 1 - tr.flyT / (tr.flyDur || 0.42);
+          tr.x = tr.sx + (tr.lx - tr.sx) * f;
+          tr.y = tr.sy + (tr.ly - tr.sy) * f;
+          if (tr.flyT === 0) { this._clank(tr); this.stars(tr.x, tr.y, '#ffffff', 6); this.float(tr.x, tr.y - 26, '🪤 SET!', '#dff2ff'); }
+        }
+      }
 
       for (const f of this.fallenLaundry || []) {
         if (f.landed) continue;
@@ -1823,11 +5141,17 @@
         if (c.y >= c.groundY) { c.y = c.groundY; c.vy = 0; c.vx *= 0.6; c.life -= dt * 1.6; }
         if (c.life <= 0) this.snowChunks.splice(i, 1); }
       for (let i = this.texts.length - 1; i >= 0; i--) { const t = this.texts[i]; t.life -= dt; t.y -= 30 * dt; if (t.life <= 0) this.texts.splice(i, 1); }
+      // v2.0.27: prints from everyone who moves outdoors
+      for (const dg of this.dogs) this._trackPrints(dg, 'paw', 26, 10, 6, 5, 1);
+      for (const bo of this.boars) if (bo.alive && !bo.trapped) this._trackPrints(bo, 'hoof', 30, 12, 7, 6, 1);
+      for (const k of this.iceKids || []) if (k.state !== 'fallen') this._trackPrints(k, 'boot', 28, 13, 6, 6, 0.8);
+      for (const k of this.playKids || []) if (k.state !== 'fallen') this._trackPrints(k, 'boot', 28, 13, 6, 6, 0.8);
+      if (this.cioci) this._trackPrints(this.cioci, 'boot', 30, 15, 7, 6, 1);
       for (let i = this.prints.length - 1; i >= 0; i--) { this.prints[i].life -= dt; if (this.prints[i].life <= 0) this.prints.splice(i, 1); }
-      if (this.prints.length > 120) this.prints.shift();
+      while (this.prints.length > 460) this.prints.shift(); // v2.0.27 everyone's prints
       for (let i = (this.iceTrails || []).length - 1; i >= 0; i--) { this.iceTrails[i].life -= dt; if (this.iceTrails[i].life <= 0) this.iceTrails.splice(i, 1); }
       if (this.iceTrails && this.iceTrails.length > 90) this.iceTrails.shift();
-      for (const f of this.flakes) { f.y += f.v * dt; f.x += Math.sin(this.time + f.y * 0.02) * 10 * dt; if (f.y > H) { f.y = FIELD.top - 5; f.x = Math.random() * W; } }
+      for (const f of this.flakes) { f.y += f.v * dt; f.x += Math.sin(this.time * 0.9 + f.ph + f.y * 0.015) * 14 * dt; if (f.y > H) { f.y = FIELD.top - 5; f.x = Math.random() * W; } } // v2.0.27
 
       // Camera follows Nathaniel (also during the run home)
       const k = Math.min(1, dt * (this.fleeing ? 8 : 6));
@@ -1835,15 +5159,26 @@
     }
     _startFlee() {
       this.fleeing = true;
-      if (this.p) { this.p.fallT = 0; this.p.getupT = 0; } // v2.0.20: up and running home
-      if (this.hasSword) { this.hasSword = false; this.sword = { x: this.p.x + 18, y: this.p.y + 14, onGround: true }; }
+      if (this.p) { this.p.fallT = 0; this.p.getupT = 0; this.p.fallGraceT = 0; } this.fleePending = false; // v2.0.20: up and running home
+      // v2.0.41: he keeps the sword on the run home — dropping it
+      // here is why it seemed forgotten on the next trip out.
       this.say('Whoa! Run home!');
       const p = this.p, pts = [];
-      if (this.insideBarn()) pts.push({ x: 1252, y: BARN_DOOR.y }); // v2.0.16: out the barn door first
+      if (this.insideCoop()) pts.push({ x: 1475, y: 533 }, { x: 1370, y: 533 }, { x: 1212, y: BARN_DOOR.y }); // v2.0.29 through the passage and barn, never wedged
+      else if (this.insideBarn()) pts.push({ x: 1212, y: BARN_DOOR.y }); // v2.0.25: out the bigger barn's door first
       else if (this.insideShed()) pts.push({ x: 1246, y: 765 });     // v2.0.16: out the shed's open side
+      // v2.0.25: from the playground home via whichever exit is
+      // nearer — east through the rink gap + gate, or south down
+      // the boar road through the road gap.
+      if (inPlayground(p.x, p.y)) {
+        if (p.x > 360) pts.push({ x: 548, y: -270 }, { x: 690, y: -270 }, { x: GATE.cx, y: -70 },
+          { x: GATE.cx, y: 90 }, { x: 1110, y: 320 }, { x: 905, y: 560 }, { x: 585, y: 600 });
+        else pts.push({ x: 170, y: -86 }, { x: 170, y: 70 }, { x: 330, y: 330 },
+          { x: 520, y: 520 }, { x: 585, y: 600 });
+      }
       // v2.0.21: from the field, home is through the gate behind the
       // snowmen, down the open snow between the pens, then west.
-      if (p.y < GATE.y) pts.push({ x: GATE.cx, y: -70 }, { x: GATE.cx, y: 90 }, { x: 1110, y: 320 }, { x: 905, y: 560 }, { x: 585, y: 600 });
+      else if (p.y < GATE.y) pts.push({ x: GATE.cx, y: -70 }, { x: GATE.cx, y: 90 }, { x: 1110, y: 320 }, { x: 905, y: 560 }, { x: 585, y: 600 });
       else if (penAt(p.x, p.y)) { // v2.0.23: run home out of the pen gate (he throws it open)
         const pen = penAt(p.x, p.y), g = penGateOf(pen);
         if (g) g.open = true;
@@ -1870,7 +5205,7 @@
       // v2.0.21: world now spans FIELD.top..H — shift into the camera
       // helper's 0-based axis and back, so the field scrolls like the yard.
       const centreRaw = view && view.cameraCenter
-        ? view.cameraCenter(this.cam.x, this.cam.y - FIELD.top, W, H - FIELD.top)
+        ? view.cameraCenter(this.cam.x, this.cam.y - FIELD.top, WORLD_EAST, H - FIELD.top) // v2.0.29 coop annex
         : { x: this.cam.x, y: this.cam.y - FIELD.top, halfW: vw / zoom / 2, halfH: vh / zoom / 2 };
       const centre = { x: centreRaw.x, y: centreRaw.y + FIELD.top, halfW: centreRaw.halfW, halfH: centreRaw.halfH };
       const cx = centre.x, cy = centre.y;
@@ -1880,7 +5215,7 @@
       // snowy padding outside the plot, then the yard itself
       if (view && view.drawExteriorSnow) {
         view.drawExteriorSnow(cx - centre.halfW, cy - centre.halfH, cx + centre.halfW, cy + centre.halfH,
-          W, H, '#cfdfef', 'rgba(140, 175, 215, 0.4)');
+          WORLD_EAST, H, '#cfdfef', 'rgba(140, 175, 215, 0.4)');
       }
       // v2.0.21: public field north of the fence — trampled snow, the
       // forest floor band behind the rink, then the yard itself.
@@ -1902,32 +5237,132 @@
       for (let i = 0; i < 9; i++) {
         ctx.beginPath(); ctx.ellipse(GATE.cx - 12 + (i % 2) * 24, 6 - i * 17, 5, 3, 0, 0, 7); ctx.fill();
       }
+      // v2.0.25: snow playground west of the rink — trampled battle
+      // snow, the sled hill, paths to the rink gap and the road gate.
+      ctx.fillStyle = '#e9f1fa';
+      ctx.fillRect(PLAY.x, PLAY.y, PLAY.w, PLAY.h);
+      ctx.fillStyle = '#dde9f6'; // corridor strip south of the playground
+      ctx.fillRect(PLAY.x, -30, PLAY.w, 44);
+      ctx.fillStyle = 'rgba(170,195,225,0.4)';
+      for (let i = 0; i < 34; i++) {
+        const fx = PLAY.x + ((i * 149) % (PLAY.w - 70)) + 35;
+        const fy = PLAY.y + ((i * 197) % (PLAY.h - 60)) + 30;
+        ctx.beginPath(); ctx.ellipse(fx, fy, 40, 10, 0, 0, 7); ctx.fill();
+      }
+      // sled hill: big smooth mound with a groomed run down its south face
+      const hillG = ctx.createRadialGradient(SLED_HILL.x - 60, SLED_HILL.y - 46, 30, SLED_HILL.x, SLED_HILL.y, SLED_HILL.rx);
+      hillG.addColorStop(0, '#ffffff'); hillG.addColorStop(0.65, '#eef6ff'); hillG.addColorStop(1, '#d7e7f7');
+      ctx.fillStyle = hillG;
+      ctx.beginPath(); ctx.ellipse(SLED_HILL.x, SLED_HILL.y, SLED_HILL.rx, SLED_HILL.ry, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,180,215,0.65)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(SLED_HILL.x, SLED_HILL.y, SLED_HILL.rx, SLED_HILL.ry, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+      ctx.fillStyle = 'rgba(190,220,248,0.85)'; // icy sled run
+      ctx.beginPath();
+      ctx.moveTo(SLED_HILL.x - 34, SLED_HILL.y - 30);
+      ctx.quadraticCurveTo(SLED_HILL.x - 52, SLED_HILL.y + 90, SLED_HILL.x - 66, SLED_HILL.y + 168);
+      ctx.lineTo(SLED_HILL.x + 66, SLED_HILL.y + 168);
+      ctx.quadraticCurveTo(SLED_HILL.x + 52, SLED_HILL.y + 90, SLED_HILL.x + 34, SLED_HILL.y - 30);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5;
+      for (const off of [-22, 22]) {
+        ctx.beginPath();
+        ctx.moveTo(SLED_HILL.x + off, SLED_HILL.y - 24);
+        ctx.quadraticCurveTo(SLED_HILL.x + off * 1.6, SLED_HILL.y + 90, SLED_HILL.x + off * 2.1, SLED_HILL.y + 164);
+        ctx.stroke();
+      }
+      // trampled paths: rink gap -> playground, road gate -> forts
+      ctx.fillStyle = 'rgba(205,190,165,0.5)';
+      ctx.beginPath(); ctx.ellipse(560, -270, 74, 30, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(170, -52, 44, 66, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(300, -300, 210, 150, 0, 0, 7);
+      ctx.fillStyle = 'rgba(205,190,165,0.22)'; ctx.fill();
+      // v2.0.40: demolished forts + smashed snow figures are FLOOR,
+      // but they are drawn just before the depth-sorted ents (below),
+      // NOT here: the yard snow fillRect right after this buried the
+      // yard snowmen's piles completely — smashed figure vanished
+      // until Mr Fix-It rebuilt it (user report). Playground piles
+      // (y < 0) survived, which hid the bug.
+      for (const pn of PLAY_PINES) this._pine(ctx, pn.x, pn.y);
       // snow ground (yard)
       ctx.fillStyle = '#eef4fb'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(180,200,225,0.35)';
       for (let i = 0; i < 40; i++) { ctx.beginPath(); ctx.ellipse((i * 137) % W, (i * 251) % H, 40, 10, 0, 0, 7); ctx.fill(); }
-      // plot fence — north side has the gate gap behind the snowmen
+      // v2.0.26: snowdrifts in the NW corner — the road bends away
+      // east of here now, so the corner is just quiet snow.
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      for (const [dx, dy, dr] of [[62, 58, 34], [104, 96, 24], [48, 128, 26], [92, 168, 20]]) {
+        ctx.beginPath(); ctx.ellipse(dx, dy, dr, dr * 0.38, 0.3, 0, 7); ctx.fill();
+      }
+      // v2.0.26: ONE gravel road — diagonal from the driveway, then
+      // a smooth bend north, out through the gate in the yard fence
+      // (left side of the plot), across the corridor and through
+      // the playground's south gate, ending inside the playground.
+      // The diagonal no longer runs into the NW fence corner, and
+      // the gate spur is part of the same ribbon, not a stub ending
+      // in the snow next to the road.
+      ctx.save(); ctx.translate(RC.x, RC.y); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#9c8b74'; ctx.fillRect(-150, -ROAD_HALF, 590, 2 * ROAD_HALF); // v2.0.7 gravel (szuter), no markings; NW end at the bend
+      for (let i = 0; i < 460; i++) { // v2.0.27 hash-scattered gravel, no dotted stripes
+        gravelDot(ctx, i, 11, -146 + hash01(i * 1.31) * 582, -ROAD_HALF + 5 + hash01(i * 2.17 + 40) * (2 * ROAD_HALF - 10));
+      }
+      ctx.restore();
+      // the bend + gate run, same gravel, gate-width ribbon
+      ctx.strokeStyle = '#9c8b74'; ctx.lineWidth = 94; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(238, 238);
+      ctx.quadraticCurveTo(158, 178, ROAD_GAP.cx, 86);
+      ctx.lineTo(ROAD_GAP.cx, -92);
+      ctx.stroke();
+      // gravel speckle along the bend and through both gates —
+      // v2.0.27 same hash scatter as the diagonal, offset along the
+      // ribbon normal so no stone spills onto the snow.
+      for (let i = 0; i < 210; i++) {
+        const u = hash01(i * 1.73 + 7);
+        let gx, gy, tx, ty;
+        if (u < 0.55) { // quadratic bend 238,238 -> ctrl 158,178 -> 170,86
+          const q = u / 0.55, v = 1 - q;
+          gx = v * v * 238 + 2 * v * q * 158 + q * q * ROAD_GAP.cx;
+          gy = v * v * 238 + 2 * v * q * 178 + q * q * 86;
+          tx = 2 * v * (158 - 238) + 2 * q * (ROAD_GAP.cx - 158);
+          ty = 2 * v * (178 - 238) + 2 * q * (86 - 178);
+        } else { gx = ROAD_GAP.cx; gy = 86 - ((u - 0.55) / 0.45) * 172; tx = 0; ty = -1; }
+        const tl = Math.hypot(tx, ty) || 1, off = (hash01(i * 2.93 + 21) - 0.5) * 76;
+        gravelDot(ctx, i, 101, gx + (-ty / tl) * off, gy + (tx / tl) * off);
+      }
+      ctx.fillStyle = 'rgba(238,244,251,0.4)'; // light snow dusting at the gates
+      ctx.beginPath(); ctx.ellipse(ROAD_GAP.cx, 2, 30, 44, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(ROAD_GAP.cx, -70, 34, 30, 0, 0, 7); ctx.fill();
+      // plot fence drawn OVER the road edges (v2.0.26) — the fence
+      // segments stop at both gate gaps, so the road passes through
+      // the gates and nowhere else; NW corner fence is unbroken.
       ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(14, H - 14); ctx.lineTo(14, 14); ctx.lineTo(GATE.x0, 14);
-      ctx.moveTo(GATE.x1, 14); ctx.lineTo(W - 14, 14); ctx.lineTo(W - 14, H - 14); ctx.lineTo(14, H - 14);
+      ctx.moveTo(14, H - 14); ctx.lineTo(14, 14); ctx.lineTo(ROAD_GAP.x0, 14); // road gate gap
+      ctx.moveTo(ROAD_GAP.x1, 14); ctx.lineTo(GATE.x0, 14);
+      ctx.moveTo(GATE.x1, 14); ctx.lineTo(W - 14, 14); ctx.lineTo(W - 14, COOP.y); // v2.0.29 fence stops at the coop annex
+      ctx.moveTo(W - 14, COOP.y + COOP.h); ctx.lineTo(W - 14, H - 14); ctx.lineTo(14, H - 14);
       ctx.stroke();
       this._fieldFence(ctx, t);
-      // diagonal forest road into the top-left corner (pines drawn along BOTH edges)
-      ctx.save(); ctx.translate(RC.x, RC.y); ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = '#9c8b74'; ctx.fillRect(-440, -ROAD_HALF, 880, 2 * ROAD_HALF); // v2.0.7: gravel (szuter), no markings
-      for (let i = 0; i < 260; i++) { const gx = -440 + ((i * 97) % 880), gy = -ROAD_HALF + 4 + ((i * 53) % (2 * ROAD_HALF - 8));
-        ctx.fillStyle = i % 3 === 0 ? '#7a6b58' : (i % 3 === 1 ? '#b5a68f' : '#6d6253'); ctx.beginPath(); ctx.arc(gx, gy, 1.5 + (i % 3), 0, 7); ctx.fill(); }
-      ctx.restore();
       // v2.0.7: curved gravel driveway: diagonal road end -> sweeps past Audi -> porch, with a branch up to the barn
       const drive = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         // v2.0.14: driveway sweeps in from the left to the porch; branch east up to the barn
         ctx.beginPath(); ctx.moveTo(560, 560); ctx.bezierCurveTo(580, 680, 620, 770, 700, 788); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(800, 786); ctx.bezierCurveTo(950, 700, 1240, 688, 1284, 600); ctx.stroke(); }; // v2.0.16: branch sweeps NORTH of the hammock corner
+        ctx.beginPath(); ctx.moveTo(800, 786); ctx.bezierCurveTo(950, 700, 1170, 650, 1240, 545); ctx.stroke(); }; // v2.0.25: branch ends at the bigger barn's door
       drive(2 * ROAD_HALF, '#9c8b74'); // v2.0.7: no snow border, same width/tone as boar road
-      for (let i = 0; i < 160; i++) { const t = (i * 0.618) % 1, u = 1 - t;
-        const gx = u*u*u*560 + 3*u*u*t*580 + 3*u*t*t*620 + t*t*t*700 + ((i * 37) % 60) - 30, gy = u*u*u*560 + 3*u*u*t*680 + 3*u*t*t*770 + t*t*t*788 + ((i * 53) % 50) - 25;
-        ctx.fillStyle = i % 3 === 0 ? '#7a6b58' : (i % 3 === 1 ? '#b5a68f' : '#6d6253'); ctx.beginPath(); ctx.arc(gx, gy, 1.5 + (i % 3), 0, 7); ctx.fill(); }
+      // v2.0.27: same gravel on BOTH driveway branches (the barn
+      // branch had none), hash-scattered along the ribbon normal.
+      for (const [seed, P] of [[201, [560, 560, 580, 680, 620, 770, 700, 788]],
+                               [301, [800, 786, 950, 700, 1170, 650, 1240, 545]]]) {
+        for (let i = 0; i < 240; i++) {
+          const t = hash01(seed + i * 1.47), u = 1 - t;
+          const gx = u*u*u*P[0] + 3*u*u*t*P[2] + 3*u*t*t*P[4] + t*t*t*P[6];
+          const gy = u*u*u*P[1] + 3*u*u*t*P[3] + 3*u*t*t*P[5] + t*t*t*P[7];
+          const tx = 3*u*u*(P[2]-P[0]) + 6*u*t*(P[4]-P[2]) + 3*t*t*(P[6]-P[4]);
+          const ty = 3*u*u*(P[3]-P[1]) + 6*u*t*(P[5]-P[3]) + 3*t*t*(P[7]-P[5]);
+          const tl = Math.hypot(tx, ty) || 1, off = (hash01(seed + i * 2.61) - 0.5) * 88;
+          gravelDot(ctx, i, seed, gx + (-ty / tl) * off, gy + (tx / tl) * off);
+        }
+      }
       // short fence divider left of DOM + clotheslines just past it
       ctx.fillStyle = '#7a5230'; ctx.fillRect(290, 846, 210, 5);
       for (let fx = 290; fx <= 500; fx += 30) ctx.fillRect(fx - 2, 838, 5, 20);
@@ -2007,9 +5442,31 @@
         if (f.it.c2) { ctx.fillStyle = f.it.c2; ctx.fillRect(-f.it.w / 2, f.it.h * squash - 5, f.it.w, 3); }
         ctx.restore();
       }
-      for (const pn of PINES) this._pine(ctx, pn.x, pn.y);
-      // footprints
-      for (const f of this.prints) { ctx.fillStyle = 'rgba(120,140,170,' + Math.min(0.4, f.life / 6) + ')'; ctx.beginPath(); ctx.ellipse(f.x, f.y, 4, 2.5, 0, 0, 7); ctx.fill(); }
+      // v2.0.43: three road pines are Kamil's decorated trees now
+      // (drawn in the entity layer); skip the plain pine under them.
+      for (const pn of PINES) {
+        if (KAMILS.some((km) => km.kind === 'tree' && Math.abs(km.x - pn.x) < 6 && Math.abs(km.y - pn.y) < 6)) continue;
+        this._pine(ctx, pn.x, pn.y);
+      }
+      // v2.0.27 footprints: Nathaniel's boots + dogs' paws, rotated
+      // along travel, fading out over a few seconds. Ground layer —
+      // always under the characters who made them.
+      for (const f of this.prints) {
+        const a = Math.min(0.42, f.life / 6 * 0.42);
+        ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.ang || 0); ctx.scale(f.s || 1, f.s || 1);
+        ctx.fillStyle = 'rgba(110,135,175,' + a + ')';
+        if (f.kind === 'paw') {
+          ctx.beginPath(); ctx.ellipse(0, 0, 3.4, 2.6, 0, 0, 7); ctx.fill();
+          ctx.beginPath(); ctx.arc(3.4, -2.6, 1.3, 0, 7); ctx.arc(4.2, 0, 1.3, 0, 7); ctx.arc(3.4, 2.6, 1.3, 0, 7); ctx.fill();
+        } else if (f.kind === 'hoof') { // cloven boar hoof
+          ctx.beginPath(); ctx.ellipse(0, -2.4, 4.2, 1.9, 0.25, 0, 7); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(0, 2.4, 4.2, 1.9, -0.25, 0, 7); ctx.fill();
+        } else {
+          ctx.beginPath(); ctx.ellipse(0, 0, 5.5, 3.1, 0, 0, 7); ctx.fill(); // boot sole
+          ctx.beginPath(); ctx.ellipse(-5.5, 0, 2.2, 2.7, 0, 0, 7); ctx.fill(); // heel
+        }
+        ctx.restore();
+      }
       // frozen round pool
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(POOL.x, POOL.y, POOL.r + 12, 0, 7); ctx.fill();
       const g = ctx.createRadialGradient(POOL.x - 30, POOL.y - 30, 10, POOL.x, POOL.y, POOL.r);
@@ -2052,8 +5509,11 @@
       }
       ctx.fillStyle = 'rgba(255,255,255,' + (0.45 + 0.35 * Math.sin(t * 3.4)) + ')';
       ctx.beginPath(); ctx.arc(1210, -470, 4, 0, 7); ctx.arc(880, -320, 3.2, 0, 7); ctx.arc(1040, -180, 3, 0, 7); ctx.fill();
-      // lamps + benches around the rink, mushroom sign + patch
-      for (const [lx, ly] of [[688, -190], [1412, -205], [700, -545], [1400, -540]]) this._lamp(ctx, lx, ly, t);
+      // v2.0.43: lamp glow pools on the ground; the posts themselves
+      // draw in the depth-sorted entity layer (below) so Nathaniel
+      // and his sled pass behind a lamp, never over it.
+      for (const lp of RINK_LAMPS) this._lampGlow(ctx, lp.x, lp.y, t);
+      // benches around the rink, mushroom sign + patch
       for (const [bx, by] of [[652, -368], [1448, -410]]) this._bench(ctx, bx, by);
       for (const m of this.mushrooms || []) if (!m.picked) this._mushroom(ctx, m, t);
       // DOM along the bottom: snowy roof + front wall band facing the yard
@@ -2119,21 +5579,58 @@
       this._pen(ctx, SOLIDS[2], 'Kajtek', this.dogs && this.dogs[0]);
       this._pen(ctx, SOLIDS[3], 'Shrek', this.dogs && this.dogs[1]);
       ctx.fillStyle = '#5a3c22'; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center';
+      this._coop(ctx, t); // v2.0.29 annex east of the barn
       this._barn(ctx, BARN);
+      // warm threshold in the shared-wall passage, drawn over the seam
+      ctx.fillStyle = '#e8cf9e'; ctx.fillRect(COOP_PASSAGE.x - 4, COOP_PASSAGE.y, COOP_PASSAGE.w + 8, COOP_PASSAGE.h);
+      ctx.strokeStyle = 'rgba(90,60,30,0.5)'; ctx.lineWidth = 1.5;
+      for (let ty = COOP_PASSAGE.y + 10; ty < COOP_PASSAGE.y + COOP_PASSAGE.h; ty += 11) {
+        ctx.beginPath(); ctx.moveTo(COOP_PASSAGE.x - 3, ty); ctx.lineTo(COOP_PASSAGE.x + COOP_PASSAGE.w + 3, ty); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,214,130,0.35)';
+      ctx.fillRect(COOP_PASSAGE.x - 18, COOP_PASSAGE.y + 4, 18, COOP_PASSAGE.h - 8);
       this._shed(ctx, SHED);
       // bronze Audi (perpendicular to house)
       this._audi(ctx, SOLIDS[1]);
       // traps
-      for (const tr of this.traps) this._trap(ctx, tr.x, tr.y, tr.shut);
+      for (const tr of this.traps) { // v2.0.25: thrown trap arcs through the air
+        if (tr.flyT > 0) {
+          const f = 1 - tr.flyT / (tr.flyDur || 0.42);
+          const lift = Math.sin(f * Math.PI) * 34;
+          ctx.fillStyle = 'rgba(90,120,160,0.35)';
+          ctx.beginPath(); ctx.ellipse(tr.x, tr.y + 6, 15, 5, 0, 0, 7); ctx.fill();
+          ctx.save(); ctx.translate(tr.x, tr.y - lift); ctx.rotate(f * 5.5);
+          this._trap(ctx, 0, 0, false, 0.95);
+          ctx.restore();
+        } else this._trap(ctx, tr.x, tr.y, tr.shut);
+      }
       // sword on the snow
       if (this.sword.onGround) {
         ctx.save(); ctx.translate(this.sword.x, this.sword.y); ctx.rotate(0.5 + Math.sin(t * 2) * 0.05);
         this._swordShape(ctx); ctx.restore();
         ctx.fillStyle = 'rgba(255,232,102,' + (0.35 + 0.3 * Math.sin(t * 4)) + ')'; ctx.beginPath(); ctx.arc(this.sword.x, this.sword.y, 26, 0, 7); ctx.fill();
       }
+      // v2.0.40: flat remains of everything Nathaniel smashed —
+      // snow piles and fort rubble in the ground layer, over the
+      // snow/road but under every character, until Mr Fix-It
+      // rebuilds them. (Prop splinters and cut laundry already
+      // draw after the ground: ents / barn / shed / fallen laundry.)
+      for (const f of FORTS) if (f.hp <= 0) this._fort(ctx, f);
+      for (const sf of SNOW_FIGURES) if (!sf.alive) this._snowFigure(ctx, sf);
       // entities depth sorted
       const ents = [];
-      for (const sf of SNOW_FIGURES) ents.push({ y: sf.y, f: () => this._snowFigure(ctx, sf) }); // v2.0.19
+      for (const sf of SNOW_FIGURES) if (sf.alive) ents.push({ y: sf.y, f: () => this._snowFigure(ctx, sf) }); // v2.0.19; v2.0.27 dead = ground layer
+      // v2.0.25: playground forts + demolition props, yard tables/benches
+      for (const f of FORTS) if (f.hp > 0) ents.push({ y: f.y + f.h, f: () => this._fort(ctx, f) }); // v2.0.27 rubble = ground layer
+      for (const pr of PROPS) if (pr.play) ents.push({ y: pr.y, f: () => this._prop(ctx, pr) });
+      for (const tb of YARD_TABLES) ents.push({ y: tb.y + 10, f: () => this._yardTable(ctx, tb) });
+      for (const bn of YARD_BENCHES) ents.push({ y: bn.y + bn.h, f: () => this._yardBench(ctx, bn) });
+      ents.push({ y: SLED_START.y + 16, f: () => this._sled(ctx, t) }); // v2.0.43 start flags only, no waiting sled
+      // v2.0.43: rink lamps in front/behind by base depth — a boy or
+      // sled above the base is covered by the lamp (behind it),
+      // below the base they cover the lamp foot (in front of it).
+      for (const lp of RINK_LAMPS) ents.push({ y: lp.y + 4, f: () => this._lamp(ctx, lp.x, lp.y, t) });
+      for (const km of this.kamils || []) ents.push({ y: km.y + 6, f: () => this._kamil(ctx, km, t) }); // v2.0.43
       for (const s of STALLS) ents.push({ y: s.y + s.h, f: () => this._stall(ctx, s, t) }); // v2.0.21
       for (const par of PARENTS) ents.push({ y: par.y, f: () => this._parent(ctx, par, t) }); // v2.0.21
       // v2.0.22: mushroom sign in the depth layer (base y+24) so it
@@ -2141,8 +5638,16 @@
       // character in front correctly overlaps its post.
       ents.push({ y: MUSHROOM_SIGN.y + 24, f: () => this._mushroomSign(ctx, t) });
       for (const d of this.dogs) ents.push({ y: d.y, f: () => this._dog(ctx, d) });
-      for (const b of this.boars) if (b.alive) ents.push({ y: b.y, f: () => this._boar(ctx, b) });
+      for (const h of this.chickens || []) ents.push({ y: h.y, f: () => this._chicken(ctx, h, t) }); // v2.0.29
+      for (const b of this.boars) if ((b.alive || b.down) && !b.loaded) ents.push({ y: b.y, f: () => this._boar(ctx, b) }); // v2.0.29 loaded boar drawn ON the sled
+      if (this.yardSled && this.yardSled.state !== 'gone')
+        ents.push({ y: this.yardSled.y + 6, f: () => this._yardSled(ctx, t) }); // v2.0.28
       for (const k of this.iceKids || []) ents.push({ y: k.y, f: () => this._iceKid(ctx, k) }); // v2.0.21 field rink
+      for (const k of this.playKids || []) ents.push({ y: k.y, f: () => this._iceKid(ctx, k) }); // v2.0.25 playground
+      if (this.cioci) ents.push({ y: this.cioci.y, f: () => this._ciociVisitor(ctx, t) }); // v2.0.26
+      if (this.remek) ents.push({ y: this.remek.y, f: () => this._remek(ctx, t) }); // v2.0.35
+      if (this.fixit) ents.push({ y: this.fixit.y, f: () => this._fixit(ctx, t) }); // v2.0.39
+      for (const g of this.girls || []) ents.push({ y: g.y, f: () => this._girl(ctx, g, t) }); // v2.0.35
       ents.push({ y: this.p.y, f: () => this._player(ctx) });
       ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
       // v2.0.19: flying / landed snow chunks from smashed figures
@@ -2151,12 +5656,37 @@
         ctx.strokeStyle = 'rgba(150,180,215,' + Math.min(0.7, c.life) + ')'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); ctx.stroke();
       }
+      // v2.0.25: snowballs in flight (arc scale + ground shadow)
+      for (const b of this.snowballs || []) {
+        const f = Math.min(1, b.t / (b.dur || 0.6));
+        const lift = Math.sin(f * Math.PI) * 26;
+        ctx.fillStyle = 'rgba(90,120,160,0.35)';
+        ctx.beginPath(); ctx.ellipse(b.x, b.y + 16, 8, 3.4, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = 'rgba(150,180,215,0.9)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(b.x, b.y - lift, 7.5, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(190,215,240,0.8)';
+        ctx.beginPath(); ctx.arc(b.x + 2.5, b.y - lift + 2.5, 3, 0, 7); ctx.fill();
+      }
       for (const f of this.fx) { ctx.fillStyle = f.c; ctx.font = '14px sans-serif'; ctx.fillText('✦', f.x, f.y); }
       for (const tx of this.texts) { ctx.font = '900 18px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText(tx.t, tx.x, tx.y); ctx.fillStyle = tx.c; ctx.fillText(tx.t, tx.x, tx.y); }
       if (this.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble) global.Characters.drawSpeechBubble(ctx, this.bubble, this.p.x, this.p.y - 52, 'normal');
-      // snowfall
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      for (const f of this.flakes) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
+      // v2.0.26: Cioci's bubble (text only, no voice)
+      if (this.cioci && this.cioci.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble)
+        global.Characters.drawSpeechBubble(ctx, this.cioci.bubble, this.cioci.x, this.cioci.y - 56, 'normal');
+      // v2.0.35: Remek + girls bubbles (voice plays through the mixer)
+      if (global.Characters && global.Characters.drawSpeechBubble) {
+        if (this.remek && this.remek.bubbleT > 0)
+          global.Characters.drawSpeechBubble(ctx, this.remek.bubble, this.remek.x, this.remek.y - 58,
+            this.remek.kurdeT > 0 ? 'kurde' : 'normal');
+        for (const g of this.girls || [])
+          if (g.bubbleT > 0)
+            global.Characters.drawSpeechBubble(ctx, g.bubble, g.x, g.y - 54, 'normal');
+        if (this.fixit && this.fixit.bubbleT > 0)
+          global.Characters.drawSpeechBubble(ctx, this.fixit.bubble, this.fixit.x, this.fixit.y - 60, 'normal');
+      }
+      // v2.0.27 snowfall: sparse soft flakes drifting over the yard
+      for (const f of this.flakes) { ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
       ctx.restore();
 
       // HUD: energy bar + traps + boars, under the main HUD. The top world
@@ -2177,7 +5707,31 @@
           (this.snowSmashed ? '   ☃️ ' + this.snowSmashed : '') +
           (this.speedBoostT > 0 ? '   🍬💨 ' + Math.ceil(this.speedBoostT) + 's' : '') +
           (this.warmT > 0 ? '   ☕🧣 ' + Math.ceil(this.warmT) + 's' : '') +
-          (this.mushroomActive ? '   🍄 ' + this.mushroomPicked + '/3' : ''), vw / 2, by + 40); }
+          (this.mushroomActive ? '   🍄 ' + this.mushroomPicked + '/3' : '') +
+          (this.eggsCarried >= 20 ? '   🥚 20 → Babci!' : '') +
+          (this.snowHits ? '   🎯 ' + this.snowHits : '') +
+          '   🕵️ Kamil ' + this.kamilCount() + '/10', vw / 2, by + 40); }
+      // v2.0.44: discovery pixelation — only AFTER Kamil appeared
+      // and waved; brief (~1.15 s, peak mid-way), then melts back.
+      if (this.kamilPixelT > 0 && ctx.canvas) {
+        const prog = 1 - this.kamilPixelT / (this.kamilPixelDur || 1.15);
+        const block = 1 + Math.round(15 * Math.sin(Math.PI * Math.min(1, prog)));
+        if (block > 1) {
+          const cw = ctx.canvas.width, ch = ctx.canvas.height;
+          if (!this._pixelCanvas) this._pixelCanvas = document.createElement('canvas');
+          const pc = this._pixelCanvas;
+          pc.width = Math.max(2, Math.ceil(cw / block));
+          pc.height = Math.max(2, Math.ceil(ch / block));
+          const pctx = pc.getContext('2d');
+          pctx.imageSmoothingEnabled = false;
+          pctx.drawImage(ctx.canvas, 0, 0, pc.width, pc.height);
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(pc, 0, 0, cw, ch);
+          ctx.restore();
+        }
+      }
     }
     _door(ctx, cx, top, t) {
       // v2.0.7: the same oak door as inside: wooden frame cut into the wall, 2 panels, brass knob, doormat, warm porch lamp
@@ -2199,7 +5753,8 @@
       ctx.fillStyle = '#5a3c22'; ctx.fillRect(x - 3, y, 6, 12);
       for (const [ty, hw, hh] of [[-6, 21, 22], [-20, 16, 20], [-33, 11, 17]]) {
         ctx.fillStyle = '#1f6b3a'; ctx.beginPath(); ctx.moveTo(x, y + ty - hh); ctx.lineTo(x - hw, y + ty + 6); ctx.lineTo(x + hw, y + ty + 6); ctx.fill();
-        ctx.fillStyle = '#f4f8ff'; ctx.beginPath(); ctx.moveTo(x, y + ty - hh); ctx.lineTo(x - hw * 0.45, y + ty - hh * 0.45); ctx.lineTo(x + hw * 0.45, y + ty - hh * 0.45); ctx.fill();
+        // v2.0.44: lightly grey tips/snow so trees read against snow
+        ctx.fillStyle = '#cfd8e4'; ctx.beginPath(); ctx.moveTo(x, y + ty - hh); ctx.lineTo(x - hw * 0.45, y + ty - hh * 0.45); ctx.lineTo(x + hw * 0.45, y + ty - hh * 0.45); ctx.fill();
         ctx.fillRect(x - hw + 3, y + ty + 3, hw * 2 - 6, 2.5);
       }
     }
@@ -2254,33 +5809,99 @@
     // swung open with posts and a snowy threshold.
     _fieldFence(ctx, t) {
       ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      // east fence whole; west fence split by the playground gap
+      ctx.beginPath(); ctx.moveTo(FIELD.right, FIELD.top + 6); ctx.lineTo(FIELD.right, FIELD.bottom); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(FIELD.x, FIELD.top + 6); ctx.lineTo(FIELD.x, PLAY_GAP_WEST.y0);
+      ctx.moveTo(FIELD.x, PLAY_GAP_WEST.y1); ctx.lineTo(FIELD.x, FIELD.bottom);
+      ctx.stroke();
       for (const fx of [FIELD.x, FIELD.right]) {
-        ctx.beginPath(); ctx.moveTo(fx, FIELD.top + 6); ctx.lineTo(fx, FIELD.bottom); ctx.stroke();
         ctx.fillStyle = '#6b4a2b';
-        for (let fy = FIELD.top + 20; fy < FIELD.bottom; fy += 58) ctx.fillRect(fx - 4, fy, 8, 16);
+        for (let fy = FIELD.top + 20; fy < FIELD.bottom; fy += 58) {
+          if (fx === FIELD.x && fy > PLAY_GAP_WEST.y0 - 14 && fy < PLAY_GAP_WEST.y1) continue;
+          ctx.fillRect(fx - 4, fy, 8, 16);
+        }
         ctx.fillStyle = '#fff';
-        for (let fy = FIELD.top + 20; fy < FIELD.bottom; fy += 58) ctx.fillRect(fx - 5, fy - 3, 10, 4);
+        for (let fy = FIELD.top + 20; fy < FIELD.bottom; fy += 58) {
+          if (fx === FIELD.x && fy > PLAY_GAP_WEST.y0 - 14 && fy < PLAY_GAP_WEST.y1) continue;
+          ctx.fillRect(fx - 5, fy - 3, 10, 4);
+        }
+      }
+      // v2.0.25: playground fences (west/north/south with road gate)
+      ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(36, -30); ctx.lineTo(36, -786); ctx.lineTo(600, -786);
+      ctx.moveTo(36, -30); ctx.lineTo(ROAD_GAP.x0, -30);
+      ctx.moveTo(ROAD_GAP.x1, -30); ctx.lineTo(600, -30);
+      ctx.stroke();
+      ctx.fillStyle = '#6b4a2b';
+      for (let fy = -756; fy < -44; fy += 58) ctx.fillRect(32, fy, 8, 16);
+      for (let fx = 66; fx < 592; fx += 58) ctx.fillRect(fx, -790, 8, 16);
+      for (let fx = 52; fx < 592; fx += 58) {
+        if (fx > ROAD_GAP.x0 - 14 && fx < ROAD_GAP.x1) continue;
+        ctx.fillRect(fx, -34, 8, 16);
+      }
+      ctx.fillStyle = '#fff';
+      for (let fy = -756; fy < -44; fy += 58) ctx.fillRect(31, fy - 3, 10, 4);
+      for (let fx = 66; fx < 592; fx += 58) ctx.fillRect(fx - 1, -793, 10, 4);
+      // gate posts + fully-open panels lying flat along the fences:
+      // rink->playground panel flat inside the playground (north side),
+      // road gate panel flat inside the yard along the north fence.
+      const flatPanel = (x, y, len, ang) => {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(90,120,160,0.35)'; ctx.fillRect(2, -3, len, 13);
+        ctx.fillStyle = '#a8763e'; ctx.fillRect(0, -6, len, 12);
+        ctx.strokeStyle = '#6e4326'; ctx.lineWidth = 2.5; ctx.strokeRect(0, -6, len, 12);
+        for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(i * (len / 5), -6); ctx.lineTo(i * (len / 5), 6); ctx.stroke(); }
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, -8, len, 3.5);
+        ctx.restore();
+      };
+      flatPanel(FIELD.x - 14, PLAY_GAP_WEST.y0 - 8, 108, -Math.PI / 2 + 0.02);
+      flatPanel(ROAD_GAP.x1 + 8, 27, 76, 0.02);
+      // v2.0.26: playground south gate panel swung fully open too,
+      // flat inside the playground west of the road — both gates on
+      // the road read as open gates, passage completely clear.
+      flatPanel(ROAD_GAP.x0 - 84, -44, 76, -0.02);
+      for (const [gx, gy] of [[FIELD.x, PLAY_GAP_WEST.y0], [FIELD.x, PLAY_GAP_WEST.y1],
+                              [ROAD_GAP.x0, 14], [ROAD_GAP.x1, 14],
+                              [ROAD_GAP.x0, -30], [ROAD_GAP.x1, -30]]) {
+        ctx.fillStyle = '#5e3a1b'; ctx.fillRect(gx - 7, gy - 12, 14, 26);
+        ctx.fillStyle = '#fff'; ctx.fillRect(gx - 8, gy - 15, 16, 5);
       }
       // gate posts + open gate door (into the field)
       for (const gx of [GATE.x0, GATE.x1]) {
         ctx.fillStyle = '#5e3a1b'; ctx.fillRect(gx - 7, GATE.y - 12, 14, 26);
         ctx.fillStyle = '#fff'; ctx.fillRect(gx - 8, GATE.y - 15, 16, 5);
       }
-      ctx.save(); ctx.translate(GATE.x0 + 4, GATE.y); ctx.rotate(-0.72);
+      // v2.0.25: the rink gate is FULLY open, swung inward to the
+      // yard and flat against the fence on the Kajtek (east) side —
+      // the passage is completely clear and you can walk over the
+      // panel where it lies along the fence. No more ajar panel
+      // sticking into the gateway to climb over.
+      ctx.save(); ctx.translate(GATE.x1 + 6, GATE.y + 13); ctx.rotate(0.02);
+      ctx.fillStyle = 'rgba(90,120,160,0.35)';
+      ctx.fillRect(2, -3, GATE.x1 - GATE.x0 - 6, 13);
       ctx.fillStyle = '#a8763e'; ctx.fillRect(0, -6, GATE.x1 - GATE.x0 - 10, 12);
       ctx.strokeStyle = '#6e4326'; ctx.lineWidth = 2.5;
       ctx.strokeRect(0, -6, GATE.x1 - GATE.x0 - 10, 12);
       for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(i * 16, -6); ctx.lineTo(i * 16, 6); ctx.stroke(); }
+      ctx.fillStyle = '#37474f'; ctx.fillRect(2, -3, 8, 6); // hinge strap
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, -8, GATE.x1 - GATE.x0 - 10, 3.5); // snow on the panel edge
       ctx.restore();
       ctx.fillStyle = 'rgba(255,214,130,' + (0.35 + 0.12 * Math.sin(t * 3)) + ')';
       ctx.beginPath(); ctx.arc(GATE.x1, GATE.y - 22, 15, 0, 7); ctx.fill();
       ctx.fillStyle = '#3a2a18'; ctx.fillRect(GATE.x1 - 5, GATE.y - 30, 10, 13);
       ctx.fillStyle = '#ffd98a'; ctx.fillRect(GATE.x1 - 3, GATE.y - 27, 6, 7);
     }
-    _lamp(ctx, x, y, t) {
+    _lampGlow(ctx, x, y, t) {
       ctx.fillStyle = 'rgba(255,214,130,' + (0.3 + 0.1 * Math.sin(t * 2.6 + x)) + ')';
       ctx.beginPath(); ctx.arc(x, y - 44, 30, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,214,130,0.16)';
+      ctx.beginPath(); ctx.ellipse(x, y + 4, 34, 10, 0, 0, 7); ctx.fill();
+    }
+    _lamp(ctx, x, y, t) {
       ctx.fillStyle = '#37474f'; ctx.fillRect(x - 3, y - 42, 6, 46);
+      ctx.fillStyle = '#26303a'; ctx.beginPath(); ctx.ellipse(x, y + 3, 8, 3.4, 0, 0, 7); ctx.fill(); // v2.0.43 small base foot = the collision point
       ctx.fillStyle = '#26303a'; ctx.fillRect(x - 8, y - 56, 16, 16);
       ctx.fillStyle = '#ffd98a'; ctx.fillRect(x - 5, y - 53, 10, 10);
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y - 57, 10, 4, 0, 0, 7); ctx.fill();
@@ -2291,6 +5912,129 @@
       ctx.fillStyle = '#8a5a2e'; ctx.fillRect(x - 32, y - 6, 64, 9); ctx.fillRect(x - 32, y + 6, 64, 7);
       ctx.fillStyle = '#6e4326'; ctx.fillRect(x - 26, y + 12, 7, 8); ctx.fillRect(x + 19, y + 12, 7, 8);
       ctx.fillStyle = '#fff'; ctx.fillRect(x - 32, y - 10, 64, 5);
+    }
+    // v2.0.25: snow fort wall — stacked snow blocks, cracks as it
+    // takes hits, rubble pile once demolished.
+    // v2.0.26: demolished = collapsed flat on the ground along the
+    // wall's whole footprint: an irregular elongated pile of snow,
+    // NO shadow (the pillar that cast it is gone) and no snow left
+    // hanging at the pillar's centre — the old rubble only drew a
+    // small blob mid-pillar with the shadow still at its foot.
+    _fort(ctx, f) {
+      if (f.hp <= 0) {
+        const horiz = f.w >= f.h;
+        const len = horiz ? f.w : f.h, thick = horiz ? f.h : f.w;
+        const settle = f.fallT > 0 ? 1 + (f.fallT / 0.5) * 0.7 : 1; // pile slumps flat as it lands
+        const n = Math.max(5, Math.round(len / 16));
+        for (let i = 0; i < n; i++) {
+          const u = (i + 0.5) / n;
+          const jitter = ((i * 37 + (horiz ? 11 : 23)) % 9) - 4;
+          const bump = 0.75 + ((i * 53) % 40) / 100; // irregular lumps
+          const bx = horiz ? f.x + u * f.w : f.x + f.w / 2 + jitter;
+          const by = horiz ? f.y + f.h / 2 + jitter : f.y + u * f.h;
+          const rx = (horiz ? (len / n) * 0.78 : thick * 0.58) * bump;
+          const ry = (horiz ? thick * 0.4 : (len / n) * 0.78) * bump * settle; // v2.0.27 flat floor patch
+          ctx.fillStyle = i % 2 ? '#f6faff' : '#e9f2fc'; // ground-snow tones, no volume outline
+          ctx.beginPath(); ctx.ellipse(bx, by, rx, ry, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = 'rgba(160,190,225,0.35)'; // faint trampled flecks in the pile
+          ctx.beginPath(); ctx.ellipse(bx + rx * 0.3, by + ry * 0.25, rx * 0.32, ry * 0.3, 0, 0, 7); ctx.fill();
+        }
+        return;
+      }
+      ctx.fillStyle = 'rgba(90,120,160,0.3)';
+      ctx.beginPath(); ctx.ellipse(f.x + f.w / 2 + 3, f.y + f.h + 5, f.w / 2, 8, 0, 0, 7); ctx.fill();
+      const horiz = f.w >= f.h;
+      ctx.fillStyle = '#f7fbff';
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(f.x, f.y - 10, f.w, f.h + 10, 7); ctx.fill(); }
+      else ctx.fillRect(f.x, f.y - 10, f.w, f.h + 10);
+      ctx.strokeStyle = 'rgba(150,180,215,0.9)'; ctx.lineWidth = 2;
+      ctx.strokeRect(f.x + 1, f.y - 9, f.w - 2, f.h + 8);
+      ctx.strokeStyle = 'rgba(170,200,232,0.85)'; ctx.lineWidth = 1.8; // block seams
+      if (horiz) {
+        for (let bx = f.x + 26; bx < f.x + f.w - 6; bx += 26) {
+          ctx.beginPath(); ctx.moveTo(bx, f.y - 8); ctx.lineTo(bx, f.y + f.h - 2); ctx.stroke();
+        }
+        ctx.beginPath(); ctx.moveTo(f.x + 3, f.y + 4); ctx.lineTo(f.x + f.w - 3, f.y + 4); ctx.stroke();
+      } else {
+        for (let by = f.y + 24; by < f.y + f.h - 6; by += 24) {
+          ctx.beginPath(); ctx.moveTo(f.x + 3, by); ctx.lineTo(f.x + f.w - 3, by); ctx.stroke();
+        }
+        ctx.beginPath(); ctx.moveTo(f.x + f.w / 2, f.y - 6); ctx.lineTo(f.x + f.w / 2, f.y + f.h - 2); ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff'; // snowy top edge
+      ctx.fillRect(f.x, f.y - 13, f.w, 6);
+      if (f.hp < 3) { // cracks from sword hits
+        ctx.strokeStyle = 'rgba(110,150,195,0.9)'; ctx.lineWidth = 2;
+        const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 16, cy - 12); ctx.lineTo(cx - 4, cy); ctx.lineTo(cx - 14, cy + 12);
+        if (f.hp < 2) { ctx.moveTo(cx + 18, cy - 10); ctx.lineTo(cx + 6, cy + 2); ctx.lineTo(cx + 16, cy + 13); }
+        ctx.stroke();
+      }
+      // little flag on top
+      const fx = f.x + f.w / 2;
+      ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(fx, f.y - 12); ctx.lineTo(fx, f.y - 34); ctx.stroke();
+      ctx.fillStyle = '#d9383a';
+      ctx.beginPath(); ctx.moveTo(fx, f.y - 34); ctx.lineTo(fx + 17, f.y - 28); ctx.lineTo(fx, f.y - 22);
+      ctx.closePath(); ctx.fill();
+    }
+    // v2.0.25: round picnic table Nathaniel can climb over
+    _yardTable(ctx, tb) {
+      ctx.fillStyle = 'rgba(90,120,160,0.3)';
+      ctx.beginPath(); ctx.ellipse(tb.x + 4, tb.y + tb.r * 0.62, tb.r + 4, 10, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#6e4a22';
+      ctx.fillRect(tb.x - 5, tb.y + 8, 10, 16); // pedestal leg
+      ctx.fillStyle = '#9a6b3a';
+      ctx.beginPath(); ctx.ellipse(tb.x, tb.y, tb.r, tb.r * 0.78, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#6e4a22'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(tb.x, tb.y, tb.r - 3, (tb.r - 3) * 0.78, 0, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(110,74,34,0.55)'; ctx.lineWidth = 1.6;
+      for (const off of [-14, 0, 14]) {
+        ctx.beginPath(); ctx.moveTo(tb.x - tb.r + 5, tb.y + off * 0.7); ctx.lineTo(tb.x + tb.r - 5, tb.y + off * 0.7); ctx.stroke();
+      }
+      ctx.fillStyle = '#f4f8ff'; // snow on top
+      ctx.beginPath(); ctx.ellipse(tb.x - 4, tb.y - 4, tb.r * 0.62, tb.r * 0.42, -0.15, 0, 7); ctx.fill();
+      ctx.fillStyle = '#c0392b'; ctx.fillRect(tb.x - 14, tb.y - 8, 7, 8); // mugs left out
+      ctx.fillStyle = '#2e5fa3'; ctx.fillRect(tb.x + 8, tb.y + 1, 7, 8);
+    }
+    // v2.0.25: bench Nathaniel can climb over
+    _yardBench(ctx, bn) {
+      ctx.fillStyle = 'rgba(90,120,160,0.3)';
+      ctx.beginPath(); ctx.ellipse(bn.x + bn.w / 2 + 3, bn.y + bn.h + 6, bn.w / 2, 7, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#8a5a2e';
+      ctx.fillRect(bn.x, bn.y, bn.w, bn.h);
+      ctx.strokeStyle = 'rgba(90,55,25,0.6)'; ctx.lineWidth = 1.8;
+      if (bn.w >= bn.h) {
+        ctx.beginPath(); ctx.moveTo(bn.x + 3, bn.y + bn.h / 2); ctx.lineTo(bn.x + bn.w - 3, bn.y + bn.h / 2); ctx.stroke();
+        ctx.fillStyle = '#6e4326';
+        ctx.fillRect(bn.x + 8, bn.y + bn.h, 8, 7); ctx.fillRect(bn.x + bn.w - 16, bn.y + bn.h, 8, 7);
+      } else {
+        ctx.beginPath(); ctx.moveTo(bn.x + bn.w / 2, bn.y + 3); ctx.lineTo(bn.x + bn.w / 2, bn.y + bn.h - 3); ctx.stroke();
+        ctx.fillStyle = '#6e4326';
+        ctx.fillRect(bn.x + bn.w, bn.y + 8, 7, 8); ctx.fillRect(bn.x + bn.w, bn.y + bn.h - 16, 7, 8);
+      }
+      ctx.fillStyle = '#fff'; // snow along the seat
+      if (bn.w >= bn.h) ctx.fillRect(bn.x, bn.y - 3, bn.w, 5);
+      else ctx.fillRect(bn.x - 3, bn.y, 5, bn.h);
+    }
+    // v2.0.43: start flags on top of the hill only — no sled waits
+    // here; Nathaniel brings his own attached sled up for the ride.
+    _sled(ctx, t) {
+      const { x, y } = SLED_START;
+      for (const s of [-1, 1]) { // start flags
+        ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(x + s * 44, y + 22); ctx.lineTo(x + s * 44, y - 22); ctx.stroke();
+        ctx.fillStyle = s < 0 ? '#d9383a' : '#2e5fa3';
+        const wav = Math.sin(t * 5 + s) * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x + s * 44, y - 22); ctx.lineTo(x + s * 44 + 20, y - 16 + wav); ctx.lineTo(x + s * 44, y - 9);
+        ctx.closePath(); ctx.fill();
+      }
+      // v2.0.43: icy start patch between the flags; NEED SLED! /
+      // RIDE THE SLED! on the action button is the interaction.
+      ctx.fillStyle = 'rgba(190,220,248,0.55)';
+      ctx.beginPath(); ctx.ellipse(x, y + 14, 40, 12, 0, 0, 7); ctx.fill();
     }
     // v2.0.21: food stall — striped awning with string lights, vendor
     // behind the counter, goods on show, menu board with price+effect.
@@ -2331,23 +6075,31 @@
           ctx.stroke();
         }
       }
-      // striped awning + scalloped edge + string lights
+      // v2.0.25: striped awning RAISED clear of the vendor's head —
+      // the old awning bottom (s.y-2 + scallops to s.y+9) painted
+      // straight over the vendor's hat and eyes, decapitating him.
+      // Now the scalloped edge ends at s.y-13, above the hat brim,
+      // so head, hat and face are fully visible under the canopy.
+      for (const px of [s.x - 4, s.x + s.w + 4]) { // awning poles
+        ctx.fillStyle = '#6b4a2b'; ctx.fillRect(px - 2.5, s.y - 46, 5, 80);
+        ctx.fillStyle = '#fff'; ctx.fillRect(px - 3.5, s.y - 49, 7, 4);
+      }
       for (let i = 0; i < 8; i++) {
         ctx.fillStyle = i % 2 ? s.awning2 : s.awning;
         const ax = s.x - 10 + i * ((s.w + 20) / 8);
         ctx.beginPath();
-        ctx.moveTo(ax, s.y - 26); ctx.lineTo(ax + (s.w + 20) / 8, s.y - 26);
-        ctx.lineTo(ax + (s.w + 20) / 8 + 5, s.y - 2); ctx.lineTo(ax - 5, s.y - 2);
+        ctx.moveTo(ax, s.y - 48); ctx.lineTo(ax + (s.w + 20) / 8, s.y - 48);
+        ctx.lineTo(ax + (s.w + 20) / 8 + 5, s.y - 24); ctx.lineTo(ax - 5, s.y - 24);
         ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.arc(ax + (s.w + 20) / 16, s.y - 2, (s.w + 20) / 16, 0, Math.PI); ctx.fill();
+        ctx.beginPath(); ctx.arc(ax + (s.w + 20) / 16, s.y - 24, (s.w + 20) / 16, 0, Math.PI); ctx.fill();
       }
-      ctx.fillStyle = '#fff'; ctx.fillRect(s.x - 10, s.y - 30, s.w + 20, 6); // snow on awning
+      ctx.fillStyle = '#fff'; ctx.fillRect(s.x - 10, s.y - 52, s.w + 20, 6); // snow on awning
       const bulbCols = ['#ff5a5a', '#f2c94c', '#36c5f0', '#5be37d', '#ff7ab8'];
       for (let i = 0; i < 9; i++) {
         const bx = s.x - 4 + i * ((s.w + 8) / 8);
         ctx.fillStyle = bulbCols[i % bulbCols.length];
         ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 4 + i * 1.4);
-        ctx.beginPath(); ctx.arc(bx, s.y + 3, 3.4, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(bx, s.y - 17, 3.4, 0, 7); ctx.fill();
         ctx.globalAlpha = 1;
       }
       // menu board: icon + price + effect (the only writing on a stall)
@@ -2363,6 +6115,100 @@
     // v2.0.22: NOT all with the same mug any more — each parent has a
     // different prop/pose (par.prop): mug, phone, camera, hands in
     // pockets, shopping bag, waving at the kids.
+    // v2.0.26: visiting Cioci — same sprite as indoors, name tag on
+    _ciociVisitor(ctx, t) {
+      const c = this.cioci;
+      if (!c || !global.Characters) return;
+      global.Characters.drawCharacterSprite(ctx, 'cioci', c.x, c.y,
+        { facing: c.ang, walkPhase: c.walk, time: t });
+      if (global.Characters.drawNameTag) global.Characters.drawNameTag(ctx, 'cioci', c.x, c.y, null);
+    }
+
+    // v2.0.35: chalk hopscotch court on the driveway north of the
+    // hammock. During Nathaniel's turn the next square glows gold;
+    // squares already hopped get a chalk tick of snow sparkle.
+    _hopscotchCourt(ctx, t) {
+      const hg = this.hopGame;
+      ctx.save();
+      // trampled patch under the court so the chalk reads on gravel
+      ctx.fillStyle = 'rgba(238,244,251,0.5)';
+      ctx.beginPath(); ctx.ellipse(HOP_CENTRE.x, HOP_Y, 142, 46, 0, 0, 7); ctx.fill();
+      for (const sq of HOP_SQUARES) {
+        const isNext = hg && (hg.phase === 'active' || hg.phase === 'intro') && sq.n === hg.next;
+        const done = hg && hg.phase === 'active' && sq.n < hg.next;
+        ctx.save();
+        ctx.translate(sq.cx, sq.cy);
+        if (isNext) {
+          const pulse = 0.55 + 0.35 * Math.sin(t * 6);
+          ctx.fillStyle = 'rgba(255,210,63,' + pulse + ')';
+          ctx.beginPath(); ctx.roundRect(-17, -17, 34, 34, 7); ctx.fill();
+          ctx.strokeStyle = '#e09600'; ctx.lineWidth = 3;
+        } else {
+          ctx.fillStyle = done ? 'rgba(160,230,180,0.45)' : 'rgba(255,255,255,0.28)';
+          ctx.beginPath(); ctx.roundRect(-15, -15, 30, 30, 6); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.6;
+        }
+        ctx.beginPath(); ctx.roundRect(-15, -15, 30, 30, 6); ctx.stroke();
+        ctx.fillStyle = isNext ? '#7a4a00' : 'rgba(70,90,120,0.9)';
+        ctx.font = '900 15px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(sq.n), 0, 1);
+        ctx.restore();
+      }
+      // the throwing stone
+      if (hg && hg.stone) {
+        const st = hg.stone;
+        ctx.fillStyle = 'rgba(90,120,160,0.35)';
+        ctx.beginPath(); ctx.ellipse(st.x, st.y + 5, 7, 2.6, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#8d99ae';
+        ctx.beginPath(); ctx.ellipse(st.x, st.y, 6.4, 4.8, 0.4, 0, 7); ctx.fill();
+        ctx.fillStyle = '#c3cedd';
+        ctx.beginPath(); ctx.ellipse(st.x - 2, st.y - 1.6, 2.6, 1.7, 0.4, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    }
+    _remek(ctx, t) {
+      const r = this.remek;
+      if (!r || !global.Characters) return;
+      // workbench plank he is sawing at the deck spot
+      if (r.state === 'work' && r.spot === 0) {
+        ctx.fillStyle = '#8a5a2e'; ctx.fillRect(1378, 740, 52, 9);
+        ctx.fillStyle = '#6e4326'; ctx.fillRect(1384, 749, 7, 14); ctx.fillRect(1416, 749, 7, 14);
+        ctx.fillStyle = '#d9b078'; ctx.fillRect(1378, 740, 52, 3);
+      }
+      global.Characters.drawCharacterSprite(ctx, 'remek', r.x, r.y,
+        { facing: r.ang, walkPhase: r.walk, time: t,
+          working: r.state === 'work', kurdeActive: r.kurdeT > 0 });
+      if (global.Characters.drawNameTag) global.Characters.drawNameTag(ctx, 'remek', r.x, r.y, null);
+    }
+    _fixit(ctx, t) {
+      const f = this.fixit;
+      if (!f || !global.Characters) return;
+      global.Characters.drawCharacterSprite(ctx, 'fixit', f.x, f.y,
+        { facing: f.ang, walkPhase: f.walk, time: t, working: f.state === 'work' });
+      // red toolbox in his hand while he walks the patrol
+      if (f.state !== 'work') {
+        const bob = Math.abs(Math.sin(f.walk)) * 2;
+        ctx.save(); ctx.translate(f.x + 17, f.y + 10 - bob);
+        ctx.fillStyle = '#c0272d'; ctx.beginPath(); ctx.roundRect(-11, -6, 22, 13, 3); ctx.fill();
+        ctx.fillStyle = '#8f1d22'; ctx.fillRect(-11, -2, 22, 2.6);
+        ctx.strokeStyle = '#5b4632'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(-6, -6); ctx.quadraticCurveTo(0, -13, 6, -6); ctx.stroke();
+        ctx.fillStyle = '#f5d90a'; ctx.fillRect(-2.4, -3.4, 4.8, 4.4);
+        ctx.restore();
+      }
+      if (global.Characters.drawNameTag) global.Characters.drawNameTag(ctx, 'fixit', f.x, f.y, null);
+    }
+    _girl(ctx, g, t) {
+      if (!global.Characters) return;
+      const hopping = g.state === 'hopping';
+      const jump = g.jumpT > 0;
+      global.Characters.drawCharacterSprite(ctx, g.id, g.x, g.y - (g.bounce || 0),
+        { facing: g.ang, walkPhase: g.walk, time: t,
+          pouncing: hopping || jump,
+          pounceArc: hopping ? Math.min(1, g.hopT) : jump ? (t * 2.2) % 1 : 0,
+          working: g.clapT > 0 });
+      if (global.Characters.drawNameTag) global.Characters.drawNameTag(ctx, g.id, g.x, g.y, null);
+    }
     _parent(ctx, par, t) {
       const sway = Math.sin(t * 1.6 + par.x * 0.05) * 1.4;
       ctx.fillStyle = 'rgba(90,120,160,0.3)';
@@ -2533,12 +6379,16 @@
         ctx.beginPath(); ctx.ellipse(x + r * 0.35, y + r * 0.45, r * 0.55, r * 0.32, 0.5, 0, 7); ctx.fill();
       };
       const coal = (x, y, r) => { ctx.fillStyle = '#26303a'; ctx.beginPath(); ctx.arc(x, y, r || 2.2, 0, 7); ctx.fill(); };
-      ctx.fillStyle = 'rgba(90,120,160,0.28)';
-      ctx.beginPath(); ctx.ellipse(sf.x + 3, sf.y + sf.r * 0.55, sf.r * 1.05, sf.r * 0.34, 0, 0, 7); ctx.fill();
-      if (!sf.alive) { // collapsed pile + leftover bits
-        ball(sf.x - sf.r * 0.45, sf.y + 4, sf.r * 0.55);
-        ball(sf.x + sf.r * 0.4, sf.y + 6, sf.r * 0.48);
-        ball(sf.x, sf.y - 2, sf.r * 0.42);
+      if (!sf.alive) { // v2.0.27 collapsed pile = floor: flat, no shadow, under characters
+        // v2.0.40: faint blue rim so the kupka reads against the
+        // yard snow instead of blending into it
+        ctx.strokeStyle = 'rgba(140,175,220,0.6)'; ctx.lineWidth = 1.6;
+        ctx.fillStyle = '#f6faff';
+        ctx.beginPath(); ctx.ellipse(sf.x - sf.r * 0.45, sf.y + 5, sf.r * 0.62, sf.r * 0.3, 0, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e9f2fc';
+        ctx.beginPath(); ctx.ellipse(sf.x + sf.r * 0.42, sf.y + 7, sf.r * 0.55, sf.r * 0.27, 0, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f6faff';
+        ctx.beginPath(); ctx.ellipse(sf.x, sf.y + 1, sf.r * 0.48, sf.r * 0.24, 0, 0, 7); ctx.fill(); ctx.stroke();
         if (sf.kind === 'snowman') {
           ctx.fillStyle = '#e67e22'; // carrot lying in the pile
           ctx.beginPath(); ctx.moveTo(sf.x + 4, sf.y - 4); ctx.lineTo(sf.x + 22, sf.y + 2); ctx.lineTo(sf.x + 5, sf.y + 4); ctx.closePath(); ctx.fill();
@@ -2547,6 +6397,8 @@
         coal(sf.x - 8, sf.y - 6); coal(sf.x + 10, sf.y + 8);
         return;
       }
+      ctx.fillStyle = 'rgba(90,120,160,0.28)'; // standing figure's shadow (v2.0.27: pile has none)
+      ctx.beginPath(); ctx.ellipse(sf.x + 3, sf.y + sf.r * 0.55, sf.r * 1.05, sf.r * 0.34, 0, 0, 7); ctx.fill();
       if (sf.kind === 'snowman') {
         ctx.strokeStyle = '#6e4a26'; ctx.lineWidth = 3; ctx.lineCap = 'round'; // stick arms
         ctx.beginPath(); ctx.moveTo(sf.x - 12, sf.y - 22); ctx.lineTo(sf.x - 30, sf.y - 36);
@@ -2641,6 +6493,21 @@
         ctx.beginPath(); ctx.moveTo(pr.x - pr.r + 2, pr.y - pr.r + 2); ctx.lineTo(pr.x + pr.r - 2, pr.y + pr.r - 2);
         ctx.moveTo(pr.x + pr.r - 2, pr.y - pr.r + 2); ctx.lineTo(pr.x - pr.r + 2, pr.y + pr.r - 2); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.fillRect(pr.x - pr.r, pr.y - pr.r - 3, w, 5);
+      } else if (pr.kind === 'sack') { // v2.0.25: grain sack, tied neck
+        ctx.fillStyle = '#c9b18a';
+        ctx.beginPath();
+        ctx.moveTo(pr.x - pr.r * 0.45, pr.y - pr.r * 0.72);
+        ctx.quadraticCurveTo(pr.x - pr.r, pr.y - pr.r * 0.2, pr.x - pr.r * 0.92, pr.y + pr.r * 0.55);
+        ctx.quadraticCurveTo(pr.x, pr.y + pr.r, pr.x + pr.r * 0.92, pr.y + pr.r * 0.55);
+        ctx.quadraticCurveTo(pr.x + pr.r, pr.y - pr.r * 0.2, pr.x + pr.r * 0.45, pr.y - pr.r * 0.72);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#9a855e'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(pr.x - pr.r * 0.5, pr.y - pr.r * 0.62); ctx.lineTo(pr.x + pr.r * 0.5, pr.y - pr.r * 0.62); ctx.stroke();
+        ctx.fillStyle = '#b39d72';
+        ctx.beginPath(); ctx.ellipse(pr.x, pr.y - pr.r * 0.85, pr.r * 0.42, pr.r * 0.3, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(122,82,48,0.65)'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🌾', pr.x, pr.y + pr.r * 0.35);
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(pr.x - 3, pr.y - pr.r * 0.95, pr.r * 0.4, 4, -0.2, 0, 7); ctx.fill();
       } else { // barrel
         ctx.fillStyle = '#7a4a26'; ctx.beginPath(); ctx.ellipse(pr.x, pr.y, pr.r, pr.r * 0.92, 0, 0, 7); ctx.fill();
         ctx.strokeStyle = '#4a2c14'; ctx.lineWidth = 2.5;
@@ -2760,34 +6627,99 @@
         ridgeSeg(ox + ow - 4, s.y + s.h / 2, -1, 0);
       }
     }
-    // v2.0.18: door canopy (daszek) sitting EXACTLY over an entrance:
-    // its span is the entrance span (y0..y1, edges flush, ridge on the
-    // entrance centreline), projecting west from the wall face. Before,
-    // the only thing over the barn door was the open door panel hanging
-    // half a door too high, so the "canopy" read as floating above and
-    // beside the entrance. Pure drawing, no collision — he walks under it.
-    _doorCanopy(ctx, wallX, y0, y1, pal) {
-      const x1 = wallX + 4, x0 = wallX - 38, cy = (y0 + y1) / 2;
-      const poly = (pts, fill) => { ctx.fillStyle = fill; ctx.beginPath();
-        pts.forEach((pt, i) => { if (i === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]); });
-        ctx.closePath(); ctx.fill(); };
-      poly([[x0 + 5, y0 + 7], [x1 + 5, y0 + 7], [x1 + 5, y1 + 7], [x0 + 5, y1 + 7]], 'rgba(90,110,140,0.28)'); // shadow
-      poly([[x0, y0], [x1, y0], [x1, cy], [x0, cy]], pal.light);  // north slope
-      poly([[x0, cy], [x1, cy], [x1, y1], [x0, y1]], pal.base);   // south slope
-      ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 2;   // shingle rows
-      for (const f of [0.33, 0.66]) {
-        ctx.beginPath(); ctx.moveTo(x0 + 2, y0 + (cy - y0) * f); ctx.lineTo(x1 - 2, y0 + (cy - y0) * f); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x0 + 2, y1 - (y1 - cy) * f); ctx.lineTo(x1 - 2, y1 - (y1 - cy) * f); ctx.stroke();
+    // v2.0.47: normal wooden entrance made of planks, replacing the
+    // door canopy (daszek) of v2.0.18. The canopy projected west
+    // over the doorway in the ground layer, so Nathaniel (and Mr
+    // Fix-It) visibly walked ON the little roof to get in — user
+    // screenshot. Now the entrance is at GROUND level and reads as
+    // an entrance: a plank deck/threshold running into the building
+    // (boards along the walking direction, seams, nails, worn lane,
+    // warm light spilling out), the two door panels swung fully
+    // open flat against the outside wall (planks + Z-brace + ring
+    // handle), and chunky door posts with snowy caps framing the
+    // gap. Nothing overhead: no ridge, no shingles, no icicles.
+    // Drawn after _roofFrame, so the deck also clears the cutaway
+    // roof band over the doorway — he walks in over planks, never
+    // over a roof. Pure drawing, no collision change.
+    _woodEntrance(ctx, wallX, y0, y1, pal) {
+      const cy = (y0 + y1) / 2;
+      const dx0 = wallX - 48, dx1 = wallX + 18; // deck: yard -> inside
+      // soft shadow under the deck edge
+      ctx.fillStyle = 'rgba(90,110,140,0.30)';
+      ctx.fillRect(dx0 + 4, y0 + 2, dx1 - dx0, y1 - y0 + 6);
+      // plank deck: boards run east-west (the walking direction)
+      const boardH = 11;
+      let bi = 0;
+      for (let by = y0 - 4; by < y1 + 4; by += boardH, bi++) {
+        ctx.fillStyle = bi % 2 ? pal.plank : pal.plank2;
+        ctx.fillRect(dx0, by, dx1 - dx0, Math.min(boardH, y1 + 4 - by));
+        ctx.strokeStyle = 'rgba(70,45,20,0.55)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(dx0, by); ctx.lineTo(dx1, by); ctx.stroke();
+        // grain streaks + nail heads near both ends of each board
+        ctx.strokeStyle = 'rgba(90,60,30,0.35)'; ctx.lineWidth = 1.2;
+        const gy = by + 4 + (bi % 3) * 2;
+        ctx.beginPath(); ctx.moveTo(dx0 + 8, gy);
+        ctx.quadraticCurveTo((dx0 + dx1) / 2, gy + 2, dx1 - 8, gy); ctx.stroke();
+        ctx.fillStyle = 'rgba(50,35,20,0.8)';
+        ctx.beginPath();
+        ctx.arc(dx0 + 7, by + boardH / 2, 1.6, 0, 7);
+        ctx.arc(dx1 - 7, by + boardH / 2, 1.6, 0, 7);
+        ctx.fill();
       }
-      ctx.fillStyle = '#f4f8ff'; ctx.fillRect(x0, cy - 4, x1 - x0, 8); // snow on the ridge
-      ctx.fillRect(x0, y0, 9, y1 - y0);                                // snow along the west eave
-      ctx.strokeStyle = pal.fascia; ctx.lineWidth = 4; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-      ctx.fillStyle = pal.fascia;                                      // brackets at both ends
-      ctx.fillRect(x0 + 3, y0 + 3, 14, 5); ctx.fillRect(x0 + 3, y1 - 8, 14, 5);
-      ctx.fillStyle = 'rgba(220,240,255,0.95)';                        // icicles off the eave
-      const n = Math.max(3, Math.floor((y1 - y0) / 16));
-      for (let i = 1; i < n; i++) { const iy = y0 + (y1 - y0) * i / n;
-        poly([[x0, iy - 3], [x0, iy + 3], [x0 - 8, iy]], 'rgba(220,240,255,0.95)'); }
+      // worn walking lane down the middle + warm light from inside
+      ctx.fillStyle = 'rgba(120,85,45,0.28)';
+      ctx.fillRect(dx0 + 4, cy - 15, dx1 - dx0 - 8, 30);
+      const lg = ctx.createLinearGradient(dx1, 0, dx0, 0);
+      lg.addColorStop(0, 'rgba(255,214,130,0.50)');
+      lg.addColorStop(1, 'rgba(255,214,130,0)');
+      ctx.fillStyle = lg; ctx.fillRect(dx0, y0, dx1 - dx0, y1 - y0);
+      // deck frame: dark beams around the planks, pale step edge west
+      ctx.strokeStyle = pal.frame; ctx.lineWidth = 5;
+      ctx.strokeRect(dx0, y0 - 4, dx1 - dx0, y1 - y0 + 8);
+      ctx.fillStyle = '#e8cf9e'; ctx.fillRect(dx0 - 3, y0 - 4, 6, y1 - y0 + 8);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; // snow dusting on the step corners only
+      ctx.fillRect(dx0 - 3, y0 - 4, 6, 10); ctx.fillRect(dx0 - 3, y1 - 6, 6, 10);
+      // open door panels flat against the outside wall, north + south
+      for (const dirn of [-1, 1]) {
+        const py0 = dirn < 0 ? y0 - 38 : y1 + 4;
+        const px0 = wallX - 17, pw = 15, ph = 34;
+        ctx.fillStyle = 'rgba(90,110,140,0.30)';
+        ctx.fillRect(px0 + 3, py0 + 3, pw, ph);
+        ctx.fillStyle = pal.door; ctx.fillRect(px0, py0, pw, ph);
+        ctx.strokeStyle = 'rgba(0,0,0,0.30)'; ctx.lineWidth = 1.4;
+        for (let gx = px0 + 5; gx < px0 + pw; gx += 5) {
+          ctx.beginPath(); ctx.moveTo(gx, py0 + 1); ctx.lineTo(gx, py0 + ph - 1); ctx.stroke();
+        }
+        // Z-brace across the panel
+        ctx.strokeStyle = pal.doorDark; ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(px0 + 1.5, py0 + 3); ctx.lineTo(px0 + pw - 1.5, py0 + 3);
+        ctx.moveTo(px0 + 1.5, py0 + ph - 3); ctx.lineTo(px0 + pw - 1.5, py0 + ph - 3);
+        if (dirn < 0) { ctx.moveTo(px0 + 1.5, py0 + ph - 3); ctx.lineTo(px0 + pw - 1.5, py0 + 3); }
+        else { ctx.moveTo(px0 + 1.5, py0 + 3); ctx.lineTo(px0 + pw - 1.5, py0 + ph - 3); }
+        ctx.stroke();
+        ctx.strokeStyle = pal.frame; ctx.lineWidth = 2.4;
+        ctx.strokeRect(px0, py0, pw, ph);
+        // hinges on the gap side + ring handle on the free edge
+        ctx.fillStyle = '#2e2a26';
+        const hy = dirn < 0 ? py0 + ph - 6 : py0 + 2;
+        ctx.fillRect(px0 + pw - 4, hy, 5, 4);
+        ctx.strokeStyle = '#2e2a26'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px0 + 4.5, dirn < 0 ? py0 + 8 : py0 + ph - 8, 3.4, 0, 7);
+        ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.fillRect(px0 - 1, py0 - 3, pw + 2, 4); // snow on top edge
+      }
+      // chunky door posts framing the gap, snowy caps, bolt heads
+      for (const py of [y0 - 9, y1 - 9]) {
+        ctx.fillStyle = pal.frame; ctx.fillRect(wallX - 11, py, 20, 18);
+        ctx.fillStyle = pal.doorDark; ctx.fillRect(wallX - 11, py + 13, 20, 5);
+        ctx.fillStyle = '#fff'; ctx.fillRect(wallX - 13, py - 4, 24, 5);
+        ctx.fillStyle = 'rgba(20,14,8,0.85)';
+        ctx.beginPath();
+        ctx.arc(wallX - 5, py + 6, 1.8, 0, 7); ctx.arc(wallX + 3, py + 6, 1.8, 0, 7);
+        ctx.fill();
+      }
     }
     // v2.0.16: barn as a cutaway you walk INTO (v2.0.17: no sign on it —
     // you can see it's a barn; proper pitched roof frame instead):
@@ -2814,12 +6746,146 @@
       }
       // pitched roof frame (cutaway, interior visible), ridge north-south
       this._roofFrame(ctx, s, 'ns', { base: '#6b4038', light: '#7d4c40', dark: '#4e2c26', gable: '#5d352e', fascia: '#3a201b', beam: '#7a5230' });
-      // v2.0.19: the red door panel with the white cross that hung
-      // beside the canopy is GONE (user: looked like a stray red
-      // crate) — just the warm light in the doorway and the canopy.
-      ctx.fillStyle = 'rgba(255,214,130,0.55)'; ctx.fillRect(s.x - 16, BARN_DOOR.y - 30, 32, 60);
-      // canopy exactly over the door gap (y 520..580, centre 550)
-      this._doorCanopy(ctx, s.x, 520, 580, { base: '#6b4038', light: '#7d4c40', fascia: '#3a201b' });
+      // v2.0.47: wooden plank entrance over the door gap
+      // (y 500..566, centre 533) — no canopy/daszek to walk on.
+      this._woodEntrance(ctx, s.x, 500, 566, {
+        plank: '#a8763e', plank2: '#96682f', frame: '#5e3a1b',
+        door: '#a3342b', doorDark: '#7c2620' });
+    }
+    // v2.0.29: chicken coop annex east of the barn, reached through
+    // the passage in the shared wall. Straw floor, nest boxes along
+    // the north/south walls, a perch, feeder and water bucket, egg
+    // basket by the passage. No sign — the hens say what it is.
+    _coop(ctx, t) {
+      const s = COOP;
+      ctx.fillStyle = '#e0c078'; ctx.fillRect(s.x, s.y, s.w, s.h); // straw floor
+      ctx.strokeStyle = 'rgba(160,120,40,0.5)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 34; i++) {
+        const gx = s.x + 18 + ((i * 67) % (s.w - 36)), gy = s.y + 22 + ((i * 83) % (s.h - 44));
+        ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 13, gy + 3); ctx.stroke();
+      }
+      const warm = ctx.createRadialGradient(s.x + s.w / 2, s.y + s.h / 2, 10, s.x + s.w / 2, s.y + s.h / 2, 150);
+      warm.addColorStop(0, 'rgba(255,214,130,0.32)'); warm.addColorStop(1, 'rgba(255,214,130,0)');
+      ctx.fillStyle = warm; ctx.fillRect(s.x, s.y, s.w, s.h);
+      // perch bar on two posts
+      ctx.fillStyle = '#6e4a26';
+      ctx.fillRect(1584, 486, 8, 30); ctx.fillRect(1684, 486, 8, 30);
+      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(1576, 480, 124, 9);
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(1576, 480, 124, 3);
+      // feeder trough with grain + water bucket
+      ctx.fillStyle = '#7a4a26'; ctx.fillRect(1588, 536, 96, 20);
+      ctx.fillStyle = '#e8c85a'; ctx.fillRect(1592, 539, 88, 7);
+      ctx.fillStyle = '#5e3a1b'; ctx.fillRect(1588, 552, 96, 4);
+      ctx.fillStyle = '#2e5fa3';
+      ctx.beginPath(); ctx.moveTo(1706, 528); ctx.lineTo(1730, 528); ctx.lineTo(1726, 552); ctx.lineTo(1710, 552); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#a8dcf5'; ctx.beginPath(); ctx.ellipse(1718, 529, 11, 3.5, 0, 0, 7); ctx.fill();
+      // nest boxes: wooden crate, straw nest, egg when one is waiting
+      COOP_NESTS.forEach((n, i) => {
+        const north = n.y < 533;
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.beginPath(); ctx.ellipse(n.x + 2, n.y + 20, 30, 7, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#a8763e'; ctx.fillRect(n.x - 30, n.y - 24, 60, 44);
+        ctx.strokeStyle = '#6e4a22'; ctx.lineWidth = 3; ctx.strokeRect(n.x - 28, n.y - 22, 56, 40);
+        ctx.fillStyle = '#e3bc4e';
+        ctx.beginPath(); ctx.ellipse(n.x, n.y + 2, 23, 13, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#b98f2e'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(n.x, n.y + 2, 16, 8, 0, 0.3, 5.9); ctx.stroke();
+        if (i % 3 === 0) {
+          // a resting egg or two in the nests, just to look at
+          ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = '#d9c9a8'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.ellipse(n.x - 4, n.y, 7.5, 9.5, 0.2, 0, 7); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(n.x - 30, north ? n.y - 27 : n.y + 20, 60, 4); // snow on the outer lip
+      });
+      // egg basket by the passage: sparkles when a run can start
+      const bx = EGG_BASKET.x, by = EGG_BASKET.y;
+      if (this.eggsCarried < 20 && this.eggCd <= 0) {
+        ctx.fillStyle = 'rgba(255,232,102,' + (0.3 + 0.22 * Math.sin(t * 4)) + ')';
+        ctx.beginPath(); ctx.arc(bx, by - 4, 30, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath(); ctx.ellipse(bx + 2, by + 16, 24, 6, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8a5a2e'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(bx, by - 2, 19, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); // handle
+      ctx.lineCap = 'butt';
+      ctx.fillStyle = '#b07f46';
+      ctx.beginPath(); ctx.moveTo(bx - 22, by - 4); ctx.lineTo(bx + 22, by - 4);
+      ctx.lineTo(bx + 16, by + 16); ctx.lineTo(bx - 16, by + 16); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(110,74,34,0.7)'; ctx.lineWidth = 2;
+      for (const yy of [2, 8]) { ctx.beginPath(); ctx.moveTo(bx - 20 + yy * 0.3, by + yy); ctx.lineTo(bx + 20 - yy * 0.3, by + yy); ctx.stroke(); }
+      const basketEggs = this.eggsCarried >= 20 ? 6 : 3;
+      for (let i = 0; i < basketEggs; i++) {
+        ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = '#d9c9a8'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(bx - 12 + (i % 3) * 12, by - 8 - Math.floor(i / 3) * 7, 6.5, 8, (i - 1) * 0.25, 0, 7);
+        ctx.fill(); ctx.stroke();
+      }
+      // walls (match COOP_WALLS) — warm planks, snow caps; the shared
+      // west wall is drawn with the barn, passage left open
+      for (const w of COOP_WALLS) {
+        ctx.fillStyle = '#b3543a'; ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5;
+        if (w.w > w.h) { for (let px = w.x + 14; px < w.x + w.w; px += 14) { ctx.beginPath(); ctx.moveTo(px, w.y); ctx.lineTo(px, w.y + w.h); ctx.stroke(); } }
+        else { for (let py = w.y + 14; py < w.y + w.h; py += 14) { ctx.beginPath(); ctx.moveTo(w.x, py); ctx.lineTo(w.x + w.w, py); ctx.stroke(); } }
+        ctx.fillStyle = '#fff';
+        if (w.w > w.h) ctx.fillRect(w.x, w.y - 3, w.w, 5); else ctx.fillRect(w.x + w.w - 2, w.y, 5, w.h);
+      }
+      this._roofFrame(ctx, s, 'ns', { base: '#7d4c34', light: '#8f5a3e', dark: '#5d3626', gable: '#6e4230', fascia: '#42261a', beam: '#7a5230' });
+    }
+    // v2.0.29: one hen — round body, tail feathers, wing that flaps
+    // when startled, comb and beak, head pecking at the straw.
+    _chicken(ctx, h, t) {
+      const flap = h.flapT > 0;
+      const hop = flap ? Math.abs(Math.sin(t * 22 + h.walk)) * 7 : 0;
+      ctx.fillStyle = 'rgba(60,40,20,0.28)';
+      ctx.beginPath(); ctx.ellipse(h.x + 2, h.y + 13, 15, 5, 0, 0, 7); ctx.fill();
+      ctx.save();
+      ctx.translate(h.x, h.y - hop);
+      ctx.scale(h.dir || 1, 1);
+      const step = (h.curSp || 0) > 6 ? Math.sin(h.walk * 2.2) * 4 : 0;
+      ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-3, 8); ctx.lineTo(-3 + step, 15);
+      ctx.moveTo(4, 8); ctx.lineTo(4 - step, 15);
+      ctx.stroke();
+      // tail feathers fanned up behind
+      ctx.fillStyle = h.wing;
+      for (const a of [-0.85, -0.5, -0.15]) {
+        ctx.save(); ctx.translate(-12, -4); ctx.rotate(a + (flap ? Math.sin(t * 26) * 0.14 : 0));
+        ctx.beginPath(); ctx.ellipse(-6, 0, 9, 3.6, 0, 0, 7); ctx.fill();
+        ctx.restore();
+      }
+      // body + wing (wing beats when flapping)
+      ctx.fillStyle = h.body;
+      ctx.beginPath(); ctx.ellipse(0, 0, 16, 12, -0.12, 0, 7); ctx.fill();
+      ctx.save();
+      ctx.translate(-1, -1);
+      ctx.rotate(flap ? Math.sin(t * 30 + h.walk) * 0.85 - 0.3 : 0.12);
+      ctx.fillStyle = h.wing;
+      ctx.beginPath(); ctx.ellipse(-3, 2, 10.5, 6.5, 0.35, 0, 7); ctx.fill();
+      ctx.restore();
+      // head: pecks down at the straw, pops up when startled
+      const peck = (!flap && h.peckT < 0) ? Math.sin((h.peckT + 0.9) / 0.9 * Math.PI) : 0;
+      const hx = 13 + peck * 5, hy = -10 + peck * 13;
+      ctx.strokeStyle = h.body; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(9, -5); ctx.lineTo(hx - 2, hy + 3); ctx.stroke();
+      ctx.fillStyle = h.body;
+      ctx.beginPath(); ctx.arc(hx, hy, 7, 0, 7); ctx.fill();
+      ctx.fillStyle = h.comb; // comb blobs + wattle
+      for (const [cx, cy, cr] of [[-3, -7, 3.2], [0.5, -8.4, 3.6], [4, -7, 3]]) {
+        ctx.beginPath(); ctx.arc(hx + cx, hy + cy, cr, 0, 7); ctx.fill();
+      }
+      ctx.beginPath(); ctx.ellipse(hx + 3.5, hy + 6.5, 2.6, 3.6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#f39c2c'; // beak
+      ctx.beginPath(); ctx.moveTo(hx + 6, hy - 1.6); ctx.lineTo(hx + 13, hy + 0.6);
+      ctx.lineTo(hx + 6, hy + 3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#1c1410'; // eye, wide when flapping
+      ctx.beginPath(); ctx.arc(hx + 2.6, hy - 1.6, flap ? 2.1 : 1.6, 0, 7); ctx.fill();
+      ctx.lineCap = 'butt';
+      ctx.restore();
+      if (h.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble)
+        global.Characters.drawSpeechBubble(ctx, 'bok! 🐔', h.x, h.y - 34, 'normal');
     }
     // v2.0.16: farm shed next to the barn, NO sign — open west side, log
     // pile, a raised deck with steps to climb/wander on, crates + hay.
@@ -2862,14 +6928,17 @@
       // pitched roof frame (cutaway, interior visible), ridge east-west,
       // grey shingles so the shed reads as the plainer building
       this._roofFrame(ctx, s, 'ew', { base: '#5f666e', light: '#6f767f', dark: '#454b52', gable: '#52585f', fascia: '#31363c', beam: '#6e5638' });
-      // v2.0.18: canopy exactly over the open west side (y 730..800,
-      // centre 765 — same centreline as the roof ridge segment)
-      this._doorCanopy(ctx, s.x, 730, 800, { base: '#5f666e', light: '#6f767f', fascia: '#31363c' });
+      // v2.0.47: wooden plank entrance over the open west side
+      // (y 730..800, centre 765) — no canopy/daszek to walk on.
+      this._woodEntrance(ctx, s.x, 730, 800, {
+        plank: '#9a7a4e', plank2: '#87683e', frame: '#4e3a22',
+        door: '#7d6a52', doorDark: '#5d4c38' });
     }
     // v2.0.16: hammock corner — decorated Christmas tree, bare oak,
     // striped hammock between them, round table + bench, secret star.
     _hammockCorner(ctx, t) {
       const { treeX, oakX, y, tableX, tableY } = HAMMOCK;
+      this._hopscotchCourt(ctx, t); // v2.0.35 chalk court north of the hammock
       // secret golden star in the snow (drawn first: peeks from behind tree)
       if (!this.secretFound) {
         const sx = SECRET_STAR.x, sy = SECRET_STAR.y;
@@ -2914,7 +6983,7 @@
       ctx.fillStyle = '#5a3c22'; ctx.fillRect(treeX - 4, y, 8, 14);
       for (const [ty, hw, hh] of [[-8, 30, 30], [-28, 23, 27], [-46, 15, 23]]) {
         ctx.fillStyle = '#1c6b38'; ctx.beginPath(); ctx.moveTo(treeX, y + ty - hh); ctx.lineTo(treeX - hw, y + ty + 8); ctx.lineTo(treeX + hw, y + ty + 8); ctx.fill();
-        ctx.fillStyle = '#f4f8ff'; ctx.fillRect(treeX - hw + 4, y + ty + 4, hw * 2 - 8, 3);
+        ctx.fillStyle = '#cfd8e4'; ctx.fillRect(treeX - hw + 4, y + ty + 4, hw * 2 - 8, 3); // v2.0.44 grey snow
       }
       const baubles = ['#ff5a5a', '#f2c94c', '#36c5f0', '#ff7ab8', '#5be37d'];
       for (let i = 0; i < 14; i++) {
@@ -2966,8 +7035,12 @@
       ctx.fillStyle = '#f4f8ff'; rr(s.x + 74, s.y + 16, 42, s.h - 32, 8); ctx.fill();               // snow on the roof
       ctx.fillStyle = '#ffe9a8'; ctx.fillRect(s.x + 1, s.y + 7, 6, 15); ctx.fillRect(s.x + 1, s.y + s.h - 22, 6, 15); // headlights
       ctx.fillStyle = '#c0392b'; ctx.fillRect(s.x + s.w - 6, s.y + 8, 5, 12); ctx.fillRect(s.x + s.w - 6, s.y + s.h - 20, 5, 12);
+      // v2.0.25: four rings rotated 90 degrees — a vertical column
+      // right behind the headlights on the grille, not a horizontal
+      // row stretched along the hood.
+      ctx.fillStyle = '#24262b'; rr(s.x + 7, s.y + s.h / 2 - 17, 13, 34, 5); ctx.fill(); // grille
       ctx.strokeStyle = '#e4e4e4'; ctx.lineWidth = 1.8;
-      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(s.x + 18 + i * 5.6, s.y + s.h / 2, 4.4, 0, 7); ctx.stroke(); } // four rings
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(s.x + 13.5, s.y + s.h / 2 + (i - 1.5) * 5.6, 4.4, 0, 7); ctx.stroke(); }
       ctx.fillStyle = '#5a3c22'; ctx.font = '900 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('AUDI', s.x + s.w / 2, s.y - 10);
       ctx.restore();
     }
@@ -2985,10 +7058,385 @@
       const A = global.Animals;
       const trapped = b.trapped > 0;
       ctx.save(); ctx.translate(b.x, b.y);
-      if (trapped) ctx.rotate(Math.sin(this.time * 30) * 0.12);
-      A.draw(ctx, { kind: 'boar', pal: A.PAL.boar, dir: b.dir || 'right', ph: b.walk || 0, moving: !trapped && b.moving, t: this.time, wag: 9 });
+      if (b.down) {
+        // v2.0.29: clearly rolled onto his side (dedicated pose:
+        // flank to the viewer, legs sticking out sideways, head on
+        // the ground) — not the standing sprite squashed flat.
+        // v2.0.31: quest boar classic as always; the rest lie at
+        // their own rotation/flip/folding (downPose from _defeat).
+        const pose = (!b.questDown && b.downPose) ? b.downPose : null;
+        const flip = pose ? pose.flip : Math.cos(b.ang || 0) < 0;
+        ctx.rotate(pose ? pose.rot : Math.sin(b.ang || 0) * 0.16);
+        A.drawDownBoar(ctx, { dir: flip ? 'left' : 'right', t: this.time,
+          variant: pose ? pose.variant : 0,
+          alpha: (!b.questDown && b.downT < 1) ? Math.max(0, b.downT) : 1 });
+      } else {
+        if (trapped) ctx.rotate(Math.sin(this.time * 30) * 0.12);
+        A.draw(ctx, { kind: 'boar', pal: A.PAL.boar, dir: b.dir || 'right',
+          ph: b.walk || 0, moving: !trapped && b.moving, t: this.time, wag: 9 });
+      }
       ctx.restore();
-      if (trapped) { ctx.fillStyle = '#ffe866'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', b.x, b.y - 28); }
+      if (trapped || b.down) { ctx.fillStyle = '#ffe866'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('💫', b.x + Math.sin(this.time * 3) * 8, b.y - 34); }
+    }
+
+    // v2.0.43: hidden Kamil decoration + morph. On discovery he
+    // morphs out (waving game admin) while the screen pixelates,
+    // then only the ordinary decoration remains.
+    // v2.0.47: an UNDISCOVERED Kamil is obviously wrong, all the
+    // time — big moving eyes on every kind (gift, snowman, tree,
+    // candy, wreath), wrong movement (the snowman sways, waves a
+    // stick arm and turns his head; the gift bounces and its bow
+    // wiggles; the tree sways with pulsing lights; the candy
+    // stripes crawl; the wreath swings), and a periodic MORPH:
+    // the decoration fades while Kamil himself fades through it
+    // (przenikanie, _kamilTell), squashing/stretching as he comes
+    // through, then sinks back into the object. A found Kamil is
+    // just the plain, still decoration again.
+    _kamil(ctx, km, t) {
+      ctx.fillStyle = 'rgba(90,120,160,0.32)';
+      ctx.beginPath(); ctx.ellipse(km.x + 2, km.y + 13, 22, 6, 0, 0, 7); ctx.fill();
+      if (km.morphT > 0) {
+        // v2.0.44 timeline (morphDur 3.6 s): decoration morphs away
+        // in ~0.45 s, Kamil pops out FULLY VISIBLE and waves for
+        // ~2 s while Nathaniel greets him, pixelation runs over the
+        // tail of that, then he settles back into the decoration.
+        const dur = km.morphDur || 3.6;
+        const el = dur - km.morphT; // elapsed
+        const decorA = Math.max(0, 1 - el / 0.45);
+        if (decorA > 0) {
+          ctx.save(); ctx.globalAlpha = decorA;
+          ctx.translate(km.x, km.y); ctx.rotate(Math.sin(el * 22) * 0.08 * decorA);
+          ctx.scale(1 - (1 - decorA) * 0.45, 1 - (1 - decorA) * 0.45); ctx.translate(-km.x, -km.y);
+          this._kamilDecor(ctx, km, t, false);
+          ctx.restore();
+        }
+        const pop = Math.min(1, Math.max(0, (el - 0.12) / 0.38));
+        const bounce = 1 + Math.sin(pop * Math.PI) * 0.14;
+        const fade = km.morphT < 0.55 ? km.morphT / 0.55 : 1;
+        if (pop > 0) {
+          ctx.save(); ctx.globalAlpha = fade;
+          ctx.translate(km.x, km.y + 12);
+          ctx.scale(pop * bounce * 1.12, pop * bounce * 1.12); // big enough to actually see him
+          this._kamilMan(ctx, t); // waving, silent — Nathaniel does the talking
+          ctx.restore();
+        }
+        if (km.morphT <= 0.55) { // settling back into the decoration
+          ctx.save(); ctx.globalAlpha = 1 - fade;
+          this._kamilDecor(ctx, km, t, true);
+          ctx.restore();
+        }
+        return;
+      }
+      if (km.found) { this._kamilDecor(ctx, km, t, true); return; }
+      // --- undiscovered: alive, wrong, and periodically morphing ---
+      const tell = this._kamilTell(km, t);
+      const m = tell.morph;
+      // wrong movement per kind: sway / bounce / squash around the base
+      let sway = 0, squashX = 1, squashY = 1, bobY = 0;
+      if (km.kind === 'snowman') {
+        sway = Math.sin(t * 2.2 + tell.seed) * 0.075;
+        bobY = -Math.abs(Math.sin(t * 2.2 + tell.seed)) * 2.5;
+        squashY = 1 + Math.sin(t * 4.4 + tell.seed) * 0.03;
+        squashX = 2 - squashY;
+      } else if (km.kind === 'gift') {
+        const b = Math.abs(Math.sin(t * 3.1 + tell.seed));
+        bobY = -b * 4; squashY = 1 + (b - 0.5) * 0.10; squashX = 2 - squashY;
+        sway = Math.sin(t * 3.1 + tell.seed) * 0.045;
+      } else if (km.kind === 'tree') {
+        sway = Math.sin(t * 1.6 + tell.seed) * 0.05;
+      } else if (km.kind === 'candy') {
+        sway = Math.sin(t * 2.6 + tell.seed) * 0.06;
+        bobY = -Math.abs(Math.sin(t * 2.6 + tell.seed)) * 2;
+      } else { // wreath swings on its stand
+        sway = Math.sin(t * 1.9 + tell.seed) * 0.09;
+      }
+      // decoration (with its eyes) fades as Kamil comes through
+      ctx.save();
+      ctx.globalAlpha = 1 - m * 0.85;
+      ctx.translate(km.x, km.y + 12 + bobY);
+      ctx.rotate(sway);
+      ctx.scale(squashX * (1 - m * 0.18), squashY * (1 + m * 0.10));
+      ctx.translate(-km.x, -(km.y + 12));
+      this._kamilDecor(ctx, km, t, false, tell);
+      this._kamilEyes(ctx, km, t, tell);
+      ctx.restore();
+      // Kamil himself, fading through the object (przenikanie):
+      // two faint offset ghosts + the main figure, stretching as
+      // he morphs in and wobbling while he is only half there.
+      if (m > 0.02) {
+        for (const [off, a] of [[-4, 0.22], [4, 0.22], [0, 0.95]]) {
+          ctx.save();
+          ctx.globalAlpha = m * a;
+          ctx.translate(km.x + off * (1 - m * 0.5), km.y + 12);
+          const wob = Math.sin(t * 16 + tell.seed) * 0.035 * (1 - m);
+          ctx.scale((0.70 + 0.42 * m) * (1 + wob), (0.76 + 0.36 * m) * (1 - wob));
+          this._kamilMan(ctx, t);
+          ctx.restore();
+        }
+      }
+    }
+    // v2.0.47: the eyes that give every hidden Kamil away — big,
+    // open almost always, pupils following Nathaniel / darting.
+    _kamilEyes(ctx, km, t, tell) {
+      let ex = km.x, ey = km.y - 24;
+      if (km.kind === 'tree') ey = km.y - 32;
+      else if (km.kind === 'snowman') { // on his turning head
+        ex = km.x + Math.sin(t * 2.2 + tell.seed) * 3.5; ey = km.y - 31;
+      } else if (km.kind === 'gift') ey = km.y - 15;
+      else if (km.kind === 'candy') ey = km.y - 21;
+      else if (km.kind === 'wreath') ey = km.y - 26; // inside the ring
+      for (const sgn of [-1, 1]) {
+        const cx = ex + sgn * 6.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = 'rgba(38,48,58,0.55)'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, ey, 5.2, 6.2 * tell.eyeOpen, 0, 0, 7);
+        ctx.fill(); ctx.stroke();
+        if (tell.eyeOpen > 0.5) {
+          ctx.fillStyle = '#26303a';
+          ctx.beginPath();
+          ctx.arc(cx + tell.lookX, ey + tell.lookY, 2.5, 0, 7); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(cx + tell.lookX + 0.9, ey + tell.lookY - 0.9, 0.9, 0, 7); ctx.fill();
+        } else { // blink line
+          ctx.strokeStyle = '#26303a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cx - 4.5, ey); ctx.lineTo(cx + 4.5, ey); ctx.stroke();
+        }
+      }
+    }
+    _kamilDecor(ctx, km, t, plain, tell) {
+      const { x, y } = km;
+      if (km.kind === 'tree') {
+        if (plain) { this._pine(ctx, x, y); return; } // ordinary tree after discovery
+        ctx.fillStyle = '#5a3c22'; ctx.fillRect(x - 4, y, 8, 13);
+        for (const [ty, hw, hh] of [[-4, 25, 28], [-22, 19, 25], [-38, 13, 21]]) {
+          ctx.fillStyle = '#1c6b3a';
+          ctx.beginPath(); ctx.moveTo(x, y + ty - hh); ctx.lineTo(x - hw, y + ty + 7); ctx.lineTo(x + hw, y + ty + 7); ctx.fill();
+          ctx.fillStyle = '#cfd8e4'; // v2.0.44 grey tip, does not blend into the snow
+          ctx.beginPath(); ctx.moveTo(x, y + ty - hh); ctx.lineTo(x - hw * 0.42, y + ty - hh * 0.42); ctx.lineTo(x + hw * 0.42, y + ty - hh * 0.42); ctx.fill();
+        }
+        // v2.0.47: the lights PULSE in a travelling wave — a tree
+        // that breathes is not a tree (part of the tell).
+        const cols = ['#ff4d6d', '#ffd24d', '#36c5f0'];
+        for (let i = 0; i < 7; i++) {
+          const bx = x + Math.sin(i * 2.4 + 1) * (7 + (i % 3) * 5), by = y - 8 - i * 6.5;
+          const pulse = tell ? 0.55 + 0.45 * Math.sin(t * 5 - i * 1.1 + tell.seed) : 0.8;
+          ctx.fillStyle = cols[i % cols.length];
+          ctx.globalAlpha = pulse;
+          ctx.beginPath(); ctx.arc(bx, by, 2.1 + pulse * 1.1, 0, 7); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = 'rgba(220,200,130,0.8)'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('★', x, y - 55 + Math.sin(t * 2.4 + x) * 1.2);
+        return;
+      }
+      if (km.kind === 'snowman') {
+        // v2.0.47: a LIVE snowman — head turning side to side, one
+        // stick arm waving, scarf fluttering, big moving eyes
+        // (_kamilEyes) instead of coal dots. Plain (found) = still.
+        const hx = tell ? x + Math.sin(t * 2.2 + tell.seed) * 3.5 : x;
+        const hy = y - 30 + (tell ? Math.abs(Math.cos(t * 2.2 + tell.seed)) * 1.6 : 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(x, y - 4, 19, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(hx, hy, 13.5, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(150,180,215,0.8)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(x, y - 4, 19, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(hx, hy, 13.5, 0, 7); ctx.stroke();
+        if (plain || !tell) {
+          ctx.fillStyle = '#26303a';
+          ctx.beginPath(); ctx.arc(hx - 4.5, hy - 3, 1.9, 0, 7); ctx.arc(hx + 4.5, hy - 3, 1.9, 0, 7); ctx.fill();
+        }
+        ctx.fillStyle = '#e67e22'; // carrot follows the head
+        ctx.beginPath(); ctx.moveTo(hx, hy + 1); ctx.lineTo(hx + 11, hy + 3); ctx.lineTo(hx, hy + 5); ctx.fill();
+        ctx.fillStyle = plain ? '#8a9bb0' : '#d9383a'; // scarf, tail fluttering
+        ctx.fillRect(hx - 11, y - 20, 22, 6);
+        const flutter = tell ? Math.sin(t * 6 + tell.seed) * 3 : 0;
+        ctx.beginPath();
+        ctx.moveTo(hx + 5, y - 15); ctx.lineTo(hx + 11, y - 15);
+        ctx.lineTo(hx + 11 + flutter, y - 2); ctx.lineTo(hx + 5 + flutter, y - 2);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#26303a'; // buttons
+        ctx.beginPath(); ctx.arc(x, y - 8, 2, 0, 7); ctx.arc(x, y + 1, 2, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 3; ctx.lineCap = 'round'; // stick arms
+        const wave = tell ? Math.sin(t * 5.2 + tell.seed) * 9 : 0; // right arm WAVES
+        ctx.beginPath(); ctx.moveTo(x - 15, y - 12);
+        ctx.lineTo(x - 28, y - 24 + (tell ? Math.sin(t * 2.2 + tell.seed) * 3 : 0)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + 15, y - 12); ctx.lineTo(x + 28, y - 26 + wave); ctx.stroke();
+        if (tell) { // twig fingers on the waving arm
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 28, y - 26 + wave); ctx.lineTo(x + 33, y - 31 + wave);
+          ctx.moveTo(x + 28, y - 26 + wave); ctx.lineTo(x + 34, y - 24 + wave);
+          ctx.stroke();
+        }
+        ctx.lineCap = 'butt';
+        return;
+      }
+      if (km.kind === 'gift') {
+        ctx.fillStyle = plain ? '#7d8aa0' : '#d9383a';
+        if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x - 20, y - 26, 40, 34, 4); ctx.fill(); }
+        else ctx.fillRect(x - 20, y - 26, 40, 34);
+        ctx.fillStyle = plain ? '#aeb9c9' : '#ffd24d';
+        ctx.fillRect(x - 4, y - 26, 8, 34); ctx.fillRect(x - 20, y - 14, 40, 7);
+        // v2.0.47: the bow wiggles and the lid lifts a crack, as if
+        // something inside is pushing — with eyes on the front.
+        const wig = tell ? Math.sin(t * 7 + tell.seed) * 0.22 : 0;
+        const lift = tell ? Math.max(0, Math.sin(t * 3.1 + tell.seed)) * 3 : 0;
+        ctx.fillStyle = plain ? '#5f6d82' : '#8c1d24';
+        ctx.fillRect(x - 19, y - 27 - lift, 38, 3); // dark crack under the lid
+        ctx.strokeStyle = plain ? '#aeb9c9' : '#ffd24d'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(x - 8, y - 31 - lift, 8, 5, -0.5 + wig, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(x + 8, y - 31 - lift, 8, 5, 0.5 - wig, 0, 7); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.fillRect(x - 20, y - 29 - lift, 40, 4); // snow on the lid
+        return;
+      }
+      if (km.kind === 'candy') {
+        for (const [ox, flip] of [[-11, 1], [11, -1]]) {
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y + 10); ctx.lineTo(x + ox, y - 26);
+          ctx.quadraticCurveTo(x + ox, y - 40, x + ox + flip * 13, y - 38);
+          ctx.stroke();
+          ctx.strokeStyle = plain ? '#b0576b' : '#d9383a'; ctx.lineWidth = 9;
+          ctx.setLineDash([7, 9]);
+          // v2.0.47: stripes CRAWL along the canes — candy does not do that
+          ctx.lineDashOffset = flip * 4 + (tell ? t * 14 : 0);
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y + 10); ctx.lineTo(x + ox, y - 26);
+          ctx.quadraticCurveTo(x + ox, y - 40, x + ox + flip * 13, y - 38);
+          ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+        }
+        return;
+      }
+      // wreath on a stand
+      ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x, y + 12); ctx.lineTo(x, y - 12); ctx.stroke();
+      ctx.strokeStyle = plain ? '#3f7d55' : '#1c6b3a'; ctx.lineWidth = 11;
+      ctx.beginPath(); ctx.arc(x, y - 26, 17, 0, 7); ctx.stroke();
+      const cols = ['#ff4d6d', '#ffd24d', '#36c5f0'];
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2 + 0.4;
+        ctx.fillStyle = plain ? '#c9d4e2' : cols[i % 3];
+        // v2.0.47: baubles pulse in a ring wave while he hides inside
+        const pr = tell ? 3 + Math.sin(t * 5 - i * 0.9 + tell.seed) * 1.1 : 3;
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * 17, y - 26 + Math.sin(a) * 17, pr, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = plain ? '#aeb9c9' : '#d9383a'; // bow
+      ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x - 10, y - 15); ctx.lineTo(x - 9, y - 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 10, y - 15); ctx.lineTo(x + 9, y - 2); ctx.fill();
+    }
+    // Kamil himself: game admin — NO glasses, NO cap/headset
+    // (v2.0.47, user: "Kamil nie ma okularów... nie musi mieć
+    // czapki"), short hair on top, sides shaved almost to zero
+    // (skin showing through a pale fade), teal hoodie, waving.
+    // Drawn feet-at-origin, ~62 px tall.
+    _kamilMan(ctx, t) {
+      const wave = Math.sin(t * 9) * 0.35;
+      ctx.strokeStyle = '#37474f'; ctx.lineWidth = 7; ctx.lineCap = 'round'; // legs
+      ctx.beginPath(); ctx.moveTo(-5, -20); ctx.lineTo(-6, -2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(5, -20); ctx.lineTo(7, -2); ctx.stroke();
+      ctx.fillStyle = '#26303a'; // shoes
+      ctx.fillRect(-11, -4, 10, 4.5); ctx.fillRect(2, -4, 10, 4.5);
+      ctx.fillStyle = '#0e7c86'; // hoodie
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(-13, -44, 26, 27, 8); ctx.fill(); }
+      else ctx.fillRect(-13, -44, 26, 27);
+      ctx.fillStyle = '#0a5c64'; ctx.fillRect(-8, -26, 16, 7); // pocket
+      ctx.strokeStyle = '#0e7c86'; ctx.lineWidth = 6.5; // arms: left down, right waving
+      ctx.beginPath(); ctx.moveTo(-12, -40); ctx.lineTo(-19, -24); ctx.stroke();
+      ctx.save(); ctx.translate(12, -40); ctx.rotate(-2.25 + wave);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 17); ctx.stroke();
+      ctx.fillStyle = '#f2c49b'; ctx.beginPath(); ctx.arc(0, 19, 4.4, 0, 7); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#f2c49b'; ctx.beginPath(); ctx.arc(-19, -22, 4.2, 0, 7); ctx.fill();
+      // ears (nothing covering them now)
+      ctx.fillStyle = '#f2c49b';
+      ctx.beginPath(); ctx.arc(-11.3, -53, 3.1, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(11.3, -53, 3.1, 0, 7); ctx.fill();
+      ctx.fillStyle = '#f7d7b5'; // head
+      ctx.beginPath(); ctx.arc(0, -54, 11.5, 0, 7); ctx.fill();
+      // v2.0.47 haircut: SHORT on top only; the sides are shaved
+      // almost to zero — just a pale fade of stubble over skin,
+      // with a clean hairline where the top crop ends.
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, -54, 11.5, 0, 7); ctx.clip();
+      ctx.fillStyle = 'rgba(80,62,48,0.30)'; // faded sides (near-zero)
+      ctx.fillRect(-12, -59, 4.2, 12); ctx.fillRect(7.8, -59, 4.2, 12);
+      ctx.fillStyle = 'rgba(80,62,48,0.16)';
+      ctx.fillRect(-7.8, -59, 2.4, 9); ctx.fillRect(5.4, -59, 2.4, 9);
+      ctx.fillStyle = '#2b2019'; // short top crop
+      ctx.fillRect(-12, -67, 24, 8.6);
+      ctx.beginPath(); ctx.ellipse(0, -58.6, 12, 3.1, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.20)'; ctx.lineWidth = 1.1; // crop texture
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 3.1, -65.6); ctx.lineTo(i * 3.1 + 1.4, -61.5); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(138,90,59,0.45)'; ctx.lineWidth = 1.2; // head outline
+      ctx.beginPath(); ctx.arc(0, -54, 11.5, 0, 7); ctx.stroke();
+      // eyebrows + plain eyes (NO glasses) + nose + smile
+      ctx.strokeStyle = '#2b2019'; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-6.8, -55.6); ctx.lineTo(-2.4, -56.2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2.4, -56.2); ctx.lineTo(6.8, -55.6); ctx.stroke();
+      ctx.fillStyle = '#26303a';
+      ctx.beginPath(); ctx.arc(-4.6, -52.6, 1.65, 0, 7); ctx.arc(4.6, -52.6, 1.65, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-4.1, -53.2, 0.55, 0, 7); ctx.arc(5.1, -53.2, 0.55, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(138,90,59,0.8)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0.4, -51); ctx.lineTo(-0.6, -48.6); ctx.stroke(); // nose
+      ctx.strokeStyle = '#8a5a3b'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, -47.8, 4.2, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.fillStyle = '#ffd24d'; // admin badge
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(-6, -38, 12, 6.5, 2); ctx.fill(); }
+      else ctx.fillRect(-6, -38, 12, 6.5);
+      ctx.fillStyle = '#4d2c00'; ctx.font = '900 5.5px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('ADMIN', 0, -33.2);
+      ctx.lineCap = 'butt';
+    }
+    // v2.0.28: wooden yard sled with rope; loaded boar rides on top
+    _yardSled(ctx, t) {
+      const sl = this.yardSled;
+      if (!sl || sl.state === 'gone') return;
+      if ((sl.state === 'carried' || sl.state === 'loaded') && this.p) {
+        ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sl.x + Math.cos(sl.ang) * 24, sl.y + Math.sin(sl.ang) * 24 - 4);
+        ctx.quadraticCurveTo((sl.x + this.p.x) / 2, (sl.y + this.p.y) / 2 + 7, this.p.x, this.p.y + 2);
+        ctx.stroke(); ctx.lineCap = 'butt';
+      }
+      ctx.fillStyle = 'rgba(90,120,160,0.35)';
+      ctx.beginPath(); ctx.ellipse(sl.x + 2, sl.y + 15, 34, 8, 0, 0, 7); ctx.fill();
+      ctx.save(); ctx.translate(sl.x, sl.y); ctx.rotate(sl.ang || 0);
+      ctx.strokeStyle = '#8a5a2e'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-30, side * 14); ctx.lineTo(24, side * 14);
+        ctx.quadraticCurveTo(36, side * 14, 38, side * 7);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      ctx.fillStyle = '#b3541e';
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(-28, -16, 56, 32, 6); ctx.fill(); }
+      else ctx.fillRect(-28, -16, 56, 32);
+      ctx.fillStyle = '#d98a4b';
+      for (let i = -2; i <= 2; i++) ctx.fillRect(-26, i * 7 - 2, 52, 4);
+      // v2.0.48: no white edge strip — the sled is uniform, structure unchanged
+      // v2.0.29: the loaded boar lies on his side ON TOP of the sled,
+      // drawn after the sled body in the sled's own rotated frame so
+      // he rides visibly on the planks and turns with the sled —
+      // never underneath it.
+      if ((sl.state === 'loaded' || sl.state === 'parkedLoaded') && global.Animals && global.Animals.drawDownBoar) {
+        ctx.save(); ctx.translate(-2, -7);
+        global.Animals.drawDownBoar(ctx, { dir: 'right', t, scale: 0.92 });
+        ctx.restore();
+        ctx.fillStyle = '#ffe866'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('💫', Math.sin(t * 3) * 8, -34);
+      }
+      ctx.restore();
+      // v2.0.31: no floating sled icon/glow over the parked sled —
+      // the sled itself is obvious; tapping it (or TAKE SLED beside
+      // it) is the interaction.
     }
     _swordShape(ctx) {
       ctx.fillStyle = '#d9e2ea'; ctx.fillRect(-2, -30, 4, 30);
@@ -3012,11 +7460,20 @@
       ctx.moveTo(-4, 8); ctx.lineTo(-6 - legSwing * 0.4, 20);
       ctx.moveTo(4, 8); ctx.lineTo(6 + legSwing * 0.4, 20);
       ctx.stroke();
-      ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 2.4; // skate blades
-      ctx.beginPath();
-      ctx.moveTo(-11 - legSwing * 0.4, 22); ctx.lineTo(-1 - legSwing * 0.4, 22);
-      ctx.moveTo(1 + legSwing * 0.4, 22); ctx.lineTo(11 + legSwing * 0.4, 22);
-      ctx.stroke();
+      if (k.play) { // v2.0.25: playground kids wear boots, not skates
+        ctx.fillStyle = '#37474f';
+        ctx.fillRect(-11 - legSwing * 0.4, 18, 9, 6);
+        ctx.fillRect(2 + legSwing * 0.4, 18, 9, 6);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(-11 - legSwing * 0.4, 18, 9, 2.4);
+        ctx.fillRect(2 + legSwing * 0.4, 18, 9, 2.4);
+      } else {
+        ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 2.4; // skate blades
+        ctx.beginPath();
+        ctx.moveTo(-11 - legSwing * 0.4, 22); ctx.lineTo(-1 - legSwing * 0.4, 22);
+        ctx.moveTo(1 + legSwing * 0.4, 22); ctx.lineTo(11 + legSwing * 0.4, 22);
+        ctx.stroke();
+      }
       ctx.strokeStyle = k.coat; ctx.lineWidth = 5; // arms out for balance
       const armY = fallen ? -16 : -2 + Math.sin(k.walk * 1.6) * 3;
       ctx.beginPath();
@@ -3067,25 +7524,36 @@
     _player(ctx) {
       const p = this.p, t = this.time;
       if (this.invuln > 0 && Math.floor(t * 16) % 2) ctx.globalAlpha = 0.5;
-      const fallen = p.fallT > 0; // v2.0.20: lying on the ice, stars overhead
-      if (fallen) {
+      const fallen = p.fallT > 0; // v2.0.20: lying flat, stars overhead
+      const rising = !fallen && p.getupT > 0; // v2.0.31: getting back up
+      if (fallen || rising) {
         ctx.fillStyle = 'rgba(90,120,160,0.3)';
         ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 14, 26, 7, 0, 0, 7); ctx.fill();
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.rotate(1.3 * (p.fallSide || 1));
+        // lying: fully sideways; rising: rotate back upright
+        const tilt = fallen ? 1.3 : 1.3 * Math.max(0, Math.min(1, p.getupT / 0.45));
+        ctx.rotate(tilt * (p.fallSide || 1));
         ctx.translate(-p.x, -p.y);
       }
       const dir = dirOf(p.facing);
       const hopY = p.hop > 0 ? Math.sin((1 - p.hop / 0.38) * Math.PI) * 14 : 0; // v2.0.18: hop onto the ice
-      global.Characters.drawCharacterSprite(ctx, 'nathaniel', p.x, p.y - hopY, { facing: p.facing, walkPhase: p.walk, time: t });
-      const bob = Math.abs(Math.sin(p.walk)) * 3.2 + hopY;
+      // v2.0.25: standing ON a table/bench lifts the sprite (shadow
+      // stays on the furniture); scooping a snowball bends him down.
+      const furnY = p.onFurniture && !fallen && !rising ? 17 : 0;
+      const scoopY = this.scoopT > 0 ? Math.sin((1 - this.scoopT / 0.38) * Math.PI) * 7 : 0;
+      if (furnY) {
+        ctx.fillStyle = 'rgba(60,40,20,0.35)';
+        ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 12, 17, 6, 0, 0, 7); ctx.fill();
+      }
+      global.Characters.drawCharacterSprite(ctx, 'nathaniel', p.x, p.y - hopY - furnY + scoopY, { facing: p.facing, walkPhase: p.walk, time: t });
+      const bob = Math.abs(Math.sin(p.walk)) * 3.2 + hopY + furnY - scoopY;
       ctx.save(); ctx.translate(p.x, p.y - bob); ctx.scale(0.88, 0.88);
       const side = dir === 'left' || dir === 'right';
       if (dir === 'left') ctx.scale(-1, 1);
       // sword behind body when walking up
       const drawSword = () => {
-        if (!this.hasSword) return;
+        if (!this.hasSword || this.snowHeld) return; // v2.0.25: sheathed while holding a snowball
         ctx.save();
         const sw = this.swing > 0 ? (1 - this.swing / 0.32) : 0;
         if (side) { ctx.translate(10, 4); ctx.rotate(0.6 + sw * 1.8); }
@@ -3109,9 +7577,17 @@
       ctx.fillStyle = '#fff'; ctx.fillRect(-13, -21, 26, 5);
       ctx.beginPath(); ctx.arc(side ? -4 : 0, -33, 5, 0, 7); ctx.fill();
       if (dir !== 'up') drawSword();
+      if (this.snowHeld) { // v2.0.25: packed snowball in his throwing hand
+        const hx = side ? 15 : 14, hy = 2 + Math.sin(t * 6) * 1.4;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = 'rgba(150,180,215,0.9)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(hx, hy, 7.5, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(190,215,240,0.85)';
+        ctx.beginPath(); ctx.arc(hx + 2.5, hy + 2.5, 3, 0, 7); ctx.fill();
+      }
       ctx.restore();
+      if (fallen || rising) ctx.restore();
       if (fallen) {
-        ctx.restore();
         ctx.font = '15px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('💫', p.x, p.y - 32);
       }
@@ -3119,7 +7595,7 @@
       if (global.Characters.drawNameTag) global.Characters.drawNameTag(ctx, 'nathaniel', p.x, p.y, null);
     }
   }
-  WinterYard.W = W; WinterYard.H = H;
+  WinterYard.W = W; WinterYard.H = H; WinterYard.WORLD_EAST = WORLD_EAST; WinterYard.COOP = COOP;
   global.WinterYard = WinterYard;
 })(window);
 

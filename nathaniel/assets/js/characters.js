@@ -8,6 +8,12 @@
     anika:     { name: 'Mummy',     tagBg: '#9e2b58', tagBorder: '#ffc2d9', scale: 1.03 },
     cioci:     { name: 'Cioci',     tagBg: '#156b59', tagBorder: '#9bf6df', scale: 1.04 },
     babci:     { name: 'Babci',     tagBg: '#6c3b7a', tagBorder: '#f0c4ff', scale: 0.98 },
+    // v2.0.35: Uncle Remek (shed) + Oliwia & Lena (hopscotch girls)
+    remek:     { name: 'Uncle Remek', tagBg: '#7a4a1f', tagBorder: '#ffcf87', scale: 1.08 },
+    oliwia:    { name: 'Oliwia',    tagBg: '#c2185b', tagBorder: '#ffd1e3', scale: 0.82 },
+    lena:      { name: 'Lenka',      tagBg: '#0f766e', tagBorder: '#99f6e4', scale: 0.80 },
+    // v2.0.39: Mr Fix-It, the handyman who rebuilds the yard
+    fixit:     { name: 'Mr Fix-It', tagBg: '#b45309', tagBorder: '#fde68a', scale: 1.1 },
   };
 
   function angleToDir(angle) {
@@ -15,6 +21,53 @@
     const s = Math.sin(angle);
     if (Math.abs(c) >= Math.abs(s)) return c >= 0 ? 'right' : 'left';
     return s >= 0 ? 'down' : 'up';
+  }
+
+  // v2.0.42: Mummy, Cioci, Oliwia & Lenka get a real neck in every
+  // direction. Before, the back-hair ellipse hung below the chin and
+  // read as a beard; Babci never had that ellipse, so she is untouched.
+  const NECK_TYPES = { anika: true, cioci: true, oliwia: true, lena: true };
+
+  // Front: skin column from under the chin to the collar/scarf line
+  // (the head circle drawn next covers its top).
+  function drawNeckFront(ctx, bottomY) {
+    ctx.fillStyle = '#ffd6b5';
+    ctx.beginPath(); ctx.roundRect(-3.6, -8, 7.2, bottomY + 8, 3); ctx.fill();
+    ctx.fillStyle = '#f0be99'; // soft shadow right under the chin
+    ctx.beginPath(); ctx.ellipse(0, -3.4, 3.4, 1.6, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 68, 36, 0.35)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-3.6, -3); ctx.lineTo(-3.6, bottomY - 0.7);
+    ctx.moveTo(3.6, -3);  ctx.lineTo(3.6, bottomY - 0.7);
+    ctx.stroke();
+  }
+
+  // Back: nape column + collar/scarf band, drawn BEFORE the hair mass
+  // so the hair covers the top of the neck and the nape shows between
+  // the hairline (hairBottomY) and the collar.
+  function drawNapeBack(ctx, hairBottomY, collarCol) {
+    ctx.fillStyle = '#ffd6b5';
+    ctx.beginPath(); ctx.roundRect(-3.6, -9, 7.2, 10, 3); ctx.fill();
+    ctx.fillStyle = '#f0be99'; // shadow where the hair ends
+    ctx.beginPath(); ctx.ellipse(0, hairBottomY + 0.7, 3.4, 1.5, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 68, 36, 0.35)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-3.6, hairBottomY + 1); ctx.lineTo(-3.6, -0.5);
+    ctx.moveTo(3.6, hairBottomY + 1);  ctx.lineTo(3.6, -0.5);
+    ctx.stroke();
+    ctx.fillStyle = collarCol;
+    ctx.beginPath(); ctx.roundRect(-7.5, 0.2, 15, 4.2, 2); ctx.fill();
+  }
+
+  // Side profile (facing right): throat column under the jaw, in front
+  // of the hair falling down her back.
+  function drawNeckSide(ctx, bottomY) {
+    ctx.fillStyle = '#ffd6b5';
+    ctx.beginPath(); ctx.roundRect(-0.5, -9, 6, bottomY + 9, 2.6); ctx.fill();
+    ctx.fillStyle = '#f0be99'; // jaw shadow
+    ctx.beginPath(); ctx.ellipse(2.5, -4.6, 3, 1.5, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 68, 36, 0.35)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(5.5, -3.5); ctx.lineTo(5.5, bottomY - 0.4); ctx.stroke();
   }
 
   // Peeking head & hands over cover furniture
@@ -126,13 +179,15 @@
     const legSwing = portrait ? 0 : Math.sin(walkPhase) * 4.5;
 
     if (!portrait) {
-      ctx.fillStyle = type === 'nathaniel' ? '#2c3e58' : type === 'daddy' ? '#2e353d' : '#3a2d36';
+      ctx.fillStyle = type === 'nathaniel' ? '#2c3e58' : type === 'daddy' ? '#2e353d' :
+        type === 'remek' ? '#4a3a28' : type === 'fixit' ? '#2456a6' : type === 'oliwia' ? '#7a1f4d' : type === 'lena' ? '#134e4a' : '#3a2d36';
       ctx.beginPath();
       ctx.roundRect(-8, 10 + legSwing * 0.4, 6, 12, 3);
       ctx.roundRect(2, 10 - legSwing * 0.4, 6, 12, 3);
       ctx.fill();
 
-      ctx.fillStyle = type === 'nathaniel' ? '#d9383a' : '#261c17';
+      ctx.fillStyle = type === 'nathaniel' ? '#d9383a' : type === 'oliwia' ? '#ffffff' :
+        type === 'lena' ? '#f2c94c' : '#261c17';
       ctx.beginPath();
       ctx.ellipse(-5, 22 + legSwing * 0.3, 4.5, 2.8, 0, 0, Math.PI * 2);
       ctx.ellipse(5, 22 - legSwing * 0.3, 4.5, 2.8, 0, 0, Math.PI * 2);
@@ -144,14 +199,52 @@
 
     // Back hair behind face
     if (type === 'anika') {
+      // v2.0.42: hair frames the face and falls in side locks past her
+      // shoulders — nothing hangs under the chin any more
       ctx.fillStyle = '#5c3322';
-      ctx.beginPath(); ctx.ellipse(0, -13, 14, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -15, 14, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-15, -16, 6.5, 21, 3.2);
+      ctx.roundRect(8.5, -16, 6.5, 21, 3.2);
+      ctx.fill();
     } else if (type === 'cioci') {
       ctx.fillStyle = '#291c18';
-      ctx.beginPath(); ctx.ellipse(0, -12, 14.5, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -15, 14.5, 12.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-15.5, -16, 7, 19, 3.5);
+      ctx.roundRect(8.5, -16, 7, 19, 3.5);
+      ctx.fill();
     } else if (type === 'babci') {
       ctx.fillStyle = '#d6dbe0';
       ctx.beginPath(); ctx.arc(0, -27, 6.2, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'oliwia') {
+      // v2.0.48: long chestnut (kasztanowe) hair in side locks past her shoulders
+      ctx.fillStyle = '#7a3b1e';
+      ctx.beginPath(); ctx.ellipse(0, -14.5, 14.5, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-15, -15, 6.5, 21, 3.2);
+      ctx.roundRect(8.5, -15, 6.5, 21, 3.2);
+      ctx.fill();
+    } else if (type === 'lena') {
+      // dark bob framing her face, sides only
+      ctx.fillStyle = '#3a2415';
+      ctx.beginPath(); ctx.ellipse(0, -15, 14, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-14.5, -16, 6, 16, 3);
+      ctx.roundRect(8.5, -16, 6, 16, 3);
+      ctx.fill();
+    }
+
+    // v2.0.42: the neck itself, chin to collar (scarf sits lower now)
+    if (NECK_TYPES[type]) {
+      drawNeckFront(ctx, (type === 'cioci' || type === 'lena') ? 0.2 : 1.5);
+      if (type === 'anika') {
+        // cardigan V opening delineating the base of her neck
+        ctx.strokeStyle = '#8f2448'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-3.6, 0.2); ctx.lineTo(0, 2.6); ctx.lineTo(3.6, 0.2);
+        ctx.stroke();
+      }
     }
 
     // Head skin
@@ -189,6 +282,51 @@
     } else if (type === 'babci') {
       ctx.fillStyle = '#dfe4ea';
       ctx.beginPath(); ctx.arc(0, -18, 12.2, Math.PI * 0.92, Math.PI * 2.08); ctx.fill();
+    } else if (type === 'remek') {
+      // v2.0.36: clean-shaven, short greying hair, no cap
+      ctx.fillStyle = '#f5c7a3'; // ears
+      ctx.beginPath();
+      ctx.arc(-11.4, -14, 2.6, 0, Math.PI * 2);
+      ctx.arc(11.4, -14, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8d8172'; // short grey-brown hair, sides end above the ears
+      ctx.beginPath(); ctx.arc(0, -18.5, 12, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-12, -21, 3.6, 7, 1.8);
+      ctx.roundRect(8.4, -21, 3.6, 7, 1.8);
+      ctx.fill();
+      ctx.fillStyle = '#b8b0a2'; // grey streaks
+      ctx.beginPath(); ctx.arc(-3.5, -24.5, 4.6, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+      ctx.beginPath(); ctx.arc(4.5, -23.5, 3.4, Math.PI * 1.1, Math.PI * 1.9); ctx.fill();
+      ctx.fillStyle = '#6f6252'; // darker flecks at the hairline
+      ctx.beginPath(); ctx.arc(0, -20.5, 8.5, Math.PI * 1.15, Math.PI * 1.85); ctx.fill();
+    } else if (type === 'fixit') {
+      // v2.0.39: flat cap + big grey beard, the classic handyman
+      ctx.fillStyle = '#9aa3ab'; // beard
+      ctx.beginPath(); ctx.ellipse(0, -6.5, 9.5, 7.5, 0, 0, Math.PI * 0.15, Math.PI * 0.85); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -8, 10, 6, 0, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = '#5b4632'; // flat cap
+      ctx.beginPath(); ctx.ellipse(0, -21, 12.4, 6.4, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-12.4, -22.5, 24.8, 3.4);
+      ctx.beginPath(); ctx.ellipse(0, -19.6, 13.6, 2.6, 0, 0, Math.PI); ctx.fill(); // brim
+      ctx.fillStyle = '#7a5f42'; ctx.beginPath(); ctx.arc(0, -26.8, 2.2, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'oliwia') {
+      ctx.fillStyle = '#8a4a26';
+      ctx.beginPath(); ctx.arc(0, -18, 12.2, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+      // pink earmuffs
+      ctx.fillStyle = '#ff7ab8';
+      ctx.beginPath(); ctx.arc(-11.5, -15, 4.6, 0, Math.PI * 2); ctx.arc(11.5, -15, 4.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c2185b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -16.5, 11.8, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    } else if (type === 'lena') {
+      ctx.fillStyle = '#3a2415';
+      ctx.beginPath(); ctx.arc(0, -18, 12.2, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+      // yellow bobble hat
+      ctx.fillStyle = '#f2c94c';
+      ctx.beginPath(); ctx.arc(0, -20.5, 11.6, Math.PI * 0.98, Math.PI * 2.02); ctx.fill();
+      ctx.fillRect(-11.6, -22.5, 23.2, 4.4);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, -31.5, 4.2, 0, Math.PI * 2); ctx.fill();
     }
 
     // Two eyes + sparkle
@@ -227,7 +365,8 @@
     const legSwing = Math.sin(walkPhase) * 4.5;
 
     // Legs & heels
-    ctx.fillStyle = type === 'nathaniel' ? '#2c3e58' : type === 'daddy' ? '#2e353d' : '#3a2d36';
+    ctx.fillStyle = type === 'nathaniel' ? '#2c3e58' : type === 'daddy' ? '#2e353d' :
+      type === 'remek' ? '#4a3a28' : type === 'fixit' ? '#2456a6' : type === 'oliwia' ? '#7a1f4d' : type === 'lena' ? '#134e4a' : '#3a2d36';
     ctx.beginPath();
     ctx.roundRect(-8, 10 - legSwing * 0.4, 6, 12, 3);
     ctx.roundRect(2, 10 + legSwing * 0.4, 6, 12, 3);
@@ -271,29 +410,39 @@
       ctx.fillStyle = '#f0be99';
       ctx.fillRect(-4, -5.5, 8, 2.5);
     } else if (type === 'anika') {
-      // Long flowing chestnut hair cascading down her back!
+      // v2.0.42: chestnut hair ends above her shoulders with side
+      // strands down her back, nape of the neck showing between them
+      drawNapeBack(ctx, -4.6, '#7a1d3d');
       ctx.fillStyle = '#5c3322';
-      ctx.beginPath(); ctx.arc(0, -16, 12.6, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.roundRect(-12, -16, 24, 24, 10); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -17, 12.6, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-12, -16, 24, 11.4, 8); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-13, -14, 5.5, 20, 2.7);
+      ctx.roundRect(7.5, -14, 5.5, 20, 2.7);
+      ctx.fill();
       ctx.strokeStyle = '#7d4a34'; ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-5, -14); ctx.lineTo(-5, 4);
-      ctx.moveTo(4, -14);  ctx.lineTo(4, 4);
+      ctx.moveTo(-10.2, -12); ctx.lineTo(-10.2, 3);
+      ctx.moveTo(10.2, -12);  ctx.lineTo(10.2, 3);
       ctx.stroke();
     } else if (type === 'cioci') {
-      // Dark flowing hair + red scarf knot & tail clearly visible on back!
+      // Dark hair + side strands, nape showing, red scarf below it
+      drawNapeBack(ctx, -4.6, '#d9383a');
       ctx.fillStyle = '#291c18';
-      ctx.beginPath(); ctx.arc(0, -16, 12.8, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.roundRect(-12.5, -16, 25, 22, 10); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -17, 12.8, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-12.5, -16, 25, 11.4, 8); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-13.5, -14, 6, 18, 3);
+      ctx.roundRect(7.5, -14, 6, 18, 3);
+      ctx.fill();
       ctx.strokeStyle = '#45312b'; ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(-4, -14); ctx.lineTo(-4, 2);
-      ctx.moveTo(4, -14);  ctx.lineTo(4, 2);
+      ctx.moveTo(-10.5, -12); ctx.lineTo(-10.5, 1);
+      ctx.moveTo(10.5, -12);  ctx.lineTo(10.5, 1);
       ctx.stroke();
-      // Red scarf draped on back
+      // Red scarf tail draped on her back, under the nape
       ctx.fillStyle = '#d9383a';
-      ctx.beginPath(); ctx.roundRect(-9, -4, 18, 6, 3); ctx.fill();
-      ctx.fillRect(-3, 0, 6, 13);
+      ctx.fillRect(-3, 3, 6, 10);
     } else if (type === 'babci') {
       // Full silver-white hair + prominent silver bun right on the back of her head!
       ctx.fillStyle = '#dfe4ea';
@@ -305,6 +454,65 @@
       // Cute hair pin in bun
       ctx.strokeStyle = '#d4a644'; ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.moveTo(-5, -19); ctx.lineTo(5, -13); ctx.stroke();
+    } else if (type === 'remek') {
+      // v2.0.36: short greying hair from behind, clean nape, no cap
+      ctx.fillStyle = '#ffd6b5';
+      ctx.beginPath(); ctx.arc(0, -15.5, 11.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8d8172';
+      ctx.beginPath(); ctx.ellipse(0, -18, 12, 10.2, 0, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-12, -20, 24, 11, 5); ctx.fill(); // short back, ends above the neck
+      ctx.fillStyle = '#b8b0a2'; // grey streaks
+      ctx.beginPath(); ctx.arc(-3.5, -23, 5, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+      ctx.beginPath(); ctx.arc(4.5, -21.5, 3.6, Math.PI * 1.1, Math.PI * 1.9); ctx.fill();
+      ctx.strokeStyle = '#6f6252'; ctx.lineWidth = 1.4; // hairline over the nape
+      ctx.beginPath(); ctx.moveTo(-9, -10.5); ctx.quadraticCurveTo(0, -7.5, 9, -10.5); ctx.stroke();
+      ctx.fillStyle = '#f0be99';
+      ctx.fillRect(-4, -5.5, 8, 2.5);
+    } else if (type === 'fixit') {
+      // v2.0.39: flat cap + grey hair over the nape from behind
+      ctx.fillStyle = '#ffd6b5';
+      ctx.beginPath(); ctx.arc(0, -15.5, 11.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9aa3ab';
+      ctx.beginPath(); ctx.roundRect(-11.5, -19, 23, 12, 5); ctx.fill();
+      ctx.fillStyle = '#5b4632';
+      ctx.beginPath(); ctx.ellipse(0, -21, 12.6, 6.6, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-12.6, -22.5, 25.2, 3.6);
+      ctx.fillStyle = '#7a5f42'; ctx.beginPath(); ctx.arc(0, -27, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f0be99'; ctx.fillRect(-4, -5.5, 8, 2.5);
+    } else if (type === 'oliwia') {
+      // v2.0.48: chestnut side strands down her back, nape showing
+      // between them over the white coat collar, earmuffs on the sides
+      drawNapeBack(ctx, -4.6, '#ffffff');
+      ctx.fillStyle = '#7a3b1e';
+      ctx.beginPath(); ctx.ellipse(0, -17, 12.6, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-12, -16, 24, 11.4, 8); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-13, -14, 5.5, 21, 2.7);
+      ctx.roundRect(7.5, -14, 5.5, 21, 2.7);
+      ctx.fill();
+      ctx.strokeStyle = '#9c5a30'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10.2, -12); ctx.lineTo(-10.2, 4);
+      ctx.moveTo(10.2, -12);  ctx.lineTo(10.2, 4);
+      ctx.stroke();
+      ctx.fillStyle = '#ff7ab8';
+      ctx.beginPath(); ctx.arc(-11.5, -15, 4.6, 0, Math.PI * 2); ctx.arc(11.5, -15, 4.6, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'lena') {
+      // dark bob ending above her shoulders + yellow hat, pompom on
+      // top, nape showing over the yellow scarf
+      drawNapeBack(ctx, -4.6, '#f2c94c');
+      ctx.fillStyle = '#3a2415';
+      ctx.beginPath(); ctx.ellipse(0, -16, 12.4, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-12, -15, 24, 10.4, 8); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-13, -13, 5.5, 15, 2.7);
+      ctx.roundRect(7.5, -13, 5.5, 15, 2.7);
+      ctx.fill();
+      ctx.fillStyle = '#f2c94c';
+      ctx.beginPath(); ctx.arc(0, -20, 11.8, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+      ctx.fillRect(-11.8, -21.5, 23.6, 4.6);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, -31, 4.2, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -319,7 +527,8 @@
     ctx.beginPath(); ctx.ellipse(-stride * 0.6 + 1, 22, 5.2, 2.8, 0, 0, Math.PI * 2); ctx.fill();
 
     // Front leg
-    ctx.fillStyle = type === 'nathaniel' ? '#2c3e58' : type === 'daddy' ? '#2e353d' : '#3a2d36';
+    ctx.fillStyle = type === 'nathaniel' ? '#2c3e58' : type === 'daddy' ? '#2e353d' :
+      type === 'remek' ? '#4a3a28' : type === 'fixit' ? '#2456a6' : type === 'oliwia' ? '#7a1f4d' : type === 'lena' ? '#134e4a' : '#3a2d36';
     ctx.beginPath(); ctx.roundRect(-3 + stride * 0.6, 10, 6, 12, 3); ctx.fill();
     ctx.fillStyle = type === 'nathaniel' ? '#d9383a' : '#2a1f19';
     ctx.beginPath(); ctx.ellipse(stride * 0.6 + 2, 22, 5.4, 2.9, 0, 0, Math.PI * 2); ctx.fill();
@@ -329,7 +538,11 @@
       type === 'nathaniel' ? '#cc2e34' :
       type === 'daddy'     ? '#b3282b' :
       type === 'anika'     ? '#8f2448' :
-      type === 'cioci'     ? '#136b53' : '#79468a';
+      type === 'cioci'     ? '#136b53' :
+      type === 'remek'     ? '#a85b2a' :
+      type === 'fixit'     ? '#e07b1f' :
+      type === 'oliwia'    ? '#e75480' :
+      type === 'lena'      ? '#1f9e8f' : '#79468a';
     ctx.fillStyle = torsoCol;
     ctx.beginPath(); ctx.roundRect(-9, -6, 18, 19, 7); ctx.fill();
 
@@ -341,12 +554,27 @@
       ctx.strokeStyle = '#1c6b40'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(0, 12); ctx.moveTo(-8, 4); ctx.lineTo(8, 4); ctx.stroke();
     } else if (type === 'anika') {
-      ctx.fillStyle = '#fff3de'; ctx.fillRect(4, -5, 5, 17);
+      ctx.fillStyle = '#fff3de'; ctx.fillRect(4, 0, 5, 12); // blouse below the neck
     } else if (type === 'cioci') {
-      ctx.fillStyle = '#d9383a'; ctx.beginPath(); ctx.roundRect(-7, -7, 16, 6, 3); ctx.fill();
-      ctx.fillRect(3, -3, 5, 12);
+      ctx.fillStyle = '#d9383a'; ctx.beginPath(); ctx.roundRect(-7, -1, 16, 5.5, 2.75); ctx.fill();
+      ctx.fillRect(3, 2.5, 5, 10);
     } else if (type === 'babci') {
       ctx.fillStyle = '#fff5e4'; ctx.beginPath(); ctx.roundRect(2, 1, 7, 13, 3); ctx.fill();
+    } else if (type === 'remek') {
+      ctx.strokeStyle = '#6e3a16'; ctx.lineWidth = 2.6; // plaid + tool belt
+      ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(0, 12); ctx.moveTo(-8, 3); ctx.lineTo(8, 3); ctx.stroke();
+      ctx.fillStyle = '#4a2f18'; ctx.fillRect(-8, 9, 16, 4);
+      ctx.fillStyle = '#c0c8d0'; ctx.fillRect(3, 9.6, 3, 2.8);
+    } else if (type === 'fixit') {
+      ctx.fillStyle = '#2456a6'; ctx.fillRect(-8, 4, 16, 9); // overalls bib side
+      ctx.fillStyle = '#f5d90a'; ctx.fillRect(-8, 1.5, 16, 2.6); // hi-vis stripe
+      ctx.fillStyle = '#4a2f18'; ctx.fillRect(-8, 10.5, 16, 3); // tool belt
+    } else if (type === 'oliwia') {
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-8, 9, 16, 3.4); // coat hem trim
+      ctx.fillStyle = '#c2185b'; ctx.beginPath(); ctx.arc(4, 3, 1.7, 0, Math.PI * 2); ctx.arc(4, 7.5, 1.7, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'lena') {
+      ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.roundRect(-7, -1, 16, 5.5, 2.75); ctx.fill(); // scarf below the neck
+      ctx.fillRect(3, 2.5, 5, 10);
     }
 
     // Side Head Profile (facing RIGHT -> +X)
@@ -384,6 +612,48 @@
       // Iconic silver bun sticking out the BACK (-X) of her head!
       ctx.fillStyle = '#d0d7df'; ctx.strokeStyle = '#9aa5b0'; ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.arc(-13.5, -17, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (type === 'remek') {
+      // v2.0.36: clean-shaven profile, short greying hair, no cap
+      ctx.fillStyle = '#8d8172';
+      ctx.beginPath(); ctx.arc(-1, -17.5, 11.8, Math.PI * 0.7, Math.PI * 2.02); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-12.2, -19, 7.5, 9.5, 3.5); ctx.fill(); // short back hair, above the neck
+      ctx.fillStyle = '#b8b0a2'; // grey streak
+      ctx.beginPath(); ctx.arc(-3, -23.5, 4.6, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+      ctx.fillStyle = '#f5c7a3'; // ear
+      ctx.beginPath(); ctx.arc(-1.5, -14.5, 2.7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0a878';
+      ctx.beginPath(); ctx.arc(-1.5, -14.5, 1.3, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'fixit') {
+      // v2.0.39: flat cap with brim forward + grey beard profile
+      ctx.fillStyle = '#9aa3ab';
+      ctx.beginPath(); ctx.ellipse(3.5, -7.5, 8, 6.4, 0, 0, Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-11, -19, 9, 13, 4); ctx.fill(); // grey back hair
+      ctx.fillStyle = '#5b4632';
+      ctx.beginPath(); ctx.ellipse(-1, -21, 12.4, 6.4, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-13.4, -22.5, 24.8, 3.4);
+      ctx.beginPath(); ctx.ellipse(9.5, -19.8, 6.4, 2.2, 0, 0, Math.PI); ctx.fill(); // brim
+      ctx.fillStyle = '#7a5f42'; ctx.beginPath(); ctx.arc(-1, -26.8, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f5c7a3'; ctx.beginPath(); ctx.arc(-2, -14.5, 2.7, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'oliwia') {
+      ctx.fillStyle = '#7a3b1e';
+      ctx.beginPath(); ctx.arc(-1.5, -17, 12.2, Math.PI * 0.65, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-13, -17, 11, 26, 6); ctx.fill(); // hair down her back
+      ctx.fillStyle = '#ff7ab8'; // earmuff on the visible ear
+      ctx.beginPath(); ctx.arc(-1, -15, 4.8, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'lena') {
+      ctx.fillStyle = '#3a2415';
+      ctx.beginPath(); ctx.arc(-1.5, -16, 12.2, Math.PI * 0.6, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-13, -16, 11, 17, 6); ctx.fill(); // bob at the back
+      ctx.fillStyle = '#f2c94c';
+      ctx.beginPath(); ctx.arc(-1, -20.5, 11.4, Math.PI * 0.98, Math.PI * 2.02); ctx.fill();
+      ctx.fillRect(-12.4, -22.5, 22.8, 4.4);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-1, -31.5, 4.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // v2.0.42: throat/neck under the jaw (scarf wraps its base)
+    if (NECK_TYPES[type]) {
+      drawNeckSide(ctx, (type === 'cioci' || type === 'lena') ? -0.8 : 1);
     }
 
     // ONE Eye on the facing (+X) side!
@@ -452,16 +722,17 @@
       if (!isBack) {
         ctx.fillStyle = '#fff3de'; ctx.fillRect(-4, -5, 8, 18);
         ctx.fillStyle = '#ffd24d';
-        ctx.beginPath(); ctx.arc(0, 1, 1.6, 0, Math.PI * 2); ctx.arc(0, 7, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 4.8, 1.6, 0, Math.PI * 2); ctx.arc(0, 9.6, 1.6, 0, Math.PI * 2); ctx.fill();
       }
       drawArms(ctx, '#8f2448', 4.8, 11, legSwing, pouncing, kurdeActive, working, workWiggle, isBack);
     } else if (type === 'cioci') {
       ctx.fillStyle = '#136b53';
       ctx.beginPath(); ctx.roundRect(-12, -5, 24, 20, 8); ctx.fill();
       if (!isBack) {
+        // v2.0.42: scarf wraps the base of the neck, not the chin
         ctx.fillStyle = '#d9383a';
-        ctx.beginPath(); ctx.roundRect(-10, -7, 20, 6, 3); ctx.fill();
-        ctx.fillRect(3, -3, 5, 13);
+        ctx.beginPath(); ctx.roundRect(-9.5, 0, 19, 5.5, 2.75); ctx.fill();
+        ctx.fillRect(3, 3, 5, 10);
       }
       drawArms(ctx, '#136b53', 4.8, 11, legSwing, pouncing, kurdeActive, working, workWiggle, isBack);
     } else if (type === 'babci') {
@@ -478,6 +749,59 @@
         ctx.beginPath(); ctx.moveTo(-12, -4); ctx.lineTo(12, -4); ctx.lineTo(0, 10); ctx.closePath(); ctx.fill();
       }
       drawArms(ctx, '#79468a', 4.8, 12, legSwing, pouncing, kurdeActive, working, workWiggle, isBack);
+    } else if (type === 'remek') {
+      // stocky plaid work shirt + tool belt with a hammer loop
+      ctx.fillStyle = '#a85b2a';
+      ctx.beginPath(); ctx.roundRect(-14, -6, 28, 20, 8); ctx.fill();
+      ctx.strokeStyle = '#6e3a16'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-6, -5); ctx.lineTo(-6, 13);
+      ctx.moveTo(6, -5);  ctx.lineTo(6, 13);
+      ctx.moveTo(-13, 3); ctx.lineTo(13, 3);
+      ctx.stroke();
+      ctx.fillStyle = '#4a2f18'; ctx.fillRect(-13, 9.5, 26, 4.6);
+      ctx.fillStyle = '#c0c8d0'; ctx.fillRect(-2.4, 10.2, 4.8, 3.2); // buckle
+      if (!isBack) { ctx.fillStyle = '#8a4a20'; ctx.fillRect(7, 0, 5.4, 5.4); } // chest pocket
+      drawArms(ctx, '#a85b2a', 5.4, 13, legSwing, pouncing, kurdeActive, working, workWiggle, isBack);
+    } else if (type === 'fixit') {
+      // v2.0.39: orange hi-vis vest over blue overalls + tool belt
+      ctx.fillStyle = '#2456a6';
+      ctx.beginPath(); ctx.roundRect(-14, -6, 28, 20, 8); ctx.fill();
+      ctx.fillStyle = '#e07b1f';
+      ctx.beginPath(); ctx.roundRect(-14, -6, 9.5, 17, 6); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(4.5, -6, 9.5, 17, 6); ctx.fill();
+      ctx.fillStyle = '#f5d90a'; ctx.fillRect(-13, 2.5, 26, 3); // reflective stripe
+      if (!isBack) {
+        ctx.fillStyle = '#1b4076'; ctx.fillRect(-4, -2, 8, 9); // bib pocket
+        ctx.fillStyle = '#c0c8d0'; ctx.fillRect(-1.6, -4.6, 3.2, 3.2); // buckle
+      }
+      ctx.fillStyle = '#4a2f18'; ctx.fillRect(-13, 10, 26, 4.4); // tool belt
+      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(6.5, 11, 5, 6.5); // pouch
+      drawArms(ctx, '#e07b1f', 5.4, 13, legSwing, pouncing, kurdeActive, working, workWiggle, isBack);
+    } else if (type === 'oliwia') {
+      ctx.fillStyle = '#e75480';
+      ctx.beginPath(); ctx.roundRect(-11, -5, 22, 19, 8); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-10, 9.5, 20, 3.6); // hem trim
+      if (!isBack) {
+        ctx.fillStyle = '#c2185b';
+        ctx.beginPath(); ctx.arc(0, 3.2, 1.7, 0, Math.PI * 2); ctx.arc(0, 7.8, 1.7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, -5, 7.5, 0.25, Math.PI - 0.25); ctx.stroke(); // collar
+      }
+      drawArms(ctx, '#e75480', 4.4, 10, legSwing, pouncing, kurdeActive, working, workWiggle, isBack);
+    } else if (type === 'lena') {
+      ctx.fillStyle = '#1f9e8f';
+      ctx.beginPath(); ctx.roundRect(-11, -5, 22, 19, 8); ctx.fill();
+      if (!isBack) {
+        // v2.0.42: scarf wraps the base of the neck, not the chin;
+        // from behind it is drawn under the nape in drawBackView
+        ctx.fillStyle = '#f2c94c'; // scarf
+        ctx.beginPath(); ctx.roundRect(-9, 0, 18, 5.5, 2.75); ctx.fill();
+        ctx.fillRect(2.5, 3, 5, 9);
+        ctx.fillStyle = '#0f766e';
+        ctx.beginPath(); ctx.arc(-4, 8, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+      drawArms(ctx, '#1f9e8f', 4.4, 10, legSwing, pouncing, kurdeActive, working, workWiggle, isBack);
     }
   }
 

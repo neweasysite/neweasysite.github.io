@@ -16,6 +16,7 @@
 
   const euroPillEl = document.getElementById('euro-pill');
   const euroCountEl = document.getElementById('euro-count');
+  const eggPillEl = document.getElementById('egg-pill'); // v2.0.29 full egg basket rides in the HUD
   const comboBadgeEl = document.getElementById('combo-badge');
   const goalLabelEl = document.getElementById('goal-label');
   const goalFillEl = document.getElementById('goal-fill');
@@ -29,6 +30,10 @@
   const btnMute = document.getElementById('btn-mute');
   const btnPause = document.getElementById('btn-pause');
   const btnPlay = document.getElementById('btn-play');
+  const btnContinue = document.getElementById('btn-continue'); // v2.0.45
+  const continueSubEl = document.getElementById('continue-sub');
+  const playLabelEl = document.getElementById('play-label');
+  const btnReloadPause = document.getElementById('btn-reload-pause'); // v2.0.45
   const btnResume = document.getElementById('btn-resume');
   const btnRestartPause = document.getElementById('btn-restart-pause');
   const btnMenuPause = document.getElementById('btn-menu-pause');
@@ -37,12 +42,16 @@
   const btnFinishPause = document.getElementById('btn-finish-pause');
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnMenuEnd = document.getElementById('btn-menu-end');
+  const btnSaveScore = document.getElementById('btn-save-score');   // v2.0.39 scoreboard PNG
+  const btnShareScore = document.getElementById('btn-share-score'); // v2.0.39 Web Share
 
   const btnPrank = document.getElementById('btn-prank');
   const prankIconEl = document.getElementById('prank-icon');
   const prankTextEl = document.getElementById('prank-text');
   const btnTiptoe = document.getElementById('btn-tiptoe');
   const tiptoeSubEl = document.getElementById('tiptoe-sub');
+  const tiptoeEmojiEl = document.getElementById('tiptoe-emoji'); // v2.0.26: TIPTOE indoors only; SNOWBALL sits in the HIDE slot outside
+  const tiptoeLabelEl = document.getElementById('tiptoe-label');
   const btnHide = document.getElementById('btn-hide');
   const hideEmojiEl = document.getElementById('hide-emoji');
   const hideLabelEl = document.getElementById('hide-label');
@@ -56,6 +65,27 @@
   const joystickKnob = document.getElementById('joystick-knob');
 
   const audio = new global.AudioManager();
+
+  // v2.0.31: preloader TAP TO START is the audio-unlock gesture.
+  // The inline preloader script dispatches this event synchronously
+  // from the click handler, so creating/resuming the AudioContext
+  // and starting the menu music happens inside the user gesture and
+  // autoplay policy cannot block it. startMusic() is idempotent, so
+  // PLAY NOW afterwards continues the same loop without restarting.
+  // The main menu stays inert (unfocusable/unclickable) behind the
+  // preloader until that tap, so nobody can slip past the gate.
+  const preloaderEl = document.getElementById('preloader');
+  function startMenuMusicFromPreloader() {
+    if (startScreen) {
+      try { startScreen.inert = false; } catch (e) { /* older browser: overlay still covers it */ }
+    }
+    audio.unlock();
+    audio.startMusic();
+  }
+  if (preloaderEl && startScreen && !global.__NATHANIEL_PRELOADER_STARTED__) {
+    try { startScreen.inert = true; } catch (e) { /* older browser: overlay still covers it */ }
+  }
+  global.addEventListener('nathaniel:preloader-start', startMenuMusicFromPreloader);
   const miniGames = new global.MiniGameManager(audio, (bonusEuros, gameId, completed) => {
     miniGameActive = false;
     const isTvGame = ['brick_racer', 'brick_tetris', 'pixel_snake', 'brick_breakout', 'space_shooter'].includes(gameId);
@@ -70,6 +100,17 @@
     if (gameId === 'gift_rush' && completed) {
       bonusChampion = true;
     }
+    // v2.0.29: 20 eggs caught — the full basket hangs in the HUD
+    // until Nathaniel finds Babci at home (€3, then hens rest).
+    if (gameId === 'egg_catch' && completed && miniGames.eggCaught >= 20) {
+      eggsCarried = 20;
+      yard.eggsCarried = 20;
+      showToast('🥚 20 eggs! Take them home to Babci! 👵');
+    }
+    // v2.0.26: however the sled run ends — finished, EXIT SLED
+    // mid-ride, or backed out of the intro — Nathaniel lands back
+    // on the playground beside the sled, never on top of it.
+    if (gameId === 'sled_run' && yard.active && yard.returnFromSled) yard.returnFromSled();
     updateHudUI();
     // v2.0.20: if a big jump crossed more than one threshold, the next
     // bonus is still owed (normal play: cap €10 < 20-euro spacing, so a
@@ -84,14 +125,47 @@
     if (euros < cost) return false;
     euros -= cost;
     updateHudUI();
+    saveRun(); // v2.0.45 money is part of the save, at once
     return true;
   };
-  yard.onGainEuros = (amount) => {
+  yard.onGainEuros = (amount, kind) => {
     euros += amount;
     audio.sfxCoin(true);
-    showToast('🍄 +€' + amount + ' Mushrooms!');
+    showToast(kind === 'eggs' ? '🥚 +€' + amount + ' Eggs!' :
+      kind === 'remek' ? '🔨 +€' + amount + ' Uncle Remek!' :
+      kind === 'hopscotch' ? '🎲 +€' + amount + ' Hopscotch!' :
+      '🍄 +€' + amount + ' Mushrooms!'); // v2.0.29 + v2.0.35
     updateHudUI();
+    saveRun(); // v2.0.45
     checkMiniGameUnlocks();
+  };
+  // v2.0.25: sled hill on the snow playground opens the sled-run
+  // mini-game; the round timer pauses while it runs (miniGameActive)
+  // and the coin reward (max €10) lands through the normal callback.
+  yard.onSled = () => {
+    if (gameState !== 'playing' || miniGameActive) return false;
+    miniGameActive = true;
+    miniGames.open('sled_run');
+    return true;
+  };
+  // v2.0.26: sled cooldown starts when the ride actually starts,
+  // so backing out of an accidental entry is free.
+  miniGames.onPlayStart = (gameId) => {
+    if (gameId === 'sled_run') yard.sledCd = 150;
+  };
+  // v2.0.26: Cioci back home -> next visit in 2 minutes
+  yard.onCiociDone = () => {
+    ciociVisitActive = false;
+    ciociVisitTimer = 120;
+  };
+  // v2.0.28: boar dragged in on the sled -> hallway scene with Daddy
+  yard.onBoarSledHome = () => startBoarScene();
+  // v2.0.29: coop basket opens the Nu Pogodi egg catch
+  yard.onEggCatch = () => {
+    if (gameState !== 'playing' || miniGameActive) return false;
+    miniGameActive = true;
+    miniGames.open('egg_catch');
+    return true;
   };
   const housePets = new global.HousePets();
   const HOUSE_DOOR = { x: 600, y: 52 }; // v2.0.14: front door, top wall, left of centre (wall restored)
@@ -104,7 +178,9 @@
     player.bubbleTimer = 2;
     yard.fleeing = false;
     resizeCanvas(); // v2.0.9: top world padding shrinks back after the yard
-    updateHudUI();
+    updateHudUI(); // v2.0.33 egg basket pill stays in the corner indoors too
+    saveRun(); // v2.0.45: exact state saved at the door
+    tryDeliverEggs(); // v2.0.33 Babci by the door? eggs change hands at once
   };
   function findNearDoor() {
     if (player.hidingCoverId) return false;
@@ -113,10 +189,15 @@
   function enterYard() {
     if (gameState !== 'playing' || yard.active) return false;
     if (player.hidingCoverId) exitCover();
+    autoHide = null;
     resetInputState();
     yard.enter();
+    // v2.0.26: a Cioci visit interrupted by popping indoors resumes
+    // (she comes out again) instead of vanishing mid-visit.
+    if (ciociVisitActive && !yard.cioci && yard.startCiociVisit) yard.startCiociVisit();
     resizeCanvas(); // v2.0.9: top world padding grows to hold the yard energy HUD
     updateHudUI();
+    saveRun(); // v2.0.45: exact state saved at the door
     return true;
   }
   function navRouteTo(npc, x, y, extra) {
@@ -143,6 +224,179 @@
       updateHudUI();
     }
   };
+  // ===== v2.0.39: browser storage — record score, last result,
+  // round length and mute survive closing the game =====
+  const SAVE_KEY = 'nathaniel-the-stalker-save-v1';
+  function loadSave() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(SAVE_KEY);
+      const data = raw ? JSON.parse(raw) : null;
+      return (data && typeof data === 'object') ? data : {};
+    } catch (e) { return {}; }
+  }
+  const saveData = loadSave();
+  function storeSave() {
+    try {
+      if (global.localStorage) global.localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+    } catch (e) { /* private mode / full storage: game carries on */ }
+  }
+  // v2.0.41: sword remembered in the saved state — once Nathaniel
+  // has picked it up it stays his (in/out of the house, new round,
+  // reopening the game), instead of reappearing on the snow.
+  yard.rememberedSword = !!saveData.hasSword;
+  yard.onSwordRemembered = () => { saveData.hasSword = true; storeSave(); saveRun(); }; // v2.0.45
+  // v2.0.43: hidden Kamils — found ids + achievement bonus persist
+  // in browser storage; +€1 per Kamil, +€10 once for all ten.
+  yard.kamilSavedIds = Array.isArray(saveData.kamils) ? saveData.kamils : [];
+  yard.onKamilFound = (count, total) => {
+    saveData.kamils = yard.kamilFoundIds ? [...yard.kamilFoundIds] : saveData.kamils;
+    let reward = 1, all = false;
+    if (count >= total && !saveData.kamilReward) {
+      saveData.kamilReward = true; reward += 10; all = true;
+    }
+    storeSave();
+    euros += reward;
+    audio.sfxCoin(true);
+    showToast(all ? '🏆 ALL 10 KAMILS FOUND! Achievement +€' + reward + ' 🎮'
+      : '🕵️ Kamil found! ' + count + '/' + total + ' +€1 🎄');
+    refreshBestLines();
+    updateHudUI();
+    saveRun(); // v2.0.45
+    checkMiniGameUnlocks();
+  };
+  let lastResult = saveData.lastResult || null;
+  function bestLineText() {
+    const b = saveData.best;
+    const kamils = (yard.kamils ? yard.kamilCount()
+      : (Array.isArray(saveData.kamils) ? saveData.kamils.length : 0));
+    const parts = [];
+    if (b) parts.push(`🏆 Best score: €${b.euros} • ${b.rank}`);
+    parts.push(`🕵️ Hidden Kamils: ${kamils}/10`);
+    return parts.join(' • ');
+  }
+  function refreshBestLines() {
+    // v2.0.45: the main menu shows only the record (if any) — the
+    // Hidden Kamils counter lives in the game (toast on Continue,
+    // pause screen, end screen), not alone on the main page.
+    const menuEl = document.getElementById('menu-best');
+    if (menuEl) {
+      const b = saveData.best;
+      menuEl.textContent = b ? `🏆 Best score: €${b.euros} • ${b.rank}` : '';
+      menuEl.classList.toggle('hidden', !b);
+    }
+    refreshSaveUI();
+  }
+  // The scoreboard picture: a proper little poster of the result,
+  // drawn fresh each time so Save and Share always carry the
+  // latest round (Share makes its own snapshot too).
+  function makeScoreboardCanvas() {
+    const r = lastResult || { euros, stars: 1, rank: 'Sneaky Sprout!', combo: Math.max(1, bestCombo),
+      pounces: totalPounces, breakdown: { ...earningsByNpc }, isRecord: false };
+    const cv = document.createElement('canvas');
+    cv.width = 1080; cv.height = 1350;
+    const c = cv.getContext('2d');
+    const grad = c.createLinearGradient(0, 0, 0, 1350);
+    grad.addColorStop(0, '#0f3d2e'); grad.addColorStop(0.55, '#14532d'); grad.addColorStop(1, '#7a1f1f');
+    c.fillStyle = grad; c.fillRect(0, 0, 1080, 1350);
+    // snow dots
+    c.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let i = 0; i < 160; i++) {
+      const x = (i * 173) % 1080, y = (i * 291) % 1350, rad = 2 + (i % 4);
+      c.beginPath(); c.arc(x, y, rad, 0, 7); c.fill();
+    }
+    c.strokeStyle = '#ffcf4a'; c.lineWidth = 10;
+    c.beginPath(); c.roundRect(36, 36, 1008, 1278, 42); c.stroke();
+    c.textAlign = 'center';
+    c.fillStyle = '#ffe9a8';
+    c.font = '700 44px Fredoka, Nunito, sans-serif';
+    c.fillText('🎄 CHRISTMAS EURO HUNT 🎄', 540, 130);
+    c.fillStyle = '#ffffff';
+    c.font = '700 92px Fredoka, Nunito, sans-serif';
+    c.fillText('NATHANIEL', 540, 232);
+    c.fillStyle = '#ffcf4a';
+    c.font = '600 58px Fredoka, Nunito, sans-serif';
+    c.fillText('the Stalker', 540, 302);
+    c.font = '76px sans-serif';
+    c.fillText('⭐'.repeat(r.stars || 1) + '☆'.repeat(5 - (r.stars || 1)), 540, 408);
+    c.fillStyle = '#ffffff';
+    c.font = '700 64px Fredoka, Nunito, sans-serif';
+    c.fillText(r.rank || '', 540, 492);
+    if (r.isRecord) {
+      c.fillStyle = '#ffcf4a';
+      c.font = '700 46px Fredoka, Nunito, sans-serif';
+      c.fillText('🏆 NEW RECORD! 🏆', 540, 556);
+    }
+    // big euro coin
+    const coinY = r.isRecord ? 740 : 710;
+    c.fillStyle = '#ffcf4a'; c.strokeStyle = '#9e5d00'; c.lineWidth = 12;
+    c.beginPath(); c.arc(540, coinY, 138, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#4d2c00';
+    c.font = '900 128px Nunito, sans-serif';
+    c.fillText('€' + r.euros, 540, coinY + 46);
+    c.fillStyle = '#ffffff';
+    c.font = '800 42px Nunito, sans-serif';
+    c.fillText(`Best Combo: x${r.combo}   •   Pounces: ${r.pounces}`, 540, coinY + 218);
+    const bd = r.breakdown || {};
+    c.font = '800 44px Nunito, sans-serif';
+    c.fillText(`🧔 Daddy €${bd.daddy || 0}    👩 Mummy €${bd.anika || 0}`, 540, coinY + 300);
+    c.fillText(`🧣 Cioci €${bd.cioci || 0}    👵 Babci €${bd.babci || 0}`, 540, coinY + 366);
+    if (saveData.best) {
+      c.fillStyle = '#ffe9a8';
+      c.font = '800 40px Nunito, sans-serif';
+      c.fillText(`🏆 Best score: €${saveData.best.euros}`, 540, 1222);
+    }
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    c.font = '700 30px Nunito, sans-serif';
+    c.fillText('Developed by K.G. STUDIO • Easy-Site.pl', 540, 1276);
+    return cv;
+  }
+  function scoreboardBlob() {
+    return new Promise((resolve) => {
+      try { makeScoreboardCanvas().toBlob((b) => resolve(b), 'image/png'); }
+      catch (e) { resolve(null); }
+    });
+  }
+  async function downloadScoreboard() {
+    const blob = await scoreboardBlob();
+    if (!blob) { showToast('📸 Could not make the picture'); return false; }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'nathaniel-score-' + ((lastResult && lastResult.euros) || euros) + '-euros.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('📸 Scoreboard saved!');
+    return true;
+  }
+  async function shareScoreboard() {
+    // Sharing makes its own fresh snapshot of the scoreboard.
+    const blob = await scoreboardBlob();
+    const text = `🎄 Nathaniel the Stalker — I collected €${(lastResult && lastResult.euros) || euros}! ` +
+      `${(lastResult && lastResult.rank) || ''} Can you beat it? 💶`;
+    if (blob && navigator.share) {
+      const file = new File([blob], 'nathaniel-score.png', { type: 'image/png' });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'Nathaniel the Stalker', text });
+          return true;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return false; // player closed the sheet
+        }
+      }
+    }
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Nathaniel the Stalker', text }); return true; }
+      catch (e) { if (e && e.name === 'AbortError') return false; }
+    }
+    // No Web Share (desktop browser): fall back to saving the
+    // picture so it can be sent by hand — Messenger/WhatsApp/SMS.
+    showToast('📤 Sharing not available here — saving the picture instead');
+    return downloadScoreboard();
+  }
+  if (btnSaveScore) btnSaveScore.addEventListener('click', () => { downloadScoreboard(); });
+  if (btnShareScore) btnShareScore.addEventListener('click', () => { shareScoreboard(); });
   global.Characters.renderStartPortraits();
 
   // v2.0.20: bonus mini-games at €10 / €30 / €50 / €70 (was every €10,
@@ -285,13 +539,41 @@
     study:   ['living', 'hallway'],
   };
 
+  // v2.0.33: how audible an indoor adult is RIGHT NOW — a smooth
+  // function of distance and walls, re-read live while they speak
+  // (audio.js volumeFn), so walking toward a muffled voice from
+  // the next room makes it louder and clearer mid-line, and
+  // walking away muffles it again. Same room: full up close,
+  // easing down across the room. Adjacent room: a dull murmur
+  // through the wall, stronger near the shared wall/doorway —
+  // and if Nathaniel can actually SEE the speaker through the
+  // doorway (line of sight), the wall no longer muffles them.
+  // Diagonal room: barely-there murmur that grows as he crosses
+  // the house. Outside in the yard, indoor voices are silent.
   function getSpeakerVolume(npc) {
     if (!npc) return 1.0;
+    if (yard.active) return 0;
+    const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
     const pRoom = global.GameMap.getRoomAt(player.x, player.y);
     const nRoom = global.GameMap.getRoomAt(npc.x, npc.y);
-    if (pRoom === nRoom) return 1.0;
+    const sameRoomVol = Math.max(0.62, Math.min(1.0, 1.15 - dist / 900));
+    if (pRoom === nRoom) return sameRoomVol;
+    if (global.GameMap.hasLineOfSight(npc.x, npc.y, player.x, player.y)) {
+      return sameRoomVol * 0.82; // through the open doorway, distance still counts
+    }
     const adj = ROOM_NEIGHBORS[pRoom] || [];
-    return adj.includes(nRoom) ? 0.22 : 0.0;
+    if (adj.includes(nRoom)) {
+      return Math.max(0.14, Math.min(0.36, 0.44 - dist / 1500));
+    }
+    return Math.max(0.04, Math.min(0.10, 0.17 - dist / 6500));
+  }
+
+  // v2.0.33: every adult line carries its live audibility, so the
+  // mixer keeps re-reading distance/rooms while it plays.
+  function speakNpc(npc, key, priority, recordedOnly) {
+    if (!npc) return audio.speak(key, !!priority, null, 1.0, !!recordedOnly);
+    return audio.speak(key, !!priority, null, getSpeakerVolume(npc),
+      !!recordedOnly, () => getSpeakerVolume(npc));
   }
 
   // Rich signature multi-room task itineraries for each family member!
@@ -359,12 +641,14 @@
   }
 
   // ==================== GAME STATE ====================
-  let selectedDuration = 300;
+  let selectedDuration = 0; // v2.0.41: ENDLESS is the default round time
   let gameState = 'menu';
   let elapsed = 0;
-  let timeLeft = 300;
+  let timeLeft = Infinity; // v2.0.41: endless by default
   let endlessElapsed = 0;
   let tvRewardCooldown = 0;
+  let eggsCarried = 0;   // v2.0.29: 20 caught eggs, delivered to Babci for €3
+  let eggCooldown = 0;   // v2.0.29: hens rest only AFTER the delivery
   const TV_SPOT = { x: 235, y: 582 };
   let euros = 0;
   let combo = 0;
@@ -377,6 +661,15 @@
   let noiseRingCooldown = 0;
   let bonusChampion = false;
   let miniGameActive = false;
+  // v2.0.26: Cioci pops outside every 2 minutes to find Nathaniel
+  // (bubble only, no voice). Timer holds while he is indoors and
+  // fires as soon as he is out; next visit 2 min after she is home.
+  let ciociVisitTimer = 120;
+  let ciociVisitActive = false;
+  // v2.0.28: tap-to-hide auto-sneak + boar sled hallway scene
+  let autoHide = null;
+  let boarScene = null;
+  let lastPetCallAt = {};
   let nextBonusAt = 10;
   let bonusIndex = 0;
   let babciAmbientCooldown = 24;
@@ -658,6 +951,7 @@
     timeLeft = selectedDuration === 0 ? Infinity : selectedDuration;
     endlessElapsed = 0;
     tvRewardCooldown = 0;
+    eggsCarried = 0; eggCooldown = 0; yard.eggsCarried = 0; yard.eggCd = 0;
     euros = 0;
     combo = 0;
     bestCombo = 0;
@@ -676,6 +970,8 @@
     ciociCandyCooldown = 26;
     bonusChampion = false;
     miniGameActive = false;
+    ciociVisitTimer = 120; ciociVisitActive = false; // v2.0.26 first visit 2 min in
+    autoHide = null; boarScene = null; lastPetCallAt = {}; // v2.0.28
     nextBonusAt = MINIGAME_THRESHOLDS[0];
     bonusIndex = 0;
 
@@ -719,6 +1015,337 @@
     resizeCanvas(); // yard top padding shrinks back to the house layout
 
     updateHudUI();
+  }
+
+  // ==================== v2.0.45: FULL SAVE SYSTEM ====================
+  // The whole game, exactly as it is, in browser storage:
+  // money/combo/pounces/earnings, timer, goals + mini-game bonus
+  // ladder, eggs, Nathaniel (house + yard position, hiding, tiptoe),
+  // the whole family (positions, routes, tasks, kurde timers),
+  // pranks, sweets, lights, house pets, and the complete yard
+  // (yard.serializeState: props, laundry, gates, dogs, boars, kids,
+  // hens, Remek, girls, Fix-It, Cioci, sled, traps, Kamils...).
+  // Autosaved every 1.2 s in play, on pause/menu, at the front
+  // door, on money/Kamil/sword events, and when the page hides or
+  // closes. Main menu: CONTINUE resumes it exactly; NEW GAME is a
+  // brand-new game from absolute zero (v2.0.46: Kamils 0/10, €0,
+  // house/yard/family/items rebuilt, sword back on the snow,
+  // record + last result + TV hi-scores erased, storage clean —
+  // only the menu choices round length + mute survive, because
+  // the player just picked them); RELOAD in pause erases the same
+  // plus those settings and lands back on the menu.
+  function plainClone(v, seen) {
+    if (v === Infinity) return { __inf: 1 };
+    if (v === -Infinity) return { __inf: -1 };
+    if (typeof v === 'number' && Number.isNaN(v)) return 0;
+    if (!v || typeof v !== 'object') return (typeof v === 'function' || typeof v === 'undefined') ? undefined : v;
+    seen = seen || new WeakMap();
+    if (seen.has(v)) return undefined;
+    if (Array.isArray(v)) {
+      const arr = []; seen.set(v, arr);
+      for (const it of v) { const c = plainClone(it, seen); arr.push(c === undefined ? null : c); }
+      return arr;
+    }
+    const out = {}; seen.set(v, out);
+    for (const k of Object.keys(v)) {
+      const c = plainClone(v[k], seen);
+      if (c !== undefined) out[k] = c;
+    }
+    return out;
+  }
+  function plainRevive(v) {
+    if (!v || typeof v !== 'object') return v;
+    if (v.__inf === 1) return Infinity;
+    if (v.__inf === -1) return -Infinity;
+    if (Array.isArray(v)) return v.map(plainRevive);
+    const out = {};
+    for (const k of Object.keys(v)) out[k] = plainRevive(v[k]);
+    return out;
+  }
+  function hasSavedRun() {
+    return !!(saveData.run && typeof saveData.run === 'object' &&
+      typeof saveData.run.euros === 'number');
+  }
+  function kamilCountNow() {
+    if (yard.kamils && yard.kamils.length) return yard.kamilCount();
+    return Array.isArray(saveData.kamils) ? saveData.kamils.length : 0;
+  }
+  function serializeRun() {
+    return plainClone({
+      v: 1, savedAt: Date.now(),
+      selectedDuration, elapsed, timeLeft, endlessElapsed,
+      euros, combo, bestCombo, totalPounces,
+      earningsByNpc: { ...earningsByNpc }, unlockedGoalIdx,
+      bonusIndex, nextBonusAt, bonusChampion,
+      tvRewardCooldown, eggsCarried, eggCooldown,
+      ciociVisitTimer, ciociVisitActive,
+      player: { ...player }, npcs, pranks, sweetsBowls,
+      treeLightsOff: !!global.GameMap.treeLightsOff,
+      studyLampOff: !!global.GameMap.studyLampOff,
+      roomKurdeLock: { ...roomKurdeLock },
+      cam: { x: cam.x, y: cam.y },
+      cooldowns: {
+        stepCooldown, sneakyCooldown, noiseRingCooldown, footprintCooldown,
+        babciAmbientCooldown, ciociCandyCooldown,
+        skyGrowlCd, skyWasNear, skyGrowlCount, lastPetVoiceAt, lastPetSoundAt,
+      },
+      lastPetCallAt, autoHide, boarScene, footprints,
+      pets: {
+        t: housePets.t, sky: housePets.sky, wed: housePets.wed,
+        fish: housePets.fish, airBubbles: housePets.airBubbles,
+        evePhase: housePets.evePhase, eveBoostT: housePets.eveBoostT,
+        fishBoostT: housePets.fishBoostT, callCd: housePets.callCd,
+      },
+      yard: yard.serializeState ? yard.serializeState() : null,
+      yardActive: !!yard.active,
+      mini: (miniGameActive && miniGames.currentId) ? {
+        id: miniGames.currentId, phase: miniGames.phase,
+        score: miniGames.score, timeLeft: miniGames.timeLeft,
+        eggCaught: miniGames.eggCaught || 0,
+      } : null,
+      kamils: yard.kamilFoundIds ? [...yard.kamilFoundIds]
+        : (Array.isArray(saveData.kamils) ? [...saveData.kamils] : []),
+      hasSword: !!(yard.hasSword || saveData.hasSword),
+    });
+  }
+  function saveRun() {
+    if (gameState !== 'playing' && gameState !== 'paused') return false;
+    try {
+      saveData.run = serializeRun();
+      saveData.kamils = saveData.run.kamils;
+      if (saveData.run.hasSword) saveData.hasSword = true;
+      storeSave();
+      return true;
+    } catch (e) { return false; }
+  }
+  let newGameArmUntil = 0, reloadArmUntil = 0, restartArmUntil = 0;
+  // v2.0.46: anything a fresh start would erase? Drives the
+  // NEW GAME label + two-tap confirm even when no run is saved
+  // (finished round, but Kamils/record/sword still on file).
+  function hasProgressToErase() {
+    return hasSavedRun() || kamilCountNow() > 0 || !!saveData.best ||
+      !!saveData.lastResult || !!saveData.hasSword || !!saveData.kamilReward;
+  }
+  function refreshSaveUI() {
+    const run = hasSavedRun() ? saveData.run : null;
+    if (btnContinue) {
+      btnContinue.classList.toggle('hidden', !run);
+      if (run && continueSubEl) {
+        const where = run.yardActive ? '🌲 outside' : '🏠 at home';
+        const clock = !run.selectedDuration ? '∞ endless'
+          : '⏱ ' + Math.floor(Math.max(0, run.timeLeft || 0) / 60) + ':' +
+            String(Math.floor(Math.max(0, run.timeLeft || 0) % 60)).padStart(2, '0') + ' left';
+        continueSubEl.textContent = '€' + run.euros + ' • ' + where + ' • ' + clock;
+      }
+    }
+    if (btnPlay && playLabelEl) {
+      const progress = hasProgressToErase();
+      const armed = progress && Date.now() < newGameArmUntil;
+      btnPlay.classList.toggle('new-game-btn', !!run);
+      btnPlay.classList.toggle('confirm-btn', !!armed);
+      playLabelEl.textContent = armed
+        ? '⚠️ SURE? NEW GAME ERASES EVERYTHING — TAP AGAIN'
+        : progress ? '✨ NEW GAME' : 'PLAY NOW!';
+      const spark = document.getElementById('play-sparkle');
+      if (spark) spark.classList.toggle('hidden', progress);
+    }
+    if (btnRestartPause) {
+      const armed = Date.now() < restartArmUntil;
+      btnRestartPause.classList.toggle('confirm-btn', armed);
+      btnRestartPause.textContent = armed
+        ? '⚠️ SURE? ERASE EVERYTHING — TAP AGAIN'
+        : 'RESTART ROUND ↻';
+    }
+    if (btnReloadPause) {
+      const armed = Date.now() < reloadArmUntil;
+      btnReloadPause.classList.toggle('confirm-btn', armed);
+      btnReloadPause.textContent = armed
+        ? '⚠️ SURE? ERASE EVERYTHING — TAP AGAIN'
+        : '↻ RELOAD — RESET EVERYTHING';
+    }
+    const pauseEl = document.getElementById('pause-progress');
+    if (pauseEl) {
+      const parts = ['💶 €' + euros, '🕵️ Hidden Kamils: ' + kamilCountNow() + '/10'];
+      if (saveData.best) parts.push('🏆 Best: €' + saveData.best.euros);
+      pauseEl.textContent = parts.join(' • ');
+    }
+  }
+  function restoreRun() {
+    if (!hasSavedRun()) return false;
+    const run = plainRevive(saveData.run);
+    // Collection state first, so the fresh base round is built with
+    // the right Kamils/sword, then the saved world goes over it.
+    yard.kamilSavedIds = Array.isArray(run.kamils) ? run.kamils
+      : (Array.isArray(saveData.kamils) ? saveData.kamils : []);
+    yard.rememberedSword = !!(run.hasSword || saveData.hasSword);
+    if (typeof run.selectedDuration === 'number') {
+      selectedDuration = run.selectedDuration;
+      saveData.duration = selectedDuration;
+      document.querySelectorAll('.dur-btn').forEach((b) =>
+        b.classList.toggle('active', Number(b.getAttribute('data-seconds')) === selectedDuration));
+    }
+    resetRound();
+    const num = (v, d) => (typeof v === 'number' && !Number.isNaN(v) ? v : d);
+    elapsed = num(run.elapsed, 0);
+    endlessElapsed = num(run.endlessElapsed, 0);
+    timeLeft = selectedDuration === 0 ? Infinity : num(run.timeLeft, selectedDuration);
+    euros = num(run.euros, 0); combo = num(run.combo, 0);
+    bestCombo = num(run.bestCombo, 0); totalPounces = num(run.totalPounces, 0);
+    if (run.earningsByNpc) for (const k of Object.keys(earningsByNpc))
+      earningsByNpc[k] = num(run.earningsByNpc[k], 0);
+    unlockedGoalIdx = num(run.unlockedGoalIdx, -1);
+    bonusIndex = num(run.bonusIndex, 0);
+    nextBonusAt = (typeof run.nextBonusAt === 'number') ? run.nextBonusAt : MINIGAME_THRESHOLDS[0];
+    bonusChampion = !!run.bonusChampion;
+    tvRewardCooldown = num(run.tvRewardCooldown, 0);
+    eggsCarried = num(run.eggsCarried, 0); eggCooldown = num(run.eggCooldown, 0);
+    ciociVisitTimer = num(run.ciociVisitTimer, 120);
+    ciociVisitActive = !!run.ciociVisitActive;
+    if (run.player) Object.assign(player, run.player);
+    if (Array.isArray(run.npcs)) for (const saved of run.npcs) {
+      const npc = npcs.find((n) => n.id === saved.id);
+      if (npc) Object.assign(npc, saved);
+    }
+    if (Array.isArray(run.pranks)) for (const saved of run.pranks) {
+      const pr = pranks.find((x) => x.id === saved.id);
+      if (pr) Object.assign(pr, saved);
+    }
+    if (Array.isArray(run.sweetsBowls)) for (const saved of run.sweetsBowls) {
+      const bowl = sweetsBowls.find((x) => x.id === saved.id);
+      if (bowl) Object.assign(bowl, saved);
+    }
+    global.GameMap.treeLightsOff = !!run.treeLightsOff;
+    global.GameMap.studyLampOff = !!run.studyLampOff;
+    for (const k of Object.keys(roomKurdeLock)) delete roomKurdeLock[k];
+    if (run.roomKurdeLock) Object.assign(roomKurdeLock, run.roomKurdeLock);
+    if (run.cam) { cam.x = num(run.cam.x, cam.x); cam.y = num(run.cam.y, cam.y); }
+    if (run.cooldowns) {
+      const c = run.cooldowns;
+      stepCooldown = num(c.stepCooldown, 0); sneakyCooldown = num(c.sneakyCooldown, 0);
+      noiseRingCooldown = num(c.noiseRingCooldown, 0);
+      footprintCooldown = num(c.footprintCooldown, 0);
+      babciAmbientCooldown = num(c.babciAmbientCooldown, 24);
+      ciociCandyCooldown = num(c.ciociCandyCooldown, 26);
+      skyGrowlCd = num(c.skyGrowlCd, 0); skyWasNear = !!c.skyWasNear;
+      skyGrowlCount = num(c.skyGrowlCount, 0);
+      lastPetVoiceAt = num(c.lastPetVoiceAt, 0); lastPetSoundAt = num(c.lastPetSoundAt, 0);
+    }
+    lastPetCallAt = run.lastPetCallAt || {};
+    autoHide = run.autoHide || null;
+    boarScene = run.boarScene || null;
+    footprints = Array.isArray(run.footprints) ? run.footprints : [];
+    if (run.pets) {
+      housePets.t = num(run.pets.t, 0);
+      if (run.pets.sky) Object.assign(housePets.sky, run.pets.sky);
+      if (run.pets.wed) Object.assign(housePets.wed, run.pets.wed);
+      if (Array.isArray(run.pets.fish)) housePets.fish = run.pets.fish;
+      if (Array.isArray(run.pets.airBubbles)) housePets.airBubbles = run.pets.airBubbles;
+      housePets.evePhase = num(run.pets.evePhase, 0);
+      housePets.eveBoostT = num(run.pets.eveBoostT, 0);
+      housePets.fishBoostT = num(run.pets.fishBoostT, 0);
+      housePets.callCd = run.pets.callCd || {};
+    }
+    if (run.yard && yard.restoreState) yard.restoreState(run.yard);
+    yard.eggsCarried = eggsCarried; yard.eggCd = eggCooldown;
+    miniGameActive = false;
+    setScreen('playing');
+    resizeCanvas();
+    updateHudUI();
+    // A mini-game that was open when the game closed reopens with
+    // its score and clock (fresh board, same progress).
+    if (run.mini && run.mini.id && run.mini.id !== 'tv_menu' &&
+        (run.mini.phase === 'intro' || run.mini.phase === 'playing')) {
+      miniGameActive = true;
+      miniGames.open(run.mini.id);
+      if (run.mini.phase === 'playing') {
+        miniGames.startPlay();
+        miniGames.score = num(run.mini.score, 0);
+        if (typeof run.mini.timeLeft === 'number' && run.mini.timeLeft > 0)
+          miniGames.timeLeft = run.mini.timeLeft;
+        if (run.mini.id === 'egg_catch') miniGames.eggCaught = num(run.mini.eggCaught, 0);
+      }
+    } else if (run.mini && run.mini.id === 'tv_menu') {
+      miniGameActive = true;
+      miniGames.openTvMenu();
+    }
+    showToast('▶ Welcome back! €' + euros + ' • 🕵️ Hidden Kamils: ' + kamilCountNow() + '/10');
+    saveRun();
+    refreshSaveUI();
+    return true;
+  }
+  // v2.0.46: ONE hard reset behind NEW GAME, RESTART ROUND and
+  // RELOAD, so no start-over path can leave anything behind.
+  // Erases every storage key the game owns (the save + the TV
+  // brick-game hi-scores), then zeroes all in-memory progress:
+  // saved run, Kamils + achievement, sword, record, last result.
+  // The yard copies (kamilSavedIds/kamilFoundIds/rememberedSword)
+  // MUST clear before resetRound() rebuilds the yard from them —
+  // that was the 2.0.45 bug: a new game still showed 9 Kamils.
+  // keepSettings keeps only round length + mute (menu choices);
+  // keepRecord keeps only the record + last result (PLAY AGAIN
+  // right after a finished round, where he just earned them).
+  function wipeProgress(opts) {
+    const keepSettings = !!(opts && opts.keepSettings);
+    const keepRecord = !!(opts && opts.keepRecord);
+    const keptDuration = selectedDuration;
+    const keptMuted = !!saveData.muted;
+    const keptBest = keepRecord ? saveData.best : null;
+    const keptResult = keepRecord ? saveData.lastResult : null;
+    try {
+      const ls = global.localStorage;
+      if (ls) {
+        const doomed = [];
+        for (let i = 0; i < ls.length; i++) {
+          const k = ls.key(i);
+          if (k && (k === SAVE_KEY || k.indexOf('nath_') === 0 || k.indexOf('nathaniel') === 0))
+            doomed.push(k);
+        }
+        doomed.forEach((k) => ls.removeItem(k));
+      }
+    } catch (e) { /* storage unavailable: in-memory reset still happens */ }
+    for (const k of Object.keys(saveData)) delete saveData[k];
+    saveData.endlessDefaultV41 = true; // defaults already applied, never re-migrate
+    saveData.duration = keepSettings ? keptDuration : 0;
+    if (keepSettings && keptMuted) saveData.muted = true;
+    if (keptBest) saveData.best = keptBest;
+    if (keptResult) saveData.lastResult = keptResult;
+    lastResult = keptResult || null;
+    selectedDuration = saveData.duration;
+    document.querySelectorAll('.dur-btn').forEach((b) =>
+      b.classList.toggle('active', Number(b.getAttribute('data-seconds')) === selectedDuration));
+    if (!keepSettings) {
+      if (audio.setMuted) audio.setMuted(false);
+      btnMute.textContent = '🔊';
+    }
+    yard.rememberedSword = false;
+    yard.hasSword = false;
+    yard.kamilSavedIds = []; yard.kamilFoundIds = [];
+    if (yard.kamils) yard.kamils.forEach((km) => { km.found = false; km.morphT = 0; });
+    yard.lastKamil = null;
+    newGameArmUntil = 0; reloadArmUntil = 0; restartArmUntil = 0;
+  }
+  function startNewGame() {
+    // v2.0.46: NEW GAME = brand-new game from absolute zero —
+    // Kamils 0/10, €0, house/yard/family/items rebuilt by
+    // resetRound, sword back on the snow, record/hi-scores gone,
+    // storage rewritten clean by the fresh saveRun below.
+    wipeProgress({ keepSettings: true });
+    resetRound();
+    setScreen('playing');
+    audio.startMusic();
+    showToast('✨ New game! 🕵️ Hidden Kamils: 0/10');
+    saveRun();
+    refreshBestLines();
+  }
+  function wipeEverything() {
+    // RELOAD: same hard reset, settings included, back to the
+    // menu with storage left completely clean — the next game
+    // writes a brand-new save from zero.
+    wipeProgress();
+    resetRound();
+    setScreen('menu');
+    refreshBestLines();
+    showToast('↻ Everything reset — brand new game! 🎄');
   }
 
   // ==================== COVER HELPERS ====================
@@ -812,6 +1439,7 @@
   }
 
   function toggleCoverAction() {
+    if (yard.active) return; // v2.0.26: no hiding outdoors (Shift/H must not act on stale house state)
     if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return;
     audio.unlock();
     const status = getHideStatus();
@@ -822,6 +1450,240 @@
       enterCover(status.cover);
       maybePlaySneakyLine(false);
     }
+  }
+
+  // v2.0.28: tap a hiding spot. Nobody watching -> Nathaniel hides
+  // there; from far away he tiptoes to it by himself first. If an
+  // adult can see him, he refuses with a message instead.
+  function coverAtPoint(wx, wy) {
+    let best = null, bd = 1e9;
+    for (const c of global.GameMap.COVER_FURNITURE) {
+      const inRect = wx > c.x - 22 && wx < c.x + c.w + 22 && wy > c.y - 30 && wy < c.y + c.h + 34;
+      const d = Math.min(Math.hypot(wx - c.hideX, wy - c.hideY),
+        Math.hypot(wx - c.peekX, wy - c.peekY), Math.hypot(wx - c.exitX, wy - c.exitY));
+      if ((inRect || d < 62) && d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  function cantHideMessage() {
+    player.bubbleText = "They're watching! I can't hide! 👀";
+    player.bubbleTimer = 2.4;
+    player.bubbleStyle = 'normal';
+    showToast("👀 They're watching — can't hide!");
+    updateHudUI();
+  }
+  function tapCover(cover) {
+    if (!cover || yard.active || gameState !== 'playing' || boarScene) return false;
+    if (player.hidingCoverId === cover.id) { exitCover(); return true; }
+    if (player.hidingCoverId) exitCover();
+    if (getPlayerSpottedBy()) { autoHide = null; cantHideMessage(); return false; }
+    const near = Math.hypot(player.x - cover.exitX, player.y - cover.exitY) < 104 ||
+      Math.hypot(player.x - cover.hideX, player.y - cover.hideY) < 104;
+    if (near) {
+      autoHide = null;
+      enterCover(cover);
+      maybePlaySneakyLine(false);
+      updateHudUI();
+      return true;
+    }
+    const path = global.GameMap.findPath(player.x, player.y, cover.exitX, cover.exitY);
+    if (!path || !path.length) {
+      player.bubbleText = "Can't get there! 🛋️";
+      player.bubbleTimer = 2.0;
+      return true;
+    }
+    autoHide = { coverId: cover.id, path: path.slice(), t: 0, stuckT: 0, lastX: player.x, lastY: player.y };
+    player.tiptoeToggle = true;
+    player.isTiptoe = true;
+    player.bubbleText = 'Sneaking... 👣';
+    player.bubbleTimer = 1.6;
+    player.bubbleStyle = 'normal';
+    updateHudUI();
+    return true;
+  }
+  function updateAutoHide(dt) {
+    if (!autoHide) return false;
+    const cover = global.GameMap.getCoverById(autoHide.coverId);
+    if (!cover || player.hidingCoverId || yard.active) { autoHide = null; return false; }
+    const held = getHeldDirection();
+    if (Math.hypot(held.dx, held.dy) > 0.35) { autoHide = null; return false; } // player takes over
+    if (getPlayerSpottedBy()) { autoHide = null; cantHideMessage(); return true; }
+    autoHide.t += dt;
+    if (autoHide.t > 25) { autoHide = null; return false; }
+    player.isTiptoe = true;
+    player.tiptoeToggle = true;
+    while (autoHide.path.length &&
+           Math.hypot(autoHide.path[0].x - player.x, autoHide.path[0].y - player.y) < 14) autoHide.path.shift();
+    const wp = autoHide.path[0] || { x: cover.exitX, y: cover.exitY };
+    const dx = wp.x - player.x, dy = wp.y - player.y, d = Math.hypot(dx, dy);
+    const arrived = Math.hypot(player.x - cover.exitX, player.y - cover.exitY) < 30 || d < 10;
+    if (arrived) {
+      autoHide = null;
+      if (getPlayerSpottedBy()) { cantHideMessage(); return true; }
+      enterCover(cover);
+      maybePlaySneakyLine(false);
+      updateHudUI();
+      return true;
+    }
+    const speed = 122; // tiptoe pace the whole way
+    const res = global.GameMap.resolveMovement(player.x, player.y, dx / d * speed * dt, dy / d * speed * dt, player.r);
+    const moved = Math.hypot(res.x - player.x, res.y - player.y);
+    player.x = res.x; player.y = res.y;
+    player.facing = Math.atan2(dy, dx);
+    player.walkPhase += dt * 7.5;
+    if (moved < speed * dt * 0.25) {
+      autoHide.stuckT += dt;
+      if (autoHide.stuckT > 0.8) {
+        const path = global.GameMap.findPath(player.x, player.y, cover.exitX, cover.exitY);
+        if (path && path.length) { autoHide.path = path.slice(); autoHide.stuckT = 0; }
+        else { autoHide = null; player.bubbleText = "Can't get there! 🛋️"; player.bubbleTimer = 2.0; }
+      }
+    } else autoHide.stuckT = 0;
+    return true;
+  }
+
+  // v2.0.28: hallway scene — Nathaniel drags the boar in on the
+  // sled, Daddy comes over, four recorded lines, €5.
+  const BOAR_SCENE_LINES = [
+    { at: 0.5, voice: 'daddy_boar1', text: 'What have you got there, Nathaniel?' },
+    { at: 2.2, voice: 'daddy_boar2', text: 'A boar?! On a sled?!' },
+    { at: 3.9, voice: 'daddy_boar3', text: 'Ha! Five euros, you earned it!', pay: true },
+    { at: 5.7, voice: 'daddy_boar4', text: 'Good job, son!' },
+  ];
+  function startBoarScene() {
+    const daddy = npcs.find((n) => n.id === 'daddy');
+    resetInputState();
+    autoHide = null;
+    player.hidingCoverId = null;
+    player.x = 600; player.y = 150; player.facing = Math.PI / 2;
+    player.bubbleText = 'Daddy! Look! 🐗🛷';
+    player.bubbleTimer = 2.2;
+    player.bubbleStyle = 'euro';
+    if (daddy) {
+      // v2.0.29: Daddy is RIGHT THERE at the hallway entrance, beside
+      // Nathaniel and the sled — he does not call out from another
+      // room or walk in from one.
+      daddy.x = 682; daddy.y = 140; daddy.route = []; daddy.busyTimer = 0;
+      daddy.facing = Math.atan2(150 - 140, 600 - 682);
+      daddy.isWorking = false; daddy.kurdeTimer = 0; daddy.fixingPrankId = null;
+      daddy.bubbleText = ''; daddy.bubbleTimer = 0;
+    }
+    if (audio.stopSpeaker) audio.stopSpeaker('daddy'); // no leftover line over the scene
+    if (audio._loadVoiceBuffer) for (const l of BOAR_SCENE_LINES) audio._loadVoiceBuffer(l.voice);
+    boarScene = { t: 0, step: 0, paid: false, sledX: 600, sledY: 104, done: false,
+      waitingKey: null, waitUntil: 0, gapT: 0.45 }; // v2.0.29 sequential lines
+    cam.x = 665; cam.y = 165;
+    resizeCanvas();
+    updateHudUI();
+    return true;
+  }
+  function updateBoarScene(dt) {
+    if (!boarScene) return false;
+    boarScene.t += dt;
+    const daddy = npcs.find((n) => n.id === 'daddy');
+    if (daddy) {
+      // v2.0.29: he stays at the entrance beside Nathaniel and the
+      // sled for the whole scene, looking at them.
+      daddy.x = 682; daddy.y = 140; daddy.route = [];
+      daddy.facing = Math.atan2(player.y - daddy.y, player.x - daddy.x);
+      if (daddy.bubbleTimer > 0) daddy.bubbleTimer -= dt;
+    }
+    if (player.bubbleTimer > 0) player.bubbleTimer -= dt;
+    // v2.0.29 SEQUENTIAL lines: the next daddy_boar clip starts only
+    // after the previous one has actually finished (plus a short
+    // breath), never on a fixed timer — so lines cannot overlap,
+    // cut each other off or stutter through the same-speaker fade.
+    if (boarScene.waitingKey) {
+      const stillTalking = audio.isVoicePlaying
+        ? audio.isVoicePlaying(boarScene.waitingKey)
+        : boarScene.t < boarScene.waitUntil;
+      // safety cap: a clip that failed to load must never freeze the scene
+      if ((!stillTalking && boarScene.t >= boarScene.waitUntil) ||
+          boarScene.t >= boarScene.waitUntil + 5) {
+        boarScene.waitingKey = null;
+        boarScene.gapT = boarScene.step >= BOAR_SCENE_LINES.length ? 0.9 : 0.35;
+      }
+    } else if (boarScene.step < BOAR_SCENE_LINES.length) {
+      boarScene.gapT -= dt;
+      if (boarScene.gapT <= 0) {
+        const line = BOAR_SCENE_LINES[boarScene.step++];
+        if (daddy) {
+          daddy.bubbleText = line.text;
+          daddy.bubbleTimer = 12; // stays up until the next line replaces it
+          daddy.bubbleStyle = 'normal';
+        }
+        const started = speakNpc(daddy, line.voice, true, true); // v2.0.33 live volume
+        boarScene.waitingKey = line.voice;
+        // floor so a failed/muted clip still gets its moment; the
+        // real clip end (isVoicePlaying) is what normally gates us
+        boarScene.waitUntil = boarScene.t + (started ? 0.9 : 1.7);
+        if (line.pay && !boarScene.paid) {
+          boarScene.paid = true;
+          euros += 5;
+          earningsByNpc.daddy += 5;
+          audio.sfxCoin(true);
+          spawnFloatingText(player.x, player.y - 44, '+€5 🐗🛷', '#5be37d');
+          spawnBurst(player.x, player.y - 10, '#ffe866', 18);
+          showToast('🐗🛷 Daddy pays €5 for the boar!');
+          updateHudUI();
+          checkMiniGameUnlocks();
+        }
+      }
+    } else {
+      boarScene.gapT -= dt;
+    }
+    cam.x += (665 - cam.x) * Math.min(1, dt * 5);
+    cam.y += (165 - cam.y) * Math.min(1, dt * 5);
+    if (boarScene.step >= BOAR_SCENE_LINES.length && !boarScene.waitingKey &&
+        boarScene.gapT <= 0 && !boarScene.done) {
+      boarScene.done = true;
+      boarScene = null;
+      // v2.0.41: sled lands parked in the safe playground spot,
+      // never left blocking the house entrance.
+      if (yard.parkYardSled) yard.parkYardSled();
+      else if (yard.yardSled) { yard.yardSled.state = 'gone'; yard.yardSled.boarId = null; }
+      yard.boarQuestDone = true;
+      yard.boarSledDeliveries = (yard.boarSledDeliveries || 0) + 1;
+      yard.downBoarId = null;
+      const loaded = (yard.boars || []).find((b) => b.loaded);
+      if (loaded) { loaded.loaded = false; loaded.down = false; loaded.alive = false; loaded.respawn = 10; }
+      player.bubbleText = '€5! 🐗💶';
+      player.bubbleTimer = 2.2;
+      player.bubbleStyle = 'euro';
+      if (daddy) advanceNpcItinerary(daddy, false);
+      updateHudUI();
+    }
+    return true;
+  }
+  function drawBoarSceneSled() {
+    if (!boarScene) return;
+    const x = boarScene.sledX, y = boarScene.sledY;
+    ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y + 24);
+    ctx.quadraticCurveTo(x + 8, y + 36, player.x, player.y + 2); ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(x + 2, y + 18, 34, 8, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 2);
+    ctx.strokeStyle = '#8a5a2e'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(-30, side * 14); ctx.lineTo(24, side * 14);
+      ctx.quadraticCurveTo(36, side * 14, 38, side * 7); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#b3541e';
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(-28, -16, 56, 32, 6); ctx.fill(); }
+    else ctx.fillRect(-28, -16, 56, 32);
+    ctx.fillStyle = '#d98a4b';
+    for (let i = -2; i <= 2; i++) ctx.fillRect(-26, i * 7 - 2, 52, 4);
+    ctx.restore();
+    ctx.save(); ctx.translate(x, y - 6); ctx.rotate(Math.PI / 2);
+    // v2.0.29: on his side ON the sled in the hallway too
+    if (global.Animals && global.Animals.drawDownBoar)
+      global.Animals.drawDownBoar(ctx, { dir: 'right', t: elapsed, scale: 0.92 });
+    ctx.restore();
+    ctx.fillStyle = '#ffe866'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('💫', x + Math.sin(elapsed * 3) * 8, y - 34);
   }
 
   // ==================== STRICT DIRECTIONAL STEALTH CHECKS ====================
@@ -864,55 +1726,143 @@
   }
 
   // ==================== POUNCE / BOO LOGIC ====================
+  // v2.0.31: ONE rule set for the POUNCE button AND for tapping an
+  // adult on the canvas — tap does exactly what the button does, on
+  // exactly the adult under the finger. Rules: Daddy/Mummy can only
+  // be caught on "kurde" while Nathaniel is hidden, in the same
+  // room; Cioci/Babci Boo only strictly from behind (canBooNpc);
+  // Cioci caught eating sweets as before. Outside that window a tap
+  // on an adult is a harmless no-op (see tapAdultAt).
+  function pounceTargetForNpc(npc) {
+    if (!npc || npc.pounceCooldown > 0) return null;
+    const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
+
+    // 0. CATCH CIOCI EATING SWEETS (+€5 BONUS — from ANY angle!)
+    if (npc.id === 'cioci' && npc.eatingSweetsTimer > 0 && dist <= 150) {
+      return { npc, mode: 'catch_cioci_sweets', score: 500 };
+    }
+
+    // 1. Daddy / Anika during the "! KURDE !" window — only while
+    // Nathaniel is hidden and only in the same room.
+    const sameRoomAsNpc = global.GameMap.getRoomAt(player.x, player.y) === global.GameMap.getRoomAt(npc.x, npc.y);
+    if (npc.canCurse && npc.kurdeTimer > 0 && player.hidingCoverId && sameRoomAsNpc) {
+      return { npc, mode: 'kurde', score: 300 - dist * 0.15 };
+    }
+
+    // 2. STRICT Back-Only BOO! for Cioci & Babci!
+    if (canBooNpc(npc)) {
+      return { npc, mode: 'boo', score: 200 - dist * 0.3 };
+    }
+    return null;
+  }
+
   function findPounceTarget() {
     let best = null;
-    let bestScore = -1;
-
     for (const npc of npcs) {
-      if (npc.pounceCooldown > 0) continue;
-      const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
-
-      // 0. CATCH CIOCI EATING SWEETS (+€5 BONUS — from ANY angle!)
-      if (npc.id === 'cioci' && npc.eatingSweetsTimer > 0 && dist <= 150) {
-        bestScore = 500;
-        best = { npc, mode: 'catch_cioci_sweets' };
-        continue;
-      }
-
-      // 1. Daddy / Anika during active "! KURDE !" window — ANYWHERE in the same room (or close LOS)!
-      const sameRoomAsNpc = global.GameMap.getRoomAt(player.x, player.y) === global.GameMap.getRoomAt(npc.x, npc.y);
-      if (npc.kurdeTimer > 0 && (sameRoomAsNpc || (dist <= 225 && global.GameMap.hasLineOfSight(player.x, player.y, npc.x, npc.y)))) {
-        const score = 300 - dist * 0.15;
-        if (score > bestScore) {
-          bestScore = score;
-          best = { npc, mode: 'kurde' };
-        }
-        continue;
-      }
-
-      // 2. STRICT Back-Only BOO! for Cioci & Babci!
-      if (canBooNpc(npc)) {
-        const score = 200 - dist * 0.3;
-        if (score > bestScore) {
-          bestScore = score;
-          best = { npc, mode: 'boo' };
-        }
-      }
+      const cand = pounceTargetForNpc(npc);
+      if (cand && (!best || cand.score > best.score)) best = cand;
     }
     return best;
   }
 
-  function triggerPounce() {
-    if (yard.active) { yard.doSlash(); return; }
-    if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return;
+  // v2.0.31: which adult is under the tap? Generous ellipse over the
+  // sprite + name tag, nearest centre wins when adults overlap.
+  // v2.0.38: ellipse grown (46x58 -> 64x78, centre a touch higher)
+  // after S25 play showed a kid's finger landing beside the sprite
+  // or above the name tag missed the adult entirely — same generous
+  // radius the yard girls/Remek tap already uses (64).
+  function adultAtPoint(wx, wy) {
+    let best = null, bestQ = 1;
+    for (const npc of npcs) {
+      const dx = (wx - npc.x) / 64;
+      const dy = (wy - (npc.y - 10)) / 78;
+      const q = dx * dx + dy * dy;
+      if (q <= 1 && q < bestQ) { bestQ = q; best = npc; }
+    }
+    return best;
+  }
+
+  // v2.0.38: a tap on an adult outside the action window used to be
+  // a silent no-op, so on the phone it read as "tapping people in
+  // the house does nothing". The rules are unchanged (no euro, no
+  // hop out of cover), but the tap now answers with a short hint
+  // over the adult saying what is missing. One hint per adult per
+  // 0.9 s so mashing does not stack floating texts.
+  const lastAdultTapHintAt = {};
+  let lastAdultTapHint = null; // v2.0.38 QA
+  function adultTapHint(npc) {
+    const now = performance.now();
+    if (lastAdultTapHintAt[npc.id] && now - lastAdultTapHintAt[npc.id] < 900) return;
+    lastAdultTapHintAt[npc.id] = now;
+    const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
+    let text;
+    if (npc.pounceCooldown > 0) text = 'Just got one! 💶';
+    else if (npc.canCurse) { // Daddy / Mummy: kurde + hidden + same room
+      if (npc.kurdeTimer > 0) text = player.hidingCoverId ? 'Same room! 🤫' : 'Hide first! 🛋️🤫';
+      else text = 'Wait for kurde… 🤫';
+    } else if (npc.id === 'cioci' && npc.eatingSweetsTimer > 0) {
+      text = 'Get closer! 🍬';
+    } else if (player.hidingCoverId) text = 'Come out — sneak behind! 🤫';
+    else if (dist > 130) text = 'Get closer, then BOO! 🤫';
+    else text = 'Sneak behind her! 🤫';
+    lastAdultTapHint = { npcId: npc.id, text };
+    spawnFloatingText(npc.x, npc.y - 88, text, '#ffe680');
+  }
+
+  // v2.0.38: nearest indoor adult for the purple context button
+  // (same pill as TALK TO OLIVIA! / TALK TO UNCLE REMEK!). An adult
+  // in the action window (kurde catch / Boo / Cioci sweets) is
+  // offered first, from any distance the rules allow; otherwise
+  // the nearest adult in the same room within reach. Pressing the
+  // button runs tapAdultAt on that adult — exactly the canvas tap,
+  // no second interaction path to drift out of sync.
+  const ADULT_BUTTON_LABEL = { daddy: 'DADDY', anika: 'MUMMY', cioci: 'CIOCI', babci: 'BABCI' };
+  function nearAdultForButton() {
+    if (yard.active || gameState !== 'playing' || miniGameActive || boarScene) return null;
+    const win = findPounceTarget();
+    if (win) return { npc: win.npc, window: true, mode: win.mode, dist: Math.hypot(win.npc.x - player.x, win.npc.y - player.y) };
+    if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null;
+    const pRoom = global.GameMap.getRoomAt(player.x, player.y);
+    let best = null, bestD = 150;
+    for (const npc of npcs) {
+      if (global.GameMap.getRoomAt(npc.x, npc.y) !== pRoom) continue;
+      const d = Math.hypot(npc.x - player.x, npc.y - player.y);
+      if (d < bestD) { bestD = d; best = npc; }
+    }
+    return best ? { npc: best, window: false, mode: null, dist: bestD } : null;
+  }
+
+  // v2.0.31: tap an adult = press POUNCE on that adult. In the
+  // action window it catches/boos exactly like the button; outside
+  // the window it does nothing harmful — no hop out of cover, no
+  // fall-through to the hiding spot or pet behind them — but since
+  // v2.0.38 it answers with a hint (adultTapHint) instead of silence.
+  function tapAdultAt(wx, wy) {
+    if (yard.active || gameState !== 'playing' || miniGameActive || boarScene) return false;
+    const npc = adultAtPoint(wx, wy);
+    if (!npc) return false;
+    if (npc.id === 'babci' && tryDeliverEggs()) return true; // v2.0.33 tap = hand over eggs
+    if (pounceTargetForNpc(npc)) triggerPounce(npc.id);
+    else adultTapHint(npc); // v2.0.38 tap always answers
+    return true;
+  }
+
+  function triggerPounce(forcedNpcId) {
+    if (yard.active) { if (!forcedNpcId) yard.doSlash(); return false; }
+    if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return false;
     audio.unlock();
 
-    const target = findPounceTarget();
+    // v2.0.31: a tap on an adult forces that adult; if they are not
+    // in the action window right now, nothing happens at all.
+    const target = forcedNpcId
+      ? pounceTargetForNpc(npcs.find((n) => n.id === forcedNpcId))
+      : findPounceTarget();
     if (!target) {
+      if (forcedNpcId) return false;
       if (npcs.some((n) => n.kurdeTimer > 0)) {
         spawnFloatingText(player.x, player.y - 50, 'Too far! Get closer!', '#ffcf4a');
         showToast('🏃 Too far! Get closer!');
-        return;
+        return false;
       }
       if (player.hidingCoverId) exitCover();
       audio.sfxPounce();
@@ -922,7 +1872,7 @@
       player.pounceStartY = player.y;
       player.pounceTargetX = player.x + Math.cos(player.facing) * 26;
       player.pounceTargetY = player.y + Math.sin(player.facing) * 26;
-      return;
+      return false;
     }
 
     const { npc, mode } = target;
@@ -989,7 +1939,7 @@
       npc.bubbleTimer = 3.8;
       npc.bubbleStyle = 'kurde';
       audio.sfxCoin(true);
-      audio.speak('cioci_caught_sweets', true, null, getSpeakerVolume(npc));
+      speakNpc(npc, 'cioci_caught_sweets', true);
       showToast('🍬 CAUGHT CIOCI EATING CANDY! +€5 BONUS! 💶');
       spawnFloatingText(npc.x, npc.y - 44, '+€5 CANDY CATCH! 🍬', '#ffe866');
       spawnBurst(npc.x, npc.y - 10, '#ffe866', 24);
@@ -1013,13 +1963,13 @@
         npc.bubbleTimer = 2.2;
         npc.bubbleStyle = 'normal';
         setTimeout(() => {
-          if (gameState === 'playing') audio.speak('babci_scared', false, null, getSpeakerVolume(npc));
+          if (gameState === 'playing') speakNpc(npc, 'babci_scared', false);
         }, 550);
         setTimeout(() => {
           if (gameState === 'playing') {
             npc.bubbleText = react.text;
             npc.bubbleTimer = 2.8;
-            audio.speak(react.voice, false, null, getSpeakerVolume(npc));
+            speakNpc(npc, react.voice, false);
           }
         }, 2100);
       } else {
@@ -1033,7 +1983,7 @@
         npc.bubbleTimer = 3.2;
         npc.bubbleStyle = 'normal';
         setTimeout(() => {
-          if (gameState === 'playing') audio.speak(rep.voice, false, null, getSpeakerVolume(npc));
+          if (gameState === 'playing') speakNpc(npc, rep.voice, false);
         }, 900);
       }
     }
@@ -1072,6 +2022,7 @@
 
     checkMiniGameUnlocks();
     updateHudUI();
+    return true;
   }
 
   function checkMiniGameUnlocks() {
@@ -1175,12 +2126,12 @@
         witness.bubbleText = pick.text;
         witness.bubbleTimer = 2.6;
         witness.bubbleStyle = 'kurde';
-        audio.speak(pick.voice, true, null, getSpeakerVolume(witness));
+        speakNpc(witness, pick.voice, true);
       } else {
         witness.bubbleText = pickVariant('giveback:' + witness.id, GIVEBACK_LINES[witness.id] || GIVEBACK_LINES.cioci);
         witness.bubbleTimer = 2.6;
         witness.bubbleStyle = 'kurde';
-        audio.speak(witness.id + '_giveback', true, null, getSpeakerVolume(witness));
+        speakNpc(witness, witness.id + '_giveback', true);
       }
       witness.spotCooldown = 4.5;
       witness.spotSpeechCooldown = 18.0;
@@ -1277,20 +2228,59 @@
     else if (id === 'fish' && audio.sfxFishBloop) audio.sfxFishBloop({ volume: 1, delay: 0.45 });
   }
 
+  // v2.0.28: tap a house animal — Nathaniel calls it in his recorded
+  // voice; Sky comes, Wednesday ignores him, Eve/fish react in place.
+  function callHousePet(id) {
+    if (!id) return false;
+    const now = performance.now();
+    if (lastPetCallAt[id] != null && now - lastPetCallAt[id] < 1500) return true;
+    lastPetCallAt[id] = now;
+    player.bubbleText = housePets.callLineFor(id);
+    player.bubbleTimer = 2.2;
+    player.bubbleStyle = 'normal';
+    const voice = housePets.callVoiceFor(id);
+    if (audio.playVoice) audio.playVoice(voice, { priority: true, recordedOnly: true });
+    else audio.speak(voice, true, null, 1.0, true);
+    playPetAnimalSound(id);
+    return true;
+  }
   function triggerContextualAction() {
     if (yard.active) { yard.doAction(); updateHudUI(); return; }
+    // v2.0.38: purple button by an indoor adult = the canvas tap on
+    // them. In the action window it beats every other context (the
+    // euro moment is brief); outside the window it is offered only
+    // when nothing else claims the button (see updateHudUI order).
+    const adultWin = nearAdultForButton();
+    if (adultWin && adultWin.window) {
+      tapAdultAt(adultWin.npc.x, adultWin.npc.y - 10);
+      updateHudUI();
+      return;
+    }
     if (findNearDoor()) return enterYard();
     const pet = housePets.nearest(player.x, player.y);
     if (pet && !findNearestSweetsBowl() && !findNearTv()) {
-      player.bubbleText = housePets.interact(pet.id);
-      player.bubbleTimer = 2.2;
-      playPetVoice(housePets.voiceFor(pet.id));
-      playPetAnimalSound(pet.id);
+      housePets.callAt(
+        pet.id === 'sky' ? housePets.sky.x : pet.id === 'wed' ? housePets.wed.x :
+        pet.id === 'eve' ? 96 : 1125,
+        pet.id === 'sky' ? housePets.sky.y : pet.id === 'wed' ? housePets.wed.y :
+        pet.id === 'eve' ? 946 : 883, player);
+      callHousePet(pet.id);
       return;
     }
     const bowl = findNearestSweetsBowl();
     if (bowl) return startStealingSweets(bowl.id);
     if (findNearTv()) return openTvMiniGame();
+    // v2.0.38: prank prop vs nearby adult — the nearer one owns the
+    // purple button (mirrors the updateHudUI order below).
+    const adultNear = nearAdultForButton();
+    const nearP = findNearestPrank();
+    const prankDist = nearP ? Math.hypot(nearP.x - player.x, nearP.y - player.y) : Infinity;
+    if (nearP && (!adultNear || prankDist <= adultNear.dist) && triggerPrank()) return true;
+    if (adultNear) {
+      tapAdultAt(adultNear.npc.x, adultNear.npc.y - 10);
+      updateHudUI();
+      return true;
+    }
     return triggerPrank();
   }
 
@@ -1391,7 +2381,7 @@
       parentWitness.bubbleText = pickVariant('mess:' + parentWitness.id, MESS_LINES[parentWitness.id]);
       parentWitness.bubbleTimer = 3.2;
       parentWitness.bubbleStyle = 'kurde';
-      audio.speak(isDaddy ? 'daddy_caught_mess' : 'anika_caught_mess', true, null, getSpeakerVolume(parentWitness));
+      speakNpc(parentWitness, isDaddy ? 'daddy_caught_mess' : 'anika_caught_mess', true);
       spawnFloatingText(player.x, player.y - 36, '-€1 CAUGHT MESSING UP!', '#ff4d6d');
       spawnBurst(player.x, player.y, '#ff4d6d', 16);
       showToast(`😤 ${isDaddy ? 'Daddy' : 'Mummy'} caught you making a mess! -€1`);
@@ -1433,7 +2423,7 @@
     npc.bubbleStyle = 'kurde';
 
     audio.sfxKurdeAlert();
-    audio.speak(line.voice, false, null, getSpeakerVolume(npc));
+    speakNpc(npc, line.voice, false);
   }
 
   // ==================== UI HELPERS ====================
@@ -1445,6 +2435,7 @@
 
   function updateHudUI() {
     euroCountEl.textContent = String(euros);
+    if (eggPillEl) eggPillEl.classList.toggle('hidden', eggsInBasket() < 20); // v2.0.33 basket hangs in the top corner until delivered
     if (combo >= 2) {
       comboBadgeEl.textContent = `x${combo}`;
       comboBadgeEl.classList.remove('hidden');
@@ -1507,10 +2498,17 @@
       const yAct = yard.active ? yard.getAction() : null;
       const nearDoorH = !yard.active && gameState === 'playing' && findNearDoor();
       const nearPet = !yard.active && gameState === 'playing' ? housePets.nearest(player.x, player.y) : null;
+      const nearAdult = !yard.active && gameState === 'playing' ? nearAdultForButton() : null; // v2.0.38
       if (yard.active) {
         btnPrank.classList.remove('sweets-mode', 'tv-mode');
         btnPrank.classList.toggle('hidden-prank', !yAct);
         if (yAct) { prankIconEl.textContent = yAct.icon; prankTextEl.textContent = yAct.text; }
+      } else if (nearAdult && nearAdult.window) {
+        // v2.0.38: action window open — the purple button is the tap
+        btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
+        prankIconEl.textContent = '💶';
+        prankTextEl.textContent = (nearAdult.mode === 'boo' ? 'BOO ' : 'CATCH ') +
+          ADULT_BUTTON_LABEL[nearAdult.npc.id] + '!';
       } else if (nearBowl) {
         btnPrank.classList.remove('hidden-prank', 'tv-mode');
         btnPrank.classList.add('sweets-mode');
@@ -1529,51 +2527,97 @@
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
         prankIconEl.textContent = nearPet.icon;
         prankTextEl.textContent = nearPet.text;
-      } else if (nearP) {
+      } else if (nearP && (!nearAdult ||
+          Math.hypot(nearP.x - player.x, nearP.y - player.y) <= nearAdult.dist)) {
+        // v2.0.38: nearer of prank prop / adult owns the button
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
         prankIconEl.textContent = nearP.icon;
         prankTextEl.textContent = nearP.id === 'tree_lights'
           ? (nearP.state === 'messed' ? 'TURN ON' : 'TURN OFF')
           : nearP.btnLabel;
+      } else if (nearAdult) {
+        // v2.0.38: by an indoor adult, like by the girls / Remek
+        btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
+        prankIconEl.textContent = '💬';
+        prankTextEl.textContent = 'TALK TO ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '!';
       } else {
         btnPrank.classList.add('hidden-prank');
         btnPrank.classList.remove('sweets-mode', 'tv-mode');
       }
     }
 
-  if (btnTiptoe) {
-      btnTiptoe.classList.toggle('active', player.tiptoeToggle);
-      btnTiptoe.setAttribute('aria-pressed', String(player.tiptoeToggle));
-      tiptoeSubEl.textContent = player.tiptoeToggle ? 'ON' : 'OFF';
+    // v2.0.26: button slots follow the place. Outdoors HIDE is
+    // meaningless (it sat there greyed-out "NO COVER"), so it is
+    // GONE outside and SNOWBALL/THROW takes its exact slot; TIPTOE
+    // is indoors-only too (it does nothing in the yard), so outside
+    // there is no dead/blocked button at all. Indoors TIPTOE and
+    // HIDE both come back as before.
+    if (btnTiptoe) {
+      btnTiptoe.classList.toggle('hidden', yard.active);
+      if (!yard.active) {
+        btnTiptoe.classList.toggle('active', player.tiptoeToggle);
+        btnTiptoe.setAttribute('aria-pressed', String(player.tiptoeToggle));
+        if (tiptoeEmojiEl) tiptoeEmojiEl.textContent = '👣';
+        if (tiptoeLabelEl) tiptoeLabelEl.textContent = 'TIPTOE';
+        tiptoeSubEl.textContent = player.tiptoeToggle ? 'ON' : 'OFF';
+      }
     }
 
-    const hideStatus = getHideStatus();
-    btnHide.disabled = !hideStatus.canAct;
-    btnHide.classList.toggle('locked', !hideStatus.canAct);
-    btnHide.classList.toggle('active', hideStatus.canAct);
-    btnHide.setAttribute('aria-pressed', String(hideStatus.mode === 'exit'));
-    if (hideStatus.mode === 'exit') {
-      hideEmojiEl.textContent = '👀';
-      hideLabelEl.textContent = 'PEEKING';
-      hideSubEl.textContent = 'TAP EXIT';
-    } else if (hideStatus.mode === 'can_hide' && hideStatus.cover) {
-      hideEmojiEl.textContent = hideStatus.cover.icon;
-      hideLabelEl.textContent = 'HIDE!';
-      hideSubEl.textContent = 'COVER';
-    } else if (hideStatus.mode === 'seen') {
-      hideEmojiEl.textContent = '👀';
-      hideLabelEl.textContent = 'SEEN!';
-      hideSubEl.textContent = "CAN'T HIDE";
+    if (yard.active) {
+      // SNOWBALL in the HIDE slot. On bare ice (rink / frozen pool)
+      // and on the gravel road/driveway (v2.0.31) scooping is
+      // blocked — greyed "NO SNOW" — but a ball scooped earlier
+      // still throws from there (THROW! stays live).
+      const snow = yard.snowballState ? yard.snowballState()
+        : { holding: !!yard.snowHeld, onIce: false, onGravel: false, noSnow: false, canScoop: !yard.snowHeld, canThrow: !!yard.snowHeld };
+      const noSnow = !snow.holding && !!(snow.noSnow || snow.onIce || snow.onGravel);
+      const playerDown = !!snow.down; // v2.0.31: lying/getting up — no actions
+      btnHide.classList.add('snowball-mode');
+      btnHide.disabled = noSnow || playerDown;
+      btnHide.classList.toggle('locked', noSnow || playerDown);
+      btnHide.classList.toggle('active', snow.holding);
+      btnHide.setAttribute('aria-pressed', String(snow.holding));
+      btnHide.setAttribute('aria-label', snow.holding ? 'Throw snowball'
+        : noSnow ? (snow.onGravel && !snow.onIce ? 'Snowball — no snow on the gravel road' : 'Snowball — no snow on the ice')
+        : 'Scoop a snowball');
+      hideEmojiEl.textContent = playerDown ? '💫' : noSnow ? (snow.onGravel && !snow.onIce ? '🛣️' : '⛸️') : '❄️';
+      hideLabelEl.textContent = playerDown ? 'OUCH!' : snow.holding ? 'THROW!' : 'SNOWBALL';
+      hideSubEl.textContent = playerDown ? 'GET UP…' : snow.holding ? 'TAP!' : noSnow ? 'NO SNOW' : 'SCOOP';
     } else {
-      hideEmojiEl.textContent = '🛋️';
-      hideLabelEl.textContent = 'HIDE';
-      hideSubEl.textContent = 'NO COVER';
+      btnHide.classList.remove('snowball-mode');
+      btnHide.setAttribute('aria-label', 'Hide behind cover');
+      const hideStatus = getHideStatus();
+      btnHide.disabled = !hideStatus.canAct;
+      btnHide.classList.toggle('locked', !hideStatus.canAct);
+      btnHide.classList.toggle('active', hideStatus.canAct);
+      btnHide.setAttribute('aria-pressed', String(hideStatus.mode === 'exit'));
+      if (hideStatus.mode === 'exit') {
+        hideEmojiEl.textContent = '👀';
+        hideLabelEl.textContent = 'PEEKING';
+        hideSubEl.textContent = 'TAP EXIT';
+      } else if (hideStatus.mode === 'can_hide' && hideStatus.cover) {
+        hideEmojiEl.textContent = hideStatus.cover.icon;
+        hideLabelEl.textContent = 'HIDE!';
+        hideSubEl.textContent = 'COVER';
+      } else if (hideStatus.mode === 'seen') {
+        hideEmojiEl.textContent = '👀';
+        hideLabelEl.textContent = 'SEEN!';
+        hideSubEl.textContent = "CAN'T HIDE";
+      } else {
+        hideEmojiEl.textContent = '🛋️';
+        hideLabelEl.textContent = 'HIDE';
+        hideSubEl.textContent = 'NO COVER';
+      }
     }
   }
 
   function setScreen(state) {
     if (state !== 'playing') resetInputState();
+    // v2.0.45: leaving play for pause/menu saves the exact game,
+    // so CONTINUE in the main menu always resumes where he is.
+    if ((state === 'paused' || state === 'menu') && gameState === 'playing') saveRun();
     gameState = state;
+    if (state === 'menu' || state === 'paused') refreshSaveUI();
     startScreen.classList.toggle('hidden', state !== 'menu');
     pauseScreen.classList.toggle('hidden', state !== 'paused');
     endScreen.classList.toggle('hidden', state !== 'ended');
@@ -1613,6 +2657,20 @@
       rewardsEl.appendChild(chip);
     }
 
+    // v2.0.39: record score + last result into browser storage
+    const isRecord = !saveData.best || euros > saveData.best.euros;
+    lastResult = { euros, stars, rank, combo: Math.max(1, bestCombo), pounces: totalPounces,
+      breakdown: { ...earningsByNpc }, isRecord, date: new Date().toISOString() };
+    saveData.lastResult = lastResult;
+    if (isRecord) saveData.best = { euros, stars, rank, combo: lastResult.combo,
+      pounces: totalPounces, date: lastResult.date };
+    delete saveData.run; // v2.0.45: round finished — no Continue into a finished round
+    storeSave();
+    refreshBestLines();
+    const endBestEl = document.getElementById('end-best');
+    if (endBestEl) endBestEl.textContent =
+      (isRecord ? '🏆 NEW RECORD! ' : '') + bestLineText();
+
     document.getElementById('bd-daddy').textContent = `€${earningsByNpc.daddy}`;
     document.getElementById('bd-anika').textContent = `€${earningsByNpc.anika}`;
     document.getElementById('bd-cioci').textContent = `€${earningsByNpc.cioci}`;
@@ -1633,6 +2691,42 @@
     }
   }
 
+  // v2.0.33: egg delivery on CONTACT with Babci at home. The
+  // basket count is kept in two places (here + yard, so the coop
+  // knows it is full); sync from whichever still holds the 20 so
+  // a desync can never eat the delivery. Checked every frame
+  // indoors, on tapping Babci, and the moment Nathaniel comes
+  // back inside — approaching her is enough, no button, +€3 at
+  // once, basket pill leaves the HUD corner, hens start resting.
+  function eggsInBasket() {
+    return Math.max(eggsCarried || 0, yard.eggsCarried || 0);
+  }
+  function tryDeliverEggs() {
+    if (gameState !== 'playing' || yard.active || boarScene || miniGameActive) return false;
+    if (eggsInBasket() < 20) return false;
+    eggsCarried = 20; yard.eggsCarried = 20; // resync both copies
+    const babci = npcs.find((n) => n.id === 'babci');
+    if (!babci) return false;
+    if (Math.hypot(babci.x - player.x, babci.y - player.y) > 96) return false;
+    eggsCarried = 0; yard.eggsCarried = 0;
+    eggCooldown = 180; yard.eggCd = 180;
+    euros += 3; earningsByNpc.babci += 3;
+    babci.facing = Math.atan2(player.y - babci.y, player.x - babci.x);
+    babci.bubbleText = 'Thank you for the eggs, kochanie! Here are three euros! 🥚💶';
+    babci.bubbleTimer = 5; babci.bubbleStyle = 'normal';
+    player.bubbleText = 'Eggs for Babci! 🥚';
+    player.bubbleTimer = 2;
+    // v2.0.34: dedicated three-euro egg line, not babci_react_1
+    speakNpc(babci, 'babci_eggs_3euro', true, true);
+    audio.sfxCoin(true);
+    spawnFloatingText(player.x, player.y - 44, '+€3 🥚', '#5be37d');
+    spawnBurst(player.x, player.y - 10, '#ffe866', 16);
+    showToast('👵 Babci pays €3 for the eggs! Hens rest a while 🐔');
+    updateHudUI();
+    checkMiniGameUnlocks();
+    return true;
+  }
+
   // ==================== MAIN UPDATE LOOP ====================
   function update(dt) {
     elapsed += dt;
@@ -1643,9 +2737,18 @@
     }
 
     if (gameState === 'paused' || miniGameActive) return;
+    if (boarScene && gameState === 'playing') {
+      housePets.update(dt, [player].concat(npcs));
+      // v2.0.43: Mr Fix-It stays frozen outside during the scene —
+      // his position is remembered exactly, like the sled's.
+      updateBoarScene(dt);
+      updateHudUI();
+      return;
+    }
 
     if (gameState === 'playing') {
       if (tvRewardCooldown > 0) tvRewardCooldown = Math.max(0, tvRewardCooldown - dt);
+      if (eggCooldown > 0) { eggCooldown = Math.max(0, eggCooldown - dt); yard.eggCd = eggCooldown; }
       if (selectedDuration === 0) {
         endlessElapsed += dt;
       } else {
@@ -1660,8 +2763,23 @@
     }
 
     // v2.0.11: pets get the people's positions so they step aside instead of stacking
-    if (gameState === 'playing') housePets.update(dt, [player].concat(npcs));
+    // v2.0.39: the house is kept EXACTLY as Nathaniel left it —
+    // family and pets frozen in place while he is outside (the one
+    // exception is Daddy appearing in the boar-sled scene).
+    // v2.0.43: the yard is kept exactly too — Mr Fix-It no longer
+    // works on while Nathaniel is indoors; his position and job
+    // are remembered and he resumes when Nathaniel comes back out.
+    if (gameState === 'playing' && !yard.active) housePets.update(dt, [player].concat(npcs));
     if (gameState === 'playing' && !yard.active) updateSkyReaction(dt); // v2.0.15: Sky's quiet wrr
+    // v2.0.26: Cioci visit clock — counts during play (not pause /
+    // mini-game, handled by the early return above); she only comes
+    // out while Nathaniel is outside, otherwise the visit waits.
+    if (gameState === 'playing' && !ciociVisitActive) {
+      ciociVisitTimer -= dt;
+      if (ciociVisitTimer <= 0 && yard.active && !yard.fleeing && yard.startCiociVisit()) {
+        ciociVisitActive = true;
+      }
+    }
     if (yard.active && gameState === 'playing') {
       yard.update(dt, getHeldDirection());
       btnPounce.classList.toggle('ready', !!yard.hasSword);
@@ -1670,6 +2788,11 @@
       updateHudUI();
       return;
     }
+
+    // v2.0.33: full basket + contact with Babci at home = +€3
+    // (also re-checked after movement below, so the frame he
+    // reaches her is the frame she pays).
+    tryDeliverEggs();
 
     // 1. Update Player
     if (gameState === 'playing') {
@@ -1693,6 +2816,7 @@
         }
         if (Math.random() < 0.75) spawnBurst(player.x, player.y + 6, '#ffe866', 1);
       } else {
+        const autoMoved = !player.hidingCoverId && updateAutoHide(dt); // v2.0.28 tap-to-hide sneak
         let mx = 0;
         let my = 0;
         if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
@@ -1703,7 +2827,9 @@
 
         const mag = Math.hypot(mx, my);
 
-        if (player.hidingCoverId) {
+        if (autoMoved) {
+          // tiptoeing to the tapped hiding spot; manual input cancels in updateAutoHide
+        } else if (player.hidingCoverId) {
           if (mag > 0.35) {
             player.exitHoldTimer += dt;
             if (player.exitHoldTimer >= 0.14) exitCover();
@@ -1811,12 +2937,12 @@
             witness.bubbleText = pick.text;
             witness.bubbleTimer = 2.6;
             witness.bubbleStyle = 'kurde';
-            audio.speak(pick.voice, true);
+            speakNpc(witness, pick.voice, true); // v2.0.33 live room volume
           } else {
             witness.bubbleText = pickVariant('giveback:' + witness.id, GIVEBACK_LINES[witness.id] || GIVEBACK_LINES.cioci);
             witness.bubbleTimer = 2.6;
             witness.bubbleStyle = 'kurde';
-            audio.speak(witness.id + '_giveback', true);
+            speakNpc(witness, witness.id + '_giveback', true); // v2.0.33
           }
           witness.spotCooldown = 4.5;
           witness.spotSpeechCooldown = 18.0;
@@ -1882,7 +3008,7 @@
             npc.bubbleText = amb.text;
             npc.bubbleTimer = 2.6;
             npc.bubbleStyle = 'normal';
-            audio.speak(amb.voice, false, null, 1.0);
+            speakNpc(npc, amb.voice, false); // v2.0.33 ambient follows distance too
           }
         }
       }
@@ -2159,7 +3285,7 @@
               npc.bubbleTimer = 2.8;
               npc.bubbleStyle = 'normal';
               audio.sfxCaught();
-              audio.speak('cioci_caught', false, null, getSpeakerVolume(npc));
+              speakNpc(npc, 'cioci_caught', false);
             }
             // No teleport/shove — just reset combo cleanly in place!
             floatingTexts.push({
@@ -2173,7 +3299,7 @@
               npc.bubbleText = spotLine(npc); // v2.0.11 bubble text varies; Babci voice unchanged
               npc.bubbleTimer = 2.8;
               npc.bubbleStyle = 'normal';
-              audio.speak(sp.voice, false, null, getSpeakerVolume(npc));
+              speakNpc(npc, sp.voice, false);
             }
           }
         } else if (seesNow) {
@@ -2252,6 +3378,8 @@
       ft.y -= 34 * dt;
       if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
+
+    tryDeliverEggs(); // v2.0.33 contact made during this frame's movement
 
     // 4. Update Pounce / Boo Button
     if (gameState === 'playing') {
@@ -2501,6 +3629,7 @@
     if (!player.hidingCoverId) {
       drawList.push({ kind: 'player', y: player.y + 16 });
     }
+    if (boarScene) drawList.push({ kind: 'boarScene', y: boarScene.sledY + 20 }); // v2.0.28
 
     drawList.sort((a, b) => a.y - b.y);
 
@@ -2524,6 +3653,8 @@
           const badgeTxt = player.listeningToNpcId ? '👂 LISTENING...' : `${c.icon} HIDING`;
           drawPeekingBadge(ctx, c.peekX, c.peekY + 26, badgeTxt, !!player.listeningToNpcId);
         }
+      } else if (item.kind === 'boarScene') {
+        drawBoarSceneSled();
       } else if (item.kind === 'player') {
         const pounceArc = player.pounceTimer > 0 ? 1 - (player.pounceTimer / player.pounceDur) : 0;
         global.Characters.drawCharacterSprite(ctx, 'nathaniel', player.x, player.y, {
@@ -2812,11 +3943,12 @@
         toggleCoverAction();
       } else if (e.code === 'KeyF' || e.code === 'KeyQ') {
         triggerContextualAction();
-      } else if (e.code === 'KeyC') {
-        player.tiptoeToggle = !player.tiptoeToggle;
+      } else if (e.code === 'KeyC' || e.code === 'KeyT') {
+        if (yard.active) { yard.snowballAction(); } // v2.0.25: scoop/throw outside
+        else player.tiptoeToggle = !player.tiptoeToggle;
         updateHudUI();
       } else if (e.code === 'Escape' || e.code === 'KeyP') {
-        setScreen('paused');
+        if (!miniGameActive) setScreen('paused'); // v2.0.26: Esc in a mini-game is its own exit (sled), no pause clash
       }
     } else if (gameState === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) {
       setScreen('playing');
@@ -2827,6 +3959,33 @@
 
   window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
+  });
+
+  // Tap on the canvas: outdoors Kajtek/Shrek, the yard sled and
+  // the downed boar; indoors an adult (v2.0.31: same as POUNCE),
+  // the house animals and hiding spots.
+  canvas.addEventListener('pointerdown', (e) => {
+    if (gameState !== 'playing' || miniGameActive || boarScene) return;
+    const rect = canvas.getBoundingClientRect();
+    audio.unlock();
+    if (yard.active) {
+      const raw = cameraCenter(yard.cam.x, yard.cam.y + 800, global.WinterYard.WORLD_EAST || 1500, 1900); // v2.0.29 coop
+      const wx = raw.x + (e.clientX - rect.left - view.w / 2) / cam.zoom;
+      const wy = (raw.y - 800) + (e.clientY - rect.top - view.h / 2) / cam.zoom;
+      if (yard.tapSledAt && yard.tapSledAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; }
+      if (yard.tapKamilAt && yard.tapKamilAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.0.43 hidden Kamil
+      if (yard.tapNpcAt && yard.tapNpcAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.0.35 Remek / Oliwia / Lena
+      if (yard.callDogAt && yard.callDogAt(wx, wy)) { e.preventDefault(); updateHudUI(); }
+      return;
+    }
+    const centre = cameraCenter(cam.x, cam.y, global.GameMap.WORLD_W, global.GameMap.WORLD_H);
+    const wx = centre.x + (e.clientX - rect.left - view.w / 2) / cam.zoom;
+    const wy = centre.y + (e.clientY - rect.top - view.h / 2) / cam.zoom;
+    if (tapAdultAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; }
+    const petId = housePets.callAt(wx, wy, player);
+    if (petId) { e.preventDefault(); callHousePet(petId); updateHudUI(); return; }
+    const cover = coverAtPoint(wx, wy);
+    if (cover) { e.preventDefault(); tapCover(cover); }
   });
 
   const MAX_JOY_RADIUS = 38;
@@ -2876,14 +4035,16 @@
     btnTiptoe.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       audio.unlock();
-      player.tiptoeToggle = !player.tiptoeToggle;
+      if (!yard.active) player.tiptoeToggle = !player.tiptoeToggle; // v2.0.26: TIPTOE indoors only (hidden outside)
       updateHudUI();
     });
   }
 
   btnHide.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    toggleCoverAction();
+    // v2.0.26: this slot is SNOWBALL outdoors, HIDE indoors.
+    if (yard.active) { audio.unlock(); yard.snowballAction(); updateHudUI(); }
+    else toggleCoverAction();
   });
 
   btnPounce.addEventListener('pointerdown', (e) => {
@@ -2896,13 +4057,42 @@
       document.querySelectorAll('.dur-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       const rawSec = Number(btn.getAttribute('data-seconds')); selectedDuration = Number.isNaN(rawSec) ? 300 : rawSec;
+      saveData.duration = selectedDuration; storeSave(); // v2.0.39
     });
   });
 
   btnPlay.addEventListener('click', () => {
     audio.unlock();
-    resetRound();
-    setScreen('playing');
+    // v2.0.46: NEW GAME erases EVERYTHING (run, Kamils, sword,
+    // record, hi-scores), so it asks once whenever anything is on
+    // file — saved run or not (two-tap confirm, no blocking
+    // dialog a 7-year-old cannot get out of). A truly fresh
+    // PLAY NOW! starts on the first tap.
+    if (hasProgressToErase() && Date.now() >= newGameArmUntil) {
+      newGameArmUntil = Date.now() + 4000;
+      refreshSaveUI();
+      setTimeout(refreshSaveUI, 4100);
+      return;
+    }
+    startNewGame();
+  });
+
+  if (btnContinue) btnContinue.addEventListener('click', () => {
+    audio.unlock();
+    newGameArmUntil = 0;
+    if (restoreRun()) audio.startMusic();
+    else refreshSaveUI();
+  });
+
+  if (btnReloadPause) btnReloadPause.addEventListener('click', () => {
+    audio.unlock();
+    if (Date.now() >= reloadArmUntil) {
+      reloadArmUntil = Date.now() + 4000;
+      refreshSaveUI();
+      setTimeout(refreshSaveUI, 4100);
+      return;
+    }
+    wipeEverything();
     audio.startMusic();
   });
 
@@ -2910,6 +4100,7 @@
     audio.unlock();
     const m = audio.toggleMute();
     btnMute.textContent = m ? '🔇' : '🔊';
+    saveData.muted = m; storeSave(); // v2.0.39
   });
 
   btnPause.addEventListener('click', () => {
@@ -2923,8 +4114,22 @@
 
   btnRestartPause.addEventListener('click', () => {
     audio.unlock();
+    // v2.0.46: RESTART ROUND is start-over too — same hard reset
+    // as NEW GAME (Kamils 0/10, €0, record/hi-scores gone), so it
+    // asks once first; a stray tap in pause erases nothing.
+    if (Date.now() >= restartArmUntil) {
+      restartArmUntil = Date.now() + 4000;
+      refreshSaveUI();
+      setTimeout(refreshSaveUI, 4100);
+      return;
+    }
+    wipeProgress({ keepSettings: true });
     resetRound();
     setScreen('playing');
+    audio.startMusic();
+    showToast('✨ New game! 🕵️ Hidden Kamils: 0/10');
+    saveRun(); // fresh save replaces the old one at once
+    refreshBestLines();
   });
 
   if (btnFinishPause) {
@@ -2947,7 +4152,8 @@
   }
 
   btnMenuPause.addEventListener('click', () => {
-    audio.stopMusic();
+    audio.unlock();
+    audio.startMusic(); // v2.0.31: menu music keeps playing in the menu
     setScreen('menu');
   });
 
@@ -2960,6 +4166,7 @@
   }
   function syncFullscreenButtons() {
     const fs = isFullscreen();
+    document.body.classList.toggle('fs-mode', fs); // v2.0.25: lifts bottom controls 56px in fullscreen
     if (btnFullscreenPause) btnFullscreenPause.textContent = fs ? '🗗 EXIT FULLSCREEN' : '⛶ FULLSCREEN';
     if (btnFullscreenMenu) {
       btnFullscreenMenu.setAttribute('aria-label', fs ? 'Exit fullscreen' : 'Enter fullscreen');
@@ -3009,19 +4216,48 @@
 
   btnPlayAgain.addEventListener('click', () => {
     audio.unlock();
+    // v2.0.46: PLAY AGAIN is a new game from zero too (Kamils
+    // 0/10, sword back on the snow, hi-scores gone) — only the
+    // record + last result he just earned on this screen stay.
+    wipeProgress({ keepSettings: true, keepRecord: true });
     resetRound();
     setScreen('playing');
     audio.startMusic();
+    showToast('✨ New game! 🕵️ Hidden Kamils: 0/10');
+    saveRun();
+    refreshBestLines();
   });
 
   btnMenuEnd.addEventListener('click', () => {
-    audio.stopMusic();
+    audio.unlock();
+    audio.startMusic(); // v2.0.31: menu music keeps playing in the menu
     setScreen('menu');
   });
 
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
   npcs = createNpcs();
+  // v2.0.39: restore saved round length / mute / best score.
+  // v2.0.41: ENDLESS is the default — a one-time migration puts
+  // everyone on endless (the old 5 MIN was only ever the old
+  // default); any duration picked after this is saved and kept.
+  if (!saveData.endlessDefaultV41) {
+    saveData.endlessDefaultV41 = true;
+    saveData.duration = 0;
+    storeSave();
+  }
+  selectedDuration = typeof saveData.duration === 'number' ? saveData.duration : 0;
+  document.querySelectorAll('.dur-btn').forEach((b) =>
+    b.classList.toggle('active', Number(b.getAttribute('data-seconds')) === selectedDuration));
+  if (saveData.muted && audio.setMuted) { audio.setMuted(true); btnMute.textContent = '🔇'; }
+  refreshBestLines(); // v2.0.45: also shows CONTINUE when a saved game exists
+  // v2.0.45 autosave: every 1.2 s in play/pause (mini-games too,
+  // update() early-returns there), and whenever the page is hidden
+  // or closed — closing the game never loses the exact state.
+  setInterval(() => { if (gameState === 'playing' || gameState === 'paused') saveRun(); }, 1200);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+  global.addEventListener('pagehide', () => saveRun());
+  global.addEventListener('beforeunload', () => saveRun());
 
   let lastTs = performance.now();
   function frame(ts) {
@@ -3032,6 +4268,13 @@
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // v2.0.31: tell the preloader the game is ready, which enables
+  // TAP TO START. If the player already tapped through the long
+  // fallback before we got here, honour that tap and start music.
+  global.__NATHANIEL_GAME_READY__ = true;
+  if (global.__NATHANIEL_PRELOADER_STARTED__) startMenuMusicFromPreloader();
+  global.dispatchEvent(new Event('nathaniel:game-ready'));
 
   // Clean QA & Audit Hook
   global.__NATHANIEL_DEBUG__ = {
@@ -3071,6 +4314,13 @@
       earningsByNpc: { ...earningsByNpc },
     }),
     getAudioState: () => ({
+      unlocked: !!audio.unlocked,
+      musicPlaying: !!audio.musicPlaying,
+      musicStep: audio.stepIndex || 0,
+      ctxState: audio.ctx ? audio.ctx.state : null,
+      musicGain: audio.musicGain ? Number(audio.musicGain.gain.value.toFixed(3)) : null,
+      masterGain: audio.masterGain ? Number(audio.masterGain.gain.value.toFixed(3)) : null,
+      muted: !!audio.muted,
       activeVoiceKey: audio.activeVoiceKey,
       lastAnimalSound: audio.lastAnimalSound || null,
       barkBufferLoaded: !!audio.barkBuffer, // v2.0.13: real bark MP3 decoded
@@ -3164,14 +4414,80 @@
       const t = findPounceTarget();
       return t ? { npcId: t.npc.id, mode: t.mode } : null;
     },
+    // v2.0.31 QA: tap-on-adult rule checks + world->screen for taps
+    getPounceTargetFor: (id) => {
+      const t = pounceTargetForNpc(npcs.find((n) => n.id === id));
+      return t ? { npcId: t.npc.id, mode: t.mode } : null;
+    },
+    tapAdultAt: (wx, wy) => tapAdultAt(wx, wy),
+    // v2.0.38 QA: purple button by an indoor adult + tap hint
+    getNearAdultButton: () => {
+      const a = nearAdultForButton();
+      return a ? { npcId: a.npc.id, window: a.window, mode: a.mode } : null;
+    },
+    getPrankButtonState: () => {
+      updateHudUI();
+      return {
+        visible: !!(btnPrank && !btnPrank.classList.contains('hidden-prank')),
+        icon: prankIconEl ? prankIconEl.textContent : null,
+        text: prankTextEl ? prankTextEl.textContent : null,
+      };
+    },
+    getLastAdultTapHint: () => lastAdultTapHint,
+    adultAtPoint: (wx, wy) => { const n = adultAtPoint(wx, wy); return n ? n.id : null; },
+    getNpcScreenPos: (id) => {
+      const n = npcs.find((it) => it.id === id);
+      if (!n) return null;
+      const centre = cameraCenter(cam.x, cam.y, global.GameMap.WORLD_W, global.GameMap.WORLD_H);
+      return {
+        x: Math.round((n.x - centre.x) * cam.zoom + view.w / 2),
+        y: Math.round((n.y - centre.y) * cam.zoom + view.h / 2),
+        wx: Math.round(n.x), wy: Math.round(n.y), zoom: cam.zoom,
+      };
+    },
     triggerKurdeNow: (id) => {
       const n = npcs.find((it) => it.id === id);
       if (n) triggerKurdeEvent(n, 0);
     },
     getPlayerPos: () => ({ x: Math.round(player.x), y: Math.round(player.y), bubble: player.bubbleText, pounceTimer: Number(player.pounceTimer.toFixed(2)) }),
+    // v2.0.31 QA: sled/egg joystick state + voice clip playback
+    getSledMiniState: () => miniGames.sledState(),
+    getEggMiniState: () => miniGames.eggCatchState(),
+    playVoiceNow: (key) => audio.playVoice(key, { priority: true, recordedOnly: true }),
     openTvNow: () => openTvMiniGame(),
     moveBrickLane: (d) => miniGames.moveBrickLane(d),
     getBrickState: () => ({ id: miniGames.currentId, phase: miniGames.phase, lane: miniGames.brickLane, score: miniGames.score }),
+    // v2.0.26 QA: action-button slots indoors vs outdoors
+    getActionButtonsState: () => { updateHudUI(); return {
+      yardActive: yard.active,
+      tiptoeVisible: !!(btnTiptoe && !btnTiptoe.classList.contains('hidden')),
+      tiptoeLabel: tiptoeLabelEl ? tiptoeLabelEl.textContent : null,
+      slotLabel: hideLabelEl.textContent, slotSub: hideSubEl.textContent,
+      slotEmoji: hideEmojiEl.textContent,
+      slotDisabled: btnHide.disabled,
+      slotSnowballMode: btnHide.classList.contains('snowball-mode'),
+      slotLocked: btnHide.classList.contains('locked'),
+      snowball: yard.snowballState ? yard.snowballState() : null,
+    }; },
+    snowballNow: () => { const ok = yard.active ? yard.snowballAction() : false; updateHudUI(); return ok; },
+    // v2.0.26 QA: Cioci visit clock / force a visit now
+    getCiociVisitState: () => ({ timer: Number(ciociVisitTimer.toFixed(1)),
+      active: ciociVisitActive, yardCioci: yard.qaState ? yard.qaState().cioci : null }),
+    ciociVisitNow: () => {
+      if (!yard.active) return false;
+      ciociVisitTimer = 0;
+      if (!ciociVisitActive && yard.startCiociVisit && yard.startCiociVisit()) ciociVisitActive = true;
+      return ciociVisitActive;
+    },
+    // v2.0.26 QA: tap-to-call a dog by name (same path as canvas tap)
+    callDogNow: (name) => {
+      const d = (yard.dogs || []).find((x) => x.name === name);
+      if (!d || !yard.callDogAt) return null;
+      const called = yard.callDogAt(d.x, d.y - 8);
+      return called ? { name: called.name, state: called.state, callT: called.callT } : null;
+    },
+    getSledState: () => (miniGames.sledState ? miniGames.sledState() : null), // v2.0.25 QA
+    sledInput: (cmd) => { if (miniGames.sledInput) miniGames.sledInput(cmd); },
     getEurosNow: () => euros,
     getAllNpcsPos: () => npcs.map((n) => ({ id: n.id, x: Number(n.x.toFixed(1)), y: Number(n.y.toFixed(1)), r: n.r, room: global.GameMap.getRoomAt(n.x, n.y) })),
     getTimerInfo: () => ({ selectedDuration, timeLeft, endlessElapsed: Number(endlessElapsed.toFixed(2)), text: timerTextEl.textContent }),
@@ -3254,7 +4570,7 @@
     },
     getYardState: () => {
       // v2.0.21: yard world spans the field (y -800) to the house (1100)
-      const raw = cameraCenter(yard.cam.x, yard.cam.y + 800, 1500, 1900);
+      const raw = cameraCenter(yard.cam.x, yard.cam.y + 800, global.WinterYard.WORLD_EAST || 1500, 1900); // v2.0.29 coop
       const centre = { x: raw.x, y: raw.y - 800 };
       const toScreen = (x, y) => ({
         x: Math.round((x - centre.x) * cam.zoom + view.w / 2),
@@ -3275,7 +4591,7 @@
         screen: yard.p ? toScreen(yard.p.x, yard.p.y) : null,
         board: {
           left: toScreen(0, -800).x, top: toScreen(0, -800).y,
-          right: toScreen(1500, 1100).x, bottom: toScreen(1500, 1100).y,
+          right: toScreen(global.WinterYard.WORLD_EAST || 1500, 1100).x, bottom: toScreen(1500, 1100).y,
         },
       };
     },
@@ -3308,9 +4624,163 @@
       }
       return out;
     },
+    // v2.0.28 QA: new voices, pet calls, tap-to-hide, boar sled scene
+    getVoiceKeys28: () => (audio.voiceKeys ? audio.voiceKeys() : []),
+    callPetNow: (id) => {
+      const pts = { sky: [housePets.sky.x, housePets.sky.y], wed: [housePets.wed.x, housePets.wed.y],
+        eve: [96, 946], fish: [1125, 883] };
+      const pt = pts[id]; if (!pt) return null;
+      const hit = housePets.callAt(pt[0], pt[1], player);
+      if (hit) callHousePet(hit);
+      return { hit, call: housePets.callState ? housePets.callState() : null,
+        bubble: player.bubbleText, lastVoice: audio.lastVoiceKey || null };
+    },
+    getPetCallState: () => (housePets.callState ? housePets.callState() : null),
+    tapCoverNow: (coverId) => {
+      const cov = global.GameMap.getCoverById(coverId);
+      if (!cov) return null;
+      const ok = tapCover(cov);
+      return { ok, autoHide: autoHide ? { coverId: autoHide.coverId, pathLen: autoHide.path.length } : null,
+        hidingCoverId: player.hidingCoverId, bubble: player.bubbleText,
+        seenBy: getPlayerSpottedBy() ? getPlayerSpottedBy().id : null };
+    },
+    getAutoHideState: () => ({ autoHide: autoHide ? { coverId: autoHide.coverId,
+      pathLen: autoHide.path.length, t: Number(autoHide.t.toFixed(2)) } : null,
+      hidingCoverId: player.hidingCoverId, tiptoe: !!player.isTiptoe,
+      x: Math.round(player.x), y: Math.round(player.y), bubble: player.bubbleText }),
+    getBoarSceneState: () => ({ active: !!boarScene,
+      t: boarScene ? Number(boarScene.t.toFixed(2)) : null,
+      step: boarScene ? boarScene.step : null, paid: boarScene ? !!boarScene.paid : null,
+      waitingKey: boarScene ? boarScene.waitingKey : null,
+      daddy: (() => { const d = npcs.find((n) => n.id === 'daddy');
+        return d ? { x: Math.round(d.x), y: Math.round(d.y), bubble: d.bubbleText } : null; })(),
+      player: { x: Math.round(player.x), y: Math.round(player.y) },
+      voiceMix: audio.getVoiceMix ? audio.getVoiceMix() : [],
+      euros, daddyEarned: earningsByNpc.daddy,
+      sledQuest: yard.sledQuestState ? yard.sledQuestState() : null }),
+    tapSledNow: () => {
+      if (!yard.yardSled) return null;
+      const hit = yard.tapSledAt(yard.yardSled.x, yard.yardSled.y);
+      return { hit, sledQuest: yard.sledQuestState() };
+    },
+    defeatBoarNow: (i) => {
+      const b = (yard.boars || [])[i || 0];
+      if (!b) return null;
+      yard._defeat(b, '+1 BOAR!');
+      return { down: !!b.down, alive: b.alive, sledQuest: yard.sledQuestState() };
+    },
+    // v2.0.29 QA: spatial sound samples, boar side pose, sled
+    // rotation/on-top, sword+snowball with sled, coop + egg game
+    get29State: () => ({
+      yard16: yard.qaState ? (() => { const q = yard.qaState();
+        return { spatial: q.spatial, boars29: q.boars29, coop29: q.coop29,
+          insideCoop: q.insideCoop, sledQuest: q.sledQuest }; })() : null,
+      euros, miniGameActive,
+    }),
+    spatialAt29: (x, y, maxDist) => yard.spatialAt(x, y, maxDist),
+    throwSnowball29: (sx, sy) => { yard._throwSnowball(sx, sy, sx + 120, sy, 'kid');
+      return yard.lastSpatialSound || null; },
+    startBoarSceneNow: () => startBoarScene(),
+    stepBoarScene: (dt) => { if (boarScene) updateBoarScene(dt || 0.1); return boarScene ? boarScene.step : null; },
+    miniGames29: () => miniGames,
+    startEggGame29: () => yard.startEggCatch ? yard.startEggCatch() : false,
+    eggCatch29: () => ({ carried: eggsCarried, basket: eggsInBasket(),
+      yardCarried: yard.eggsCarried || 0, cooldown: Math.round(eggCooldown),
+      mg: miniGames.eggCatchState ? miniGames.eggCatchState() : null,
+      pillVisible: !!(eggPillEl && !eggPillEl.classList.contains('hidden')),
+      pillText: eggPillEl ? eggPillEl.textContent : null,
+      pillRect: eggPillEl ? (() => { const r = eggPillEl.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; })() : null,
+      babciDist: (() => { const b = npcs.find((n) => n.id === 'babci');
+        return b ? Math.round(Math.hypot(b.x - player.x, b.y - player.y)) : null; })() }),
+    // v2.0.33 QA: egg delivery + live room voices
+    deliverEggsNow: () => tryDeliverEggs(),
+    setEggsCarriedNow: (n) => { eggsCarried = n; yard.eggsCarried = n; updateHudUI(); return eggsInBasket(); },
+    speakNpcNow: (id, key) => speakNpc(npcs.find((n) => n.id === id), key, true, true),
+    // v2.0.35 QA: Uncle Remek + hopscotch girls
+    get35State: () => ({ npc35: yard.npcState35 ? yard.npcState35() : null,
+      euros, voiceMix: audio.getVoiceMix ? audio.getVoiceMix() : [],
+      lastVoice: audio.lastVoiceKey || null }),
+    tapNpcNow: (x, y) => yard.tapNpcAt ? yard.tapNpcAt(x, y) : false,
+    slashNow: () => yard.doSlash ? yard.doSlash() : false,
+    giveSwordNow: () => { yard.hasSword = true; yard.rememberedSword = true;
+      if (yard.sword) yard.sword.onGround = false;
+      saveData.hasSword = true; storeSave(); return yard.hasSword; },
     finishRoundNow: () => {
       timeLeft = 0;
       finishRound();
+    },
+    // v2.0.39 QA: persistence, Mr Fix-It, storage, scoreboard
+    get39State: () => ({ fixit: yard.fixitState ? yard.fixitState() : null,
+      damage: yard.damageState ? yard.damageState() : null,
+      npcPos: npcs.map((n) => ({ id: n.id, x: Math.round(n.x), y: Math.round(n.y) })),
+      save: JSON.parse(JSON.stringify(saveData)), lastResult,
+      yardActive: yard.active, euros }),
+    fixitNow: (dt) => { yard.updateFixit(dt || 1); return yard.fixitState(); },
+    scoreboardNow: () => { const cv = makeScoreboardCanvas();
+      return { w: cv.width, h: cv.height, dataUrl: cv.toDataURL('image/png') }; },
+    // v2.0.45 QA: full save system
+    getSaveState: () => {
+      let keys = [];
+      try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) {}
+      return {
+        hasRun: hasSavedRun(),
+        runEuros: hasSavedRun() ? saveData.run.euros : null,
+        runYardActive: hasSavedRun() ? !!saveData.run.yardActive : null,
+        runSavedAt: hasSavedRun() ? saveData.run.savedAt : null,
+        runBytes: hasSavedRun() ? JSON.stringify(saveData.run).length : 0,
+        continueVisible: !!(btnContinue && !btnContinue.classList.contains('hidden')),
+        continueSub: continueSubEl ? continueSubEl.textContent : null,
+        playLabel: playLabelEl ? playLabelEl.textContent : null,
+        menuBest: (document.getElementById('menu-best') || {}).textContent || '',
+        pauseProgress: (document.getElementById('pause-progress') || {}).textContent || '',
+        kamils: kamilCountNow(), euros, gameState,
+        storageKeys: keys,
+        saveKeys: Object.keys(saveData),
+      };
+    },
+    saveNow: () => saveRun(),
+    continueNow: () => restoreRun(),
+    newGameNow: () => { startNewGame(); return true; },
+    reloadNow: () => { wipeEverything(); return true; },
+    // v2.0.46 QA: hard-reset audit + menu fit on phone sizes
+    get46State: () => {
+      let keys = [], stored = null;
+      try {
+        for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+        stored = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      } catch (e) {}
+      const menu = document.getElementById('start-screen');
+      const credits = menu ? menu.querySelector('.credits-line') : null;
+      const cr = credits ? credits.getBoundingClientRect() : null;
+      return {
+        gameState, euros, kamils: kamilCountNow(),
+        kamilIds: yard.kamilFoundIds ? [...yard.kamilFoundIds] : [],
+        yardKamilsFound: yard.kamils ? yard.kamils.filter((k) => k.found).length : null,
+        hasSword: !!yard.hasSword, rememberedSword: !!yard.rememberedSword,
+        swordOnGround: yard.sword ? !!yard.sword.onGround : null,
+        best: saveData.best || null, lastResult: !!lastResult,
+        kamilReward: !!saveData.kamilReward,
+        hasRun: hasSavedRun(),
+        runEuros: hasSavedRun() ? saveData.run.euros : null,
+        runKamils: hasSavedRun() ? (saveData.run.kamils || []).length : null,
+        saveKeys: Object.keys(saveData), storageKeys: keys,
+        storedKeys: stored ? Object.keys(stored) : null,
+        storedKamils: stored && Array.isArray(stored.kamils) ? stored.kamils.length : null,
+        selectedDuration, muted: !!saveData.muted,
+        playLabel: playLabelEl ? playLabelEl.textContent : null,
+        continueVisible: !!(btnContinue && !btnContinue.classList.contains('hidden')),
+        menuBest: (document.getElementById('menu-best') || {}).textContent || '',
+        pauseProgress: (document.getElementById('pause-progress') || {}).textContent || '',
+        menuScrollH: menu ? menu.scrollHeight : null,
+        menuClientH: menu ? menu.clientHeight : null,
+        creditsBottom: cr ? Math.round(cr.bottom) : null,
+        viewportH: window.innerHeight, viewportW: window.innerWidth,
+      };
+    },
+    discoverKamilNow: () => {
+      const km = (yard.kamils || []).find((k) => !k.found);
+      return km ? yard.discoverKamil(km) : false;
     },
   };
 })(window);

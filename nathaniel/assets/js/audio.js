@@ -20,6 +20,22 @@
     nath_pet_fish: { src: 'assets/audio/nath_pet_fish.mp3?v=2.0.7', text: 'Whoa, cool fishies!', pitch: 1.35, rate: 1.05 },
     nath_pet_kajtek: { src: 'assets/audio/nath_pet_kajtek.mp3?v=2.0.7', text: 'Hey Kajtek, good boy!', pitch: 1.35, rate: 1.05 },
     nath_pet_shrek: { src: 'assets/audio/nath_pet_shrek.mp3?v=2.0.7', text: "Hey Shrek! Who's a good dog?", pitch: 1.35, rate: 1.05 },
+    // v2.0.28: tap-to-call house animals (recorded clips from Grok pack)
+    nath_call_sky: { src: 'assets/audio/nath_call_sky.mp3?v=2.0.32', text: 'Sky! Come here!', pitch: 1.35, rate: 1.05 },
+    nath_call_wednesday: { src: 'assets/audio/nath_call_wednesday.mp3?v=2.0.32', text: 'Wednesday! Come here!', pitch: 1.35, rate: 1.05 },
+    nath_call_eve: { src: 'assets/audio/nath_call_eve.mp3?v=2.0.32', text: 'Eve! Hello!', pitch: 1.35, rate: 1.05 },
+    nath_call_fish: { src: 'assets/audio/nath_call_fish.mp3?v=2.0.32', text: 'Hello, fishies!', pitch: 1.35, rate: 1.05 },
+    // v2.0.47: hidden Kamil greetings re-generated with Nathaniel's
+    // OWN child voice — en-US-AnaNeural, rate +8%, pitch +8 Hz, the
+    // exact voice/settings of his original lines (tools/gen_voice.sh
+    // in the Grok project; a fresh "Give me one euro!" in this voice
+    // matches nath_euro at ~320 Hz median F0). The 2.0.43/2.0.44
+    // takes were a different voice (hello_kamil median ~289 Hz,
+    // unstable) and did not sound like Nathaniel. Nathaniel greets
+    // Kamil; Kamil himself never speaks. Sample for listening:
+    // ~/workspace/glosy_2.0.47/probka_hello_kamil_admin_2.0.47.mp3
+    nath_hello_kamil: { src: 'assets/audio/nath_hello_kamil.mp3?v=2.0.47', text: 'Hello, Kamil!', pitch: 1.38, rate: 1.05 },
+    nath_hello_admin: { src: 'assets/audio/nath_hello_admin.mp3?v=2.0.47', text: 'Hello, game admin!', pitch: 1.38, rate: 1.05 },
 
     daddy_kurde1: { src: 'assets/audio/daddy_kurde1.mp3?v=2.0.7', text: 'Oh, kurde!', pitch: 0.85, rate: 1.0 },
     daddy_kurde2: { src: 'assets/audio/daddy_kurde2.mp3?v=2.0.7', text: 'Kurde, these lights!', pitch: 0.85, rate: 1.0 },
@@ -28,6 +44,11 @@
     daddy_giveback: { src: 'assets/audio/daddy_giveback.mp3?v=2.0.7', text: 'Hey! Give me back one euro!', pitch: 0.88, rate: 1.04 },
     daddy_caught_mess: { src: 'assets/audio/daddy_caught_mess.mp3?v=2.0.7', text: 'Hey! Nathaniel, stop messing around! Give me one euro!', pitch: 0.88, rate: 1.02 },
     daddy_pay:    { src: 'assets/audio/daddy_pay.mp3?v=2.0.7',    text: "Alright, alright, here's one euro!", pitch: 0.88, rate: 1.0 },
+    // v2.0.28: boar-on-a-sled hallway scene
+    daddy_boar1: { src: 'assets/audio/daddy_boar1.mp3?v=2.0.32', text: 'What have you got there, Nathaniel?', pitch: 0.88, rate: 1.0 },
+    daddy_boar2: { src: 'assets/audio/daddy_boar2.mp3?v=2.0.32', text: 'A boar?! On a sled?!', pitch: 0.88, rate: 1.0 },
+    daddy_boar3: { src: 'assets/audio/daddy_boar3.mp3?v=2.0.32', text: 'Ha! Five euros, you earned it!', pitch: 0.88, rate: 1.0 },
+    daddy_boar4: { src: 'assets/audio/daddy_boar4.mp3?v=2.0.32', text: 'Good job, son!', pitch: 0.88, rate: 1.0 },
 
     anika_kurde:  { src: 'assets/audio/anika_kurde.mp3?v=2.0.7',  text: 'Oh, kurde, the cookies!', pitch: 1.08, rate: 1.02 },
     anika_giveback: { src: 'assets/audio/anika_giveback.mp3?v=2.0.7', text: 'Hey! Give me back one euro!', pitch: 1.08, rate: 1.04 },
@@ -40,6 +61,17 @@
     cioci_pay:    { src: 'assets/audio/cioci_pay.mp3?v=2.0.7',    text: "Haha, okay, here's one euro!", pitch: 1.15, rate: 1.04 },
 
     cioci_caught_sweets: { src: 'assets/audio/cioci_caught_sweets.mp3?v=2.0.7', text: "Oops! You caught me, Nathaniel! Here's 5 euro, don't tell Babci!", pitch: 1.15, rate: 1.04 },
+    // v2.0.28: Cioci outdoor visit + snowball fight
+    // v2.0.32: Grok regenerated voice pack v2.3 (17 clips, natural tempo, no atempo)
+    cioci_found1: { src: 'assets/audio/cioci_found1.mp3?v=2.0.32', text: 'There you are!', pitch: 1.15, rate: 1.04 },
+    cioci_found2: { src: 'assets/audio/cioci_found2.mp3?v=2.0.32', text: 'Found you, Nathaniel!', pitch: 1.15, rate: 1.04 },
+    cioci_found3: { src: 'assets/audio/cioci_found3.mp3?v=2.0.32', text: 'Ah, there you are, sweetheart!', pitch: 1.15, rate: 1.04 },
+    cioci_found4: { src: 'assets/audio/cioci_found4.mp3?v=2.0.32', text: 'I was looking for you!', pitch: 1.15, rate: 1.04 },
+    cioci_found5: { src: 'assets/audio/cioci_found5.mp3?v=2.0.32', text: 'There he is!', pitch: 1.15, rate: 1.04 },
+    cioci_cold1: { src: 'assets/audio/cioci_cold1.mp3?v=2.0.32', text: "Brrr, it's freezing out here!", pitch: 1.15, rate: 1.04 },
+    cioci_cold2: { src: 'assets/audio/cioci_cold2.mp3?v=2.0.32', text: "Oh, it's so cold!", pitch: 1.15, rate: 1.04 },
+    cioci_snowball: { src: 'assets/audio/cioci_snowball.mp3?v=2.0.32', text: 'Hey! You cheeky boy!', pitch: 1.15, rate: 1.04 },
+    cioci_snowball_back: { src: 'assets/audio/cioci_snowball_back.mp3?v=2.0.32', text: 'Take that!', pitch: 1.15, rate: 1.04 },
 
     babci_kurde:        { src: 'assets/audio/babci_kurde.mp3?v=2.0.7',        text: 'Kurde!', pitch: 0.95, rate: 0.92 },
     babci_oh_sugar:     { src: 'assets/audio/babci_oh_sugar.mp3?v=2.0.7',     text: 'Oh, sugar!', pitch: 0.95, rate: 0.92 },
@@ -57,6 +89,51 @@
     babci_ambient_3:    { src: 'assets/audio/babci_ambient_3.mp3?v=2.0.7',    text: 'Ah, peace and quiet.', pitch: 0.95, rate: 0.92 },
     babci_scared:       { src: 'assets/audio/babci_scared.mp3?v=2.0.7',       text: 'Oh my heart! Nathaniel!', pitch: 0.95, rate: 0.92 },
     babci_test:         { src: 'assets/audio/babci_test.mp3?v=2.0.7',         text: 'Babci has a euro for you, kochanie.', pitch: 0.95, rate: 0.92 },
+    // v2.0.34: egg delivery line (approved sample, three euros —
+    // never babci_react_1's "one euro" at the egg handover)
+    babci_eggs_3euro:   { src: 'assets/audio/babci_eggs_3euro.mp3?v=2.0.34', text: 'Thank you for the eggs, kochanie! Here are three euros!', pitch: 0.95, rate: 0.92 },
+
+    // v2.0.36: Uncle Remek re-voiced — higher, normal, calm male
+    // voice (was very deep in 2.0.35); clean-shaven, short greying
+    // hair. Oliwia & Lena from v2.0.35 unchanged. Generated by
+    // Stachu; samples in ~/workspace/glosy_2.0.36/.
+    remek_hello:     { src: 'assets/audio/remek_hello.mp3?v=2.0.37',     text: 'Mind your step, Nathaniel. Uncle Remek is working here.', pitch: 1.0, rate: 0.94 },
+    remek_smash1:    { src: 'assets/audio/remek_smash1.mp3?v=2.0.37',    text: 'Hey! Nathaniel! That was my good crate!', pitch: 1.0, rate: 0.96 },
+    remek_smash2:    { src: 'assets/audio/remek_smash2.mp3?v=2.0.37',    text: 'Oi! Watch it, little stalker!', pitch: 1.0, rate: 0.96 },
+    remek_smash3:    { src: 'assets/audio/remek_smash3.mp3?v=2.0.37',    text: 'Kurde! Mind the hay, boy!', pitch: 1.0, rate: 0.96 },
+    remek_smash4:    { src: 'assets/audio/remek_smash4.mp3?v=2.0.37',    text: 'You break it, you stack it!', pitch: 1.0, rate: 0.96 },
+    remek_all:       { src: 'assets/audio/remek_all.mp3?v=2.0.37',       text: 'Fine... two euros for the show. Now let me work!', pitch: 1.0, rate: 0.94 },
+    remek_sword:     { src: 'assets/audio/remek_sword.mp3?v=2.0.37',     text: 'Oi! Careful with that sword!', pitch: 1.0, rate: 0.96 },
+    remek_tap1:      { src: 'assets/audio/remek_tap1.mp3?v=2.0.37',      text: "I'm fixing this shelf. Again.", pitch: 1.0, rate: 0.94 },
+    remek_tap2:      { src: 'assets/audio/remek_tap2.mp3?v=2.0.37',      text: 'Hand me that hammer... no, not the sword!', pitch: 1.0, rate: 0.96 },
+    remek_ambient_1: { src: 'assets/audio/remek_ambient_1.mp3?v=2.0.37', text: 'Hmm... this plank goes here.', pitch: 1.0, rate: 0.92 },
+
+    // v2.0.39: Mr Fix-It — the deep handyman voice (the low voice
+    // that did not suit Uncle Remek in 2.0.35, re-cast here).
+    // Generated by Stachu; sample in ~/workspace/glosy_2.0.39/.
+    fixit_hello:   { src: 'assets/audio/fixit_hello.mp3?v=2.0.39',   text: "Hello, Nathaniel! I'm Mister Fix-It. I fix everything!", pitch: 0.85, rate: 0.92 },
+    fixit_work1:   { src: 'assets/audio/fixit_work1.mp3?v=2.0.39',   text: 'There we go. Good as new!', pitch: 0.85, rate: 0.92 },
+    fixit_work2:   { src: 'assets/audio/fixit_work2.mp3?v=2.0.39',   text: 'A little hammering, a little magic.', pitch: 0.85, rate: 0.92 },
+    fixit_work3:   { src: 'assets/audio/fixit_work3.mp3?v=2.0.39',   text: 'Hmm. This needs a proper fix.', pitch: 0.85, rate: 0.92 },
+    fixit_laundry: { src: 'assets/audio/fixit_laundry.mp3?v=2.0.39', text: "Don't worry, I'll sew the laundry back together.", pitch: 0.85, rate: 0.92 },
+    fixit_remek:   { src: 'assets/audio/fixit_remek.mp3?v=2.0.39',   text: "Remek, my friend! I'll help you rebuild this shed.", pitch: 0.85, rate: 0.92 },
+    fixit_snow:    { src: 'assets/audio/fixit_snow.mp3?v=2.0.39',    text: 'Even snowmen deserve a second chance.', pitch: 0.85, rate: 0.92 },
+    fixit_done:    { src: 'assets/audio/fixit_done.mp3?v=2.0.39',    text: 'All fixed! Now, where is my tea?', pitch: 0.85, rate: 0.92 },
+    fixit_tap:     { src: 'assets/audio/fixit_tap.mp3?v=2.0.39',     text: 'Careful, Nathaniel. I just fixed that!', pitch: 0.85, rate: 0.92 },
+
+    oliwia_hello: { src: 'assets/audio/oliwia_hello.mp3?v=2.0.37', text: 'Nathaniel! Want to play hopscotch with us?', pitch: 1.55, rate: 1.06 },
+    oliwia_turn:  { src: 'assets/audio/oliwia_turn.mp3?v=2.0.37',  text: 'Your turn! Hop on the glowing squares, one to ten!', pitch: 1.55, rate: 1.06 },
+    oliwia_cheer: { src: 'assets/audio/oliwia_cheer.mp3?v=2.0.37', text: 'You did it! Ten! Here are two euros!', pitch: 1.55, rate: 1.06 },
+    oliwia_oops:  { src: 'assets/audio/oliwia_oops.mp3?v=2.0.37',  text: 'Oops! Wrong square! Start again!', pitch: 1.55, rate: 1.06 },
+    oliwia_tap:   { src: 'assets/audio/oliwia_tap.mp3?v=2.0.42',   text: "I'm Oliwia! Lenka always wins, but not today!", pitch: 1.55, rate: 1.06 },
+    oliwia_sword: { src: 'assets/audio/oliwia_sword.mp3?v=2.0.37', text: 'Hey! No swords in hopscotch!', pitch: 1.55, rate: 1.08 },
+
+    lena_hello: { src: 'assets/audio/lena_hello.mp3?v=2.0.37', text: "Hi Nathaniel! We're playing hopscotch by the hammock!", pitch: 1.48, rate: 1.06 },
+    lena_rules: { src: 'assets/audio/lena_rules.mp3?v=2.0.37', text: 'Step only on the glowing square. No skipping!', pitch: 1.48, rate: 1.06 },
+    lena_cheer: { src: 'assets/audio/lena_cheer.mp3?v=2.0.37', text: 'Yay! Perfect hopping, Nathaniel!', pitch: 1.48, rate: 1.06 },
+    lena_oops:  { src: 'assets/audio/lena_oops.mp3?v=2.0.37',  text: 'Hee hee! That was the wrong one!', pitch: 1.48, rate: 1.06 },
+    lena_tap:   { src: 'assets/audio/lena_tap.mp3?v=2.0.42',   text: "I'm Lenka! Throw the stone and hop, hop, hop!", pitch: 1.48, rate: 1.06 },
+    lena_sword: { src: 'assets/audio/lena_sword.mp3?v=2.0.37', text: "Careful! You'll cut the chalk lines!", pitch: 1.48, rate: 1.08 },
   };
 
   class AudioManager {
@@ -80,6 +157,20 @@
       this.voiceBusy = false;
       this.activeVoices = []; // all currently talking, ducked by age
       this._voiceSeq = 0;
+      // v2.0.37: Oliwia & Lena share ONE voice lane. They used to be
+      // two independent speakers in the ducking mixer, and the yard
+      // fired the second girl on a fixed 1.7-1.9 s timer while the
+      // clips run 2.3-4.1 s — so they always talked over each other,
+      // and tap/oops cooldowns (2.6 s) were shorter than the clips,
+      // restarting the same line. Now: one girl speaks at a time,
+      // the next line waits in a one-slot queue (newest wins the
+      // slot), the same clip never repeats inside the cooldown, and
+      // the bubble appears when the voice actually starts (onStart).
+      // Against everyone else the old rule stands: newest line is
+      // loudest, older voices duck under it.
+      this._girlQueue = []; // at most one waiting girl line
+      this._girlGapTimer = null;
+      this._voiceStartedAt = {}; // key -> ms, repeat-cooldown clock
       this.animalGain = null;
       this.barkBuffer = null; // v2.0.13: real dog bark recording
       this.barkBufferPromise = null;
@@ -191,7 +282,11 @@
 
           this.stepIndex++;
         }
-        this.musicTimer = setTimeout(playStep, tickMs);
+        // v2.0.31: while the context is still resuming after the
+        // TAP TO START gesture, retry quickly so the first notes
+        // land immediately instead of a full tick late.
+        const delay = (this.ctx && this.ctx.state !== 'running') ? 50 : tickMs;
+        this.musicTimer = setTimeout(playStep, delay);
       };
       playStep();
     }
@@ -290,32 +385,149 @@
       return prefix === 'nath' ? 'nathaniel' : prefix;
     }
 
+    voiceKeys() { return Object.keys(VOICE_FILES); } // v2.0.28 QA: every registered clip
     playVoice(key, opts = {}) {
       const priority = !!opts.priority;
       const guardFn = typeof opts.guardFn === 'function' ? opts.guardFn : null;
       const volume = typeof opts.volume === 'number' ? opts.volume : 1.0;
-      return this.speak(key, priority, guardFn, volume);
+      const volumeFn = typeof opts.volumeFn === 'function' ? opts.volumeFn : null;
+      const onStart = typeof opts.onStart === 'function' ? opts.onStart : null;
+      return this.speak(key, priority, guardFn, volume, !!opts.recordedOnly, volumeFn, onStart);
     }
 
-    speak(key, priority = false, guardFn = null, volume = 1.0) {
+    // v2.0.37: the hopscotch girls are one conversation, not two
+    // independent speakers — see the queue in speak().
+    _voiceGroup(key) {
+      const speaker = this._voiceSpeaker(key);
+      return (speaker === 'oliwia' || speaker === 'lena') ? 'girls' : null;
+    }
+
+    // v2.0.29: quieter = further = more muffled, like a voice from
+    // the next room. Full volume stays transparent (16 kHz); the
+    // adjacent-room level (~0.22) lands near 1 kHz, a dull murmur.
+    _cutoffForVolume(vol) {
+      const v = Math.max(0, Math.min(1, vol));
+      return Math.round(16000 * Math.pow(420 / 16000, Math.pow(1 - v, 1.15)));
+    }
+
+    // v2.0.33 LIVE room acoustics: a voice that starts muffled in
+    // another room must clear up WHILE it is speaking as Nathaniel
+    // walks toward the speaker (and muffle again if he walks away).
+    // Callers pass volumeFn() = current audibility 0..1 from live
+    // distance/rooms; every 90 ms each live voice re-reads it and
+    // ramps BOTH its gain (via the mix) and its lowpass cutoff, so
+    // approaching mid-line makes the rest of the line louder and
+    // clearer instead of staying dull until the next line. A line
+    // that starts inaudible (far room) still plays silently and
+    // fades in if he gets closer in time — but while inaudible it
+    // never ducks the voices he can actually hear (see mix).
+    _refreshLiveVoices() {
+      let changed = false;
+      for (const entry of this.activeVoices) {
+        if (entry.finished || !entry.volumeFn) continue;
+        let v = null;
+        try { v = entry.volumeFn(); } catch (_) { v = null; }
+        if (typeof v !== 'number' || Number.isNaN(v)) continue;
+        v = Math.max(0, Math.min(1, v));
+        if (Math.abs(v - entry.baseVol) < 0.008) continue;
+        entry.baseVol = v;
+        entry.cutoff = this._cutoffForVolume(v);
+        if (entry.filter && this.ctx) {
+          try { entry.filter.frequency.setTargetAtTime(entry.cutoff, this.ctx.currentTime, 0.09); } catch (_) {}
+        }
+        changed = true;
+      }
+      if (changed) this._applyVoiceMix();
+      if (!this.activeVoices.some((v) => !v.finished && v.volumeFn) && this._liveVoiceTimer) {
+        clearInterval(this._liveVoiceTimer);
+        this._liveVoiceTimer = null;
+      }
+    }
+
+    _ensureLiveVoiceTimer() {
+      if (this._liveVoiceTimer) return;
+      this._liveVoiceTimer = setInterval(() => this._refreshLiveVoices(), 90);
+    }
+
+    // recordedOnly (v2.0.26 dog call): play the existing Nathaniel
+    // recording or nothing — never the phone speech synthesizer.
+    speak(key, priority = false, guardFn = null, volume = 1.0, recordedOnly = false, volumeFn = null, onStart = null) {
       if (this.muted || !VOICE_FILES[key]) return false;
       if (guardFn && !guardFn()) return false;
-      const rawVol = typeof volume === 'number' ? volume : 1.0;
-      if (rawVol <= 0.01) return false; // Silent / too far away!
+      const liveFn = typeof volumeFn === 'function' ? volumeFn : null;
+      let rawVol = typeof volume === 'number' ? volume : 1.0;
+      if (liveFn) {
+        try {
+          const v = liveFn();
+          if (typeof v === 'number' && !Number.isNaN(v)) rawVol = v;
+        } catch (_) {}
+      }
+      // Fixed-volume lines too far away stay silent; live lines may
+      // start silent and fade in as Nathaniel approaches (v2.0.33).
+      if (!liveFn && rawVol <= 0.01) return false;
+      const baseVol = liveFn
+        ? Math.max(0, Math.min(1.0, rawVol))
+        : Math.max(0.05, Math.min(1.0, rawVol));
       const entry = {
         id: ++this._voiceSeq,
         key,
         category: this._voiceCategory(key),
         priority: !!priority,
         guardFn,
-        baseVol: Math.max(0.05, Math.min(1.0, rawVol)),
+        volumeFn: liveFn,
+        onStart: typeof onStart === 'function' ? onStart : null,
+        baseVol,
         targetVol: 0,
-        node: null, gain: null, el: null, tts: false,
-        started: false, finished: false,
+        node: null, gain: null, filter: null, el: null, tts: false,
+        cutoff: this._cutoffForVolume(baseVol),
+        started: false, finished: false, queued: false,
+        recordedOnly: !!recordedOnly,
       };
-      const speaker = this._voiceSpeaker(key);
-      entry.speaker = speaker;
-      for (const v of this.activeVoices.filter((it) => !it.finished && (it.speaker || this._voiceSpeaker(it.key)) === speaker)) {
+      entry.speaker = this._voiceSpeaker(key);
+      entry.group = this._voiceGroup(key);
+      if (entry.group === 'girls') {
+        // v2.0.37 girls' lane: never over each other, never the same
+        // clip twice in a row. A line already speaking or waiting
+        // swallows its own repeat; the same clip is also refused
+        // for 7 s after it started (clips run 2.3-4.1 s, so that is
+        // a real breather, not a restart). While her sister (or she
+        // herself) is mid-line, the new line waits in the one-slot
+        // queue — the newest request wins the slot, stale ones are
+        // dropped instead of piling up and replaying old news.
+        const now = Date.now();
+        const speaking = this.activeVoices.some((v) => !v.finished && v.group === 'girls');
+        const waiting = this._girlQueue[0] || null;
+        if (this.activeVoices.some((v) => !v.finished && v.key === key)) return false;
+        if (waiting && waiting.key === key) return false;
+        if (now - (this._voiceStartedAt[key] || 0) < 7000) return false;
+        if (speaking || waiting || this._girlGapTimer) {
+          entry.queued = true;
+          this._girlQueue = [entry]; // latest wins the waiting slot
+          return true;
+        }
+      }
+      this._activateVoice(entry);
+      return true;
+    }
+
+    // Put a line on air now: same speaker's previous line fades to
+    // zero (never two voices from one character), older voices duck
+    // under the newest, bubble callback fires with the voice.
+    _activateVoice(entry) {
+      entry.queued = false;
+      // A queued girl line re-reads her live distance now, not from
+      // when she was asked to speak (v2.0.33 live acoustics).
+      if (entry.volumeFn) {
+        try {
+          const v = entry.volumeFn();
+          if (typeof v === 'number' && !Number.isNaN(v)) {
+            entry.baseVol = Math.max(0, Math.min(1.0, v));
+            entry.cutoff = this._cutoffForVolume(entry.baseVol);
+          }
+        } catch (_) {}
+      }
+      this._voiceStartedAt[entry.key] = Date.now();
+      for (const v of this.activeVoices.filter((it) => !it.finished && (it.speaker || this._voiceSpeaker(it.key)) === entry.speaker)) {
         this._fadeOutVoice(v); // own previous line -> zero, no doubling
       }
       this.activeVoices.push(entry);
@@ -325,43 +537,89 @@
       if (entry.category === 'background' && bg.length > 1) this._fadeOutVoice(bg[0]);
       const fg = this.activeVoices.filter((v) => v.category === 'foreground');
       if (fg.length > 4) this._fadeOutVoice(fg[0]);
-      this.lastVoiceKey = key;
+      this.lastVoiceKey = entry.key;
       this.lastVoiceVolume = entry.baseVol;
       this._applyVoiceMix(); // older voices duck right away, new one takes the top
+      if (entry.volumeFn) this._ensureLiveVoiceTimer(); // v2.0.33 live room acoustics
+      if (entry.onStart) { try { entry.onStart(); } catch (_) {} }
       this._startVoice(entry);
-      return true;
+    }
+
+    // v2.0.37: a girl finished — the waiting line starts after a
+    // short natural gap, never on top of her sister's last word.
+    _pumpGirlQueue() {
+      if (this._girlGapTimer || !this._girlQueue.length) return;
+      if (this.activeVoices.some((v) => !v.finished && v.group === 'girls')) return;
+      this._girlGapTimer = setTimeout(() => {
+        this._girlGapTimer = null;
+        const next = this._girlQueue.shift();
+        if (!next || next.finished || this.muted) return;
+        if (next.guardFn && !next.guardFn()) return;
+        if (this.activeVoices.some((v) => !v.finished && v.group === 'girls')) {
+          this._girlQueue.unshift(next); // someone started meanwhile; keep waiting
+          return;
+        }
+        this._activateVoice(next);
+      }, 260);
+    }
+
+    // v2.0.29: silence one speaker completely (scene change) so a
+    // leftover line never talks over the next scene's first line.
+    stopSpeaker(speaker) {
+      // v2.0.37: a silenced girl also loses her waiting line
+      this._girlQueue = this._girlQueue.filter((v) => v.speaker !== speaker);
+      for (const entry of this.activeVoices.filter((v) => (v.speaker || this._voiceSpeaker(v.key)) === speaker)) {
+        this._fadeOutVoice(entry);
+      }
+      this._applyVoiceMix();
+      this._pumpGirlQueue();
     }
 
     stopVoice(key) {
+      this._girlQueue = this._girlQueue.filter((v) => v.key !== key); // v2.0.37
       for (const entry of this.activeVoices.filter((v) => v.key === key)) {
         this._finishVoice(entry, true);
       }
       this._applyVoiceMix();
+      this._pumpGirlQueue();
     }
 
     isVoicePlaying(key) {
       return this.activeVoices.some((v) => v.key === key && !v.finished);
     }
 
+    // v2.0.37 QA: a girl line waiting for her sister to finish
+    isVoiceQueued(key) {
+      return this._girlQueue.some((v) => v.key === key);
+    }
+
     // Snapshot for QA: who is talking, in which order, at what volume.
     getVoiceMix() {
-      return this.activeVoices
-        .filter((v) => !v.finished)
-        .map((v) => ({
-          key: v.key, speaker: v.speaker || this._voiceSpeaker(v.key), category: v.category, seq: v.id,
-          baseVol: Number(v.baseVol.toFixed(2)),
-          targetVol: Number(v.targetVol.toFixed(3)),
-          started: v.started,
-        }));
+      const snap = (v) => ({
+        key: v.key, speaker: v.speaker || this._voiceSpeaker(v.key), category: v.category, seq: v.id,
+        baseVol: Number(v.baseVol.toFixed(3)), cutoff: v.cutoff || 16000,
+        targetVol: Number(v.targetVol.toFixed(3)),
+        live: !!v.volumeFn, // v2.0.33: volume/cutoff follow the player
+        started: v.started, queued: !!v.queued, // v2.0.37 girls' lane
+      });
+      return this.activeVoices.filter((v) => !v.finished).map(snap)
+        .concat(this._girlQueue.map(snap));
     }
 
     _applyVoiceMix() {
       const DUCK = [1.0, 0.38, 0.22, 0.14]; // by age: newest first
       const live = this.activeVoices.filter((v) => !v.finished);
-      const fg = live.filter((v) => v.category === 'foreground').sort((a, b) => b.id - a.id);
+      // v2.0.33: only AUDIBLE foreground voices take ducking ranks —
+      // a live line still silent in a far room must not duck the
+      // line Nathaniel can hear, nor the music, until it fades in.
+      const fg = live.filter((v) => v.category === 'foreground' && v.baseVol >= 0.12)
+        .sort((a, b) => b.id - a.id);
       fg.forEach((entry, rank) => {
         this._setVoiceVolume(entry, 0.95 * entry.baseVol * DUCK[Math.min(rank, DUCK.length - 1)]);
       });
+      for (const entry of live.filter((v) => v.category === 'foreground' && v.baseVol < 0.12)) {
+        this._setVoiceVolume(entry, 0.95 * entry.baseVol);
+      }
       for (const entry of live.filter((v) => v.category === 'background')) {
         this._setVoiceVolume(entry, 0.95 * entry.baseVol * (fg.length ? 0.16 : 0.5));
       }
@@ -384,7 +642,8 @@
       if (entry.gain && this.ctx) {
         entry.gain.gain.setTargetAtTime(Math.max(0.0001, vol), this.ctx.currentTime, 0.06);
       } else if (entry.el) {
-        try { entry.el.volume = Math.max(0.01, Math.min(1.0, vol)); } catch (_) {}
+        // v2.0.33: live voices may sit at true silence in a far room
+        try { entry.el.volume = Math.max(0, Math.min(1.0, vol)); } catch (_) {}
       }
       // speechSynthesis fallback volume is fixed at utterance start (browser
       // limit); it only runs if the mp3 itself fails to load.
@@ -399,6 +658,7 @@
       }
       setTimeout(() => this._teardownVoice(entry), 220);
       this._applyVoiceMix();
+      if (entry.group === 'girls') this._pumpGirlQueue(); // v2.0.37
     }
 
     _finishVoice(entry, stopNow) {
@@ -407,6 +667,7 @@
       this.activeVoices = this.activeVoices.filter((v) => v !== entry);
       if (stopNow) this._teardownVoice(entry);
       this._applyVoiceMix(); // remaining voices swell back up
+      if (entry.group === 'girls') this._pumpGirlQueue(); // v2.0.37
     }
 
     _teardownVoice(entry) {
@@ -417,6 +678,10 @@
       if (entry.gain) {
         try { entry.gain.disconnect(); } catch (_) {}
         entry.gain = null;
+      }
+      if (entry.filter) {
+        try { entry.filter.disconnect(); } catch (_) {}
+        entry.filter = null;
       }
       if (entry.el) {
         // v2.0.20: the HTML-audio element is shared per key — never pause
@@ -445,6 +710,9 @@
         this._teardownVoice(entry);
       }
       this.activeVoices = [];
+      // v2.0.37: no waiting girl line survives a reset/mute either
+      this._girlQueue = [];
+      if (this._girlGapTimer) { clearTimeout(this._girlGapTimer); this._girlGapTimer = null; }
       this._applyVoiceMix();
     }
 
@@ -476,7 +744,7 @@
         if (el) {
           try {
             el.currentTime = 0;
-            el.volume = Math.max(0.01, Math.min(1.0, entry.targetVol || 0.95 * entry.baseVol));
+            el.volume = Math.max(0, Math.min(1.0, entry.targetVol || 0.95 * entry.baseVol));
             entry.el = el;
             entry.started = true;
             this.usingWebAudioGain = false;
@@ -508,14 +776,23 @@
               Math.max(0.0001, entry.targetVol || 0.95 * entry.baseVol),
               this.ctx.currentTime
             );
+            const filter = this.ctx.createBiquadFilter(); // v2.0.29 room/distance muffle
+            filter.type = 'lowpass';
+            filter.frequency.value = entry.cutoff || 16000;
+            filter.Q.value = 0.4;
             src.connect(gain);
-            gain.connect(this.masterGain);
+            gain.connect(filter);
+            filter.connect(this.masterGain);
             entry.node = src;
             entry.gain = gain;
+            entry.filter = filter;
             entry.started = true;
             this.usingWebAudioGain = true;
             src.onended = finish;
             src.start(0);
+            // v2.0.33: buffer loading took a moment — Nathaniel may
+            // already be closer (or further) than at the line's start
+            if (entry.volumeFn) this._refreshLiveVoices();
             this._applyVoiceMix();
           } catch (_) {
             playHtmlAudioFallback();
@@ -527,7 +804,8 @@
     }
 
     _speakFallback(entry, info, onDone) {
-      if (entry.finished || this.muted || !global.speechSynthesis) { onDone(); return; }
+      // v2.0.26: recorded-only lines (dog call) never fall back to TTS
+      if (entry.recordedOnly || entry.finished || this.muted || !global.speechSynthesis) { onDone(); return; }
       try {
         const u = new SpeechSynthesisUtterance(info.text);
         u.lang = 'en-IE';
@@ -755,7 +1033,7 @@
     // sawtooth buzz through a 340 Hz lowpass with the amplitude fluttering
     // ~26x a second, like a throat rumbling. pitch scales it per dog
     // (Kajtek higher, Shrek deeper). Starts at absolute time t.
-    _dogGrowl(t, pitch, volume, dur = 0.85) {
+    _dogGrowl(t, pitch, volume, dur = 0.85, dest = null) {
       const f0 = 56 * pitch;
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass'; lp.frequency.value = 340 * pitch; lp.Q.value = 0.7;
@@ -772,7 +1050,7 @@
       flutterGain.gain.setValueAtTime(0.16 * volume, t + dur - 0.22);
       flutterGain.gain.linearRampToValueAtTime(0.0001, t + dur);
       flutter.connect(flutterGain); flutterGain.connect(g.gain);
-      lp.connect(g); g.connect(this.animalGain || this.sfxGain);
+      lp.connect(g); g.connect(dest || this.animalGain || this.sfxGain);
       for (const [hz, wave, peak] of [[f0, 'sawtooth', 1], [f0 * 2, 'sawtooth', 0.4], [f0 * 0.5, 'sine', 0.8]]) {
         const osc = this.ctx.createOscillator();
         osc.type = wave;
@@ -820,7 +1098,7 @@
     // Play the recorded bark `count` times at time `now`: pitch shifts the
     // same Labrador up (Kajtek) or down (Shrek), each next bark a touch
     // lower and quieter, like a real hau-hau.
-    _playBarkRecording(now, pitch, level, count) {
+    _playBarkRecording(now, pitch, level, count, dest = null) {
       const interval = Math.max(0.27, 0.37 / pitch);
       for (let i = 0; i < count; i++) {
         const src = this.ctx.createBufferSource();
@@ -828,7 +1106,7 @@
         src.playbackRate.value = pitch * (i ? 0.96 : 1) * (0.99 + Math.random() * 0.02);
         const g = this.ctx.createGain();
         g.gain.value = 0.95 * level * (i ? 0.92 : 1);
-        src.connect(g); g.connect(this.animalGain || this.sfxGain);
+        src.connect(g); g.connect(dest || this.animalGain || this.sfxGain);
         src.start(now + i * interval);
       }
       return interval;
@@ -845,17 +1123,24 @@
       const soft = !!opts.soft;
       const growl = !!opts.growl;
       const start = this.ctx.currentTime + (opts.delay || 0);
-      if (growl) this._dogGrowl(start, pitch, volume);
+      // v2.0.29: a far bark is muffled as well as quiet (lowpass bus)
+      let dest = this.animalGain || this.sfxGain;
+      if (opts.cutoff && opts.cutoff < 12000) {
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = opts.cutoff; lp.Q.value = 0.4;
+        lp.connect(dest); dest = lp;
+      }
+      if (growl) this._dogGrowl(start, pitch, volume, 0.85, dest);
       const now = start + (growl ? 0.8 : 0);
       const level = volume * (soft ? 0.85 : 1); // v2.0.11: soft bark was half level = inaudible under voices
       const recorded = !!this.barkBuffer;
       if (!recorded) this._loadBarkBuffer(); // next bark will be the real one
       this.lastAnimalSound = {
         kind: soft ? 'dog-happy' : 'dog-bark', pitch, volume, count, at: Date.now(),
-        params: { growl, growlHz: growl ? Math.round(56 * pitch) : null, growlWave: growl ? 'sawtooth' : null, growlDur: growl ? 0.85 : 0, barks: count,
+        params: { growl, cutoff: opts.cutoff || 16000, growlHz: growl ? Math.round(56 * pitch) : null, growlWave: growl ? 'sawtooth' : null, growlDur: growl ? 0.85 : 0, barks: count,
           barkSource: recorded ? 'mp3' : 'synth-fallback', barkFile: 'assets/audio/dog_bark.mp3' },
       };
-      if (recorded) { this._playBarkRecording(now, pitch, level, count); return true; }
+      if (recorded) { this._playBarkRecording(now, pitch, level, count, dest); return true; }
       for (let i = 0; i < count; i++) {
         const t = now + i * (soft ? 0.27 : 0.25);
         const dur = soft ? 0.15 : 0.2;
@@ -872,7 +1157,7 @@
           bp.frequency.exponentialRampToValueAtTime(formant * pitch * 0.7, t + dur);
           const g = this.ctx.createGain();
           this._animalEnv(g, t, peak * level, 0.005, dur);
-          src.connect(bp); bp.connect(g); g.connect(this.animalGain || this.sfxGain);
+          src.connect(bp); bp.connect(g); g.connect(dest);
           src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.03);
         }
         // voiced throat: pitch drops fast through the bark
@@ -886,7 +1171,7 @@
         bp.frequency.exponentialRampToValueAtTime(f0 * 1.5, t + dur);
         const og = this.ctx.createGain();
         this._animalEnv(og, t, 0.22 * level, 0.006, dur);
-        osc.connect(bp); bp.connect(og); og.connect(this.animalGain || this.sfxGain);
+        osc.connect(bp); bp.connect(og); og.connect(dest);
         osc.start(t); osc.stop(t + dur + 0.03);
         // chest thump underneath
         const thump = this.ctx.createOscillator();
@@ -895,7 +1180,7 @@
         thump.frequency.exponentialRampToValueAtTime(f0 * 0.34, t + dur * 0.8);
         const tg = this.ctx.createGain();
         this._animalEnv(tg, t, 0.16 * level, 0.005, dur * 0.85);
-        thump.connect(tg); tg.connect(this.animalGain || this.sfxGain);
+        thump.connect(tg); tg.connect(dest);
         thump.start(t); thump.stop(t + dur);
       }
       return true;

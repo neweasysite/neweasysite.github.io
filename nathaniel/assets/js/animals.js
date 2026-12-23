@@ -191,6 +191,111 @@
     else front(ctx, a, c, pal);
     ctx.restore();
   }
+  // v2.0.29: a defeated boar lies ON HIS SIDE — a dedicated pose, not
+  // the standing sprite squashed flat (that read as lying on his belly
+  // with legs underneath). The whole flank faces the viewer: belly
+  // patch low, bristle ridge along the top edge, head resting on the
+  // ground with a flopped ear and a shut X eye, all four legs sticking
+  // out sideways toward the viewer with hooves in the air, tail curled
+  // flat. Drawn around (0,0); caller translates/rotates (sled angle,
+  // hallway) and flips with dir:'left'.
+  // v2.0.31: a.variant 1..3 folds the legs/ear/tail/head differently
+  // so defeated boars do not all lie identically. Variant 0 is the
+  // classic pose, unchanged — the sled/hallway quest boar uses it.
+  function drawDownBoar(ctx, a) {
+    const pal = PAL.boar, t = a.t || 0;
+    const V = Math.max(0, Math.min(3, a.variant || 0));
+    const FAR_LEGS = [
+      [[-13, 8, -19, 19], [11, 8, 6, 20]],
+      [[-13, 8, -25, 15], [11, 8, 13, 17]],
+      [[-13, 8, -11, 20], [11, 8, 1, 21]],
+      [[-13, 8, -20, 17], [11, 8, 10, 15]],
+    ][V];
+    const NEAR_LEGS = [
+      [[-15, 10, -21, 23], [13, 10, 9, 24]],
+      [[-15, 10, -28, 19], [13, 10, 17, 20]],
+      [[-15, 10, -13, 24], [13, 10, 3, 25]],
+      [[-15, 10, -19, 25], [13, 10, 19, 15]],
+    ][V];
+    const HOOF_ROT = [[0.5, -0.35], [0.95, -0.85], [0.15, 0.45], [0.65, -1.15]][V];
+    const TAIL = [
+      [-34, 0, -36, 8, -30, 11],
+      [-35, -4, -38, 4, -31, 9],
+      [-32, 4, -33, 12, -27, 13],
+      [-36, 2, -34, 11, -28, 8],
+    ][V];
+    const EAR = [
+      [19, -6, 15, -15, 26, -8],
+      [19, -6, 12, -11, 26, -8],
+      [19, -6, 17, -17, 26, -8],
+      [19, -6, 14, -13, 25, -6],
+    ][V];
+    const HEAD_DY = [0, 2, -1, 3][V];
+    ctx.save();
+    if (a.scale) ctx.scale(a.scale, a.scale);
+    if (a.dir === 'left') ctx.scale(-1, 1);
+    if (a.alpha != null) ctx.globalAlpha = Math.max(0, Math.min(1, a.alpha));
+    // ground contact shadow: long and flat, the body is IN the snow
+    ctx.fillStyle = 'rgba(40,60,90,0.30)';
+    ctx.beginPath(); ctx.ellipse(1, 15, 34, 7.5, 0, 0, 7); ctx.fill();
+    // far-side legs peeking out from under the flank (darker)
+    ctx.strokeStyle = pal.dark; ctx.lineCap = 'round'; ctx.lineWidth = 5;
+    for (const leg of FAR_LEGS) {
+      ctx.beginPath(); ctx.moveTo(leg[0], leg[1]); ctx.lineTo(leg[2], leg[3]); ctx.stroke();
+    }
+    ctx.fillStyle = '#17100a';
+    for (const leg of FAR_LEGS) ctx.fillRect(leg[2] - 4, leg[3] - 2, 8, 4); // far hooves
+    // tail curled flat on the ground behind him
+    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-25, 2);
+    ctx.bezierCurveTo(TAIL[0], TAIL[1], TAIL[2], TAIL[3], TAIL[4], TAIL[5]); ctx.stroke();
+    // the flank itself: one big horizontal body, slightly domed
+    ell(ctx, -2, 1, 27, 14.5, pal.body);
+    ell(ctx, -3, -4, 23, 10, pal.dark);            // dark saddle along the back
+    ell(ctx, -1, 7, 21, 8, pal.belly);             // pale belly facing the viewer
+    ell(ctx, -14, 3, 10, 8.5, pal.body);           // hindquarter roundness
+    // bristle ridge standing along the top edge of the back
+    ctx.fillStyle = '#1b1008';
+    for (let i = -24; i <= 14; i += 3.8) {
+      const topY = 1 - 14.5 * Math.sqrt(Math.max(0, 1 - ((i + 2) / 27) ** 2));
+      ctx.beginPath();
+      ctx.moveTo(i, topY + 3); ctx.lineTo(i + 1.9, topY - 4.5); ctx.lineTo(i + 3.8, topY + 3);
+      ctx.fill();
+    }
+    // near legs sticking straight out toward the viewer, hooves up —
+    // the clearest "rolled onto his side" cue there is
+    ctx.strokeStyle = pal.leg; ctx.lineWidth = 6;
+    for (const leg of NEAR_LEGS) {
+      ctx.beginPath(); ctx.moveTo(leg[0], leg[1]); ctx.lineTo(leg[2], leg[3]); ctx.stroke();
+    }
+    ctx.fillStyle = '#17100a';
+    NEAR_LEGS.forEach((leg, i) => {
+      ctx.save(); ctx.translate(leg[2] - 1, leg[3] + 1); ctx.rotate(HOOF_ROT[i]);
+      ctx.fillRect(-4.5, -2, 9, 4.5); ctx.restore();
+    });
+    // head resting sideways on the ground, snout forward
+    ctx.save(); ctx.translate(0, HEAD_DY);
+    ctx.fillStyle = pal.head;
+    ctx.beginPath();
+    ctx.moveTo(16, -8); ctx.quadraticCurveTo(30, -9, 36, -1);
+    ctx.lineTo(36, 8); ctx.quadraticCurveTo(28, 13, 17, 10);
+    ctx.closePath(); ctx.fill();
+    tri(ctx, EAR[0], EAR[1], EAR[2], EAR[3], EAR[4], EAR[5], pal.dark); // ear flopped flat
+    tri(ctx, 20.5, -7, 18, -12, 24, -8.4, '#8a5a44');
+    ell(ctx, 37, 3.5, 4.2, 5.6, pal.snout);        // snout disc on the snow
+    ell(ctx, 38, 1.6, 1, 1.1, '#3a1f18'); ell(ctx, 38, 5.6, 1, 1.1, '#3a1f18');
+    ctx.strokeStyle = '#fffbea'; ctx.lineWidth = 2.2; // tusk curving up
+    ctx.beginPath(); ctx.moveTo(31, 9); ctx.quadraticCurveTo(37, 10, 36, 2); ctx.stroke();
+    // shut X eye — out cold, not standing there blinking
+    ctx.strokeStyle = '#140c06'; ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(24.5, -3.5); ctx.lineTo(29.5, 1.5);
+    ctx.moveTo(29.5, -3.5); ctx.lineTo(24.5, 1.5);
+    ctx.stroke();
+    ctx.restore(); // head
+    ctx.lineCap = 'butt';
+    ctx.restore();
+  }
   function dirFrom(dx, dy, prev) {
     if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return prev || 'right';
     return Math.abs(dx) > Math.abs(dy) * 0.9 ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
@@ -203,5 +308,5 @@
     wed:    { body: '#17171c', belly: '#23232a', head: '#17171c', ear: '#17171c', inner: '#7a4b5a', dark: '#0b0b0e', leg: '#17171c', paw: '#2a2a32', eye: '#9dff6a', nose: '#f08fa8' },
     boar:   { body: '#4a2f1c', belly: '#6b4a31', head: '#3f2717', dark: '#24160b', leg: '#3a2414', snout: '#c98b7a' },
   };
-  global.Animals = { draw, dirFrom, PAL, CFG };
+  global.Animals = { draw, drawDownBoar, dirFrom, PAL, CFG };
 })(window);

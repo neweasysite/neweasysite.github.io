@@ -71,6 +71,13 @@ html, body {
   display: flex;
   align-items: center;
   gap: 6px;
+  /* v2.0.38: HUD pills never eat a canvas tap (an adult standing
+     under the euro/timer pills stayed untappable); only the real
+     icon buttons below take touches. */
+  pointer-events: none;
+}
+
+.hud-right .icon-btn {
   pointer-events: auto;
 }
 
@@ -405,6 +412,35 @@ html, body {
   transform: none;
 }
 
+/* v2.0.26: SNOWBALL/THROW in the HIDE slot outdoors — icy blue so
+   it never reads as the indoor HIDE button; holding a ball glows,
+   and on bare ice (no snow to scoop) it greys out as NO SNOW. */
+.sneak-btn.snowball-mode {
+  background: radial-gradient(circle at 30% 25%, #bfe6ff, #3d7ab8 70%, #26557f);
+  border-color: rgba(230, 248, 255, 0.9);
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(10, 40, 70, 0.65);
+}
+.sneak-btn.snowball-mode.active {
+  background: radial-gradient(circle at 30% 25%, #ffffff, #7cc4e8 65%, #3d7ab8);
+  border-color: #ffffff;
+  color: #123a5c;
+  text-shadow: none;
+  box-shadow: 0 0 20px rgba(160, 220, 255, 0.9), 0 6px 16px rgba(0,0,0,0.45);
+}
+.sneak-btn.snowball-mode.locked,
+.sneak-btn.snowball-mode:disabled {
+  background: radial-gradient(circle at 30% 25%, #555c60, #2e3336);
+  border-color: rgba(205, 214, 220, 0.28);
+  color: rgba(220, 226, 230, 0.72);
+  text-shadow: none;
+  opacity: 0.56;
+  filter: grayscale(0.88);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  cursor: not-allowed;
+}
+.sneak-btn.snowball-mode .btn-label { font-size: 10px; letter-spacing: 0.2px; }
+
 .sneak-btn .btn-emoji { font-size: 20px; line-height: 1; }
 .sneak-btn .btn-label { font-size: 11px; font-weight: 700; margin-top: 2px; }
 .sneak-btn .btn-sub { font-size: 9.5px; opacity: 0.85; font-weight: 800; }
@@ -508,7 +544,9 @@ html, body {
 
 .cast-strip {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* v2.0.40: eight in the cast (Oliwia, Lena, Uncle Remek joined) —
+     two rows of four so portraits and names stay readable on a phone */
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   margin: 10px 0 12px;
   padding: 8px 6px;
@@ -699,6 +737,28 @@ html, body {
   gap: 10px;
 }
 
+/* v2.0.39: record score line + scoreboard save/share buttons */
+.best-line {
+  margin: 8px 0 2px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--gold-bright);
+}
+.best-line:empty { display: none; }
+.score-actions {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0;
+}
+.score-actions .secondary-btn { flex: 1; font-size: 14.5px; padding: 11px 8px; }
+.score-actions .share-btn {
+  background: linear-gradient(180deg, #2e9e5b, #1d7a46);
+  border-color: rgba(140, 255, 190, 0.55);
+  color: #ffffff;
+}
+
 /* ==================== END SCREEN ==================== */
 .end-title {
   font-family: var(--font-display);
@@ -808,14 +868,18 @@ html, body {
 /* v2.0.21: four how-to lines now — compact the start card on short
    portrait phones so PLAY + credits stay above the bottom bar */
 @media (max-height: 840px) and (orientation: portrait) {
-  .start-card { padding: 12px 14px 10px; }
-  .title-top { font-size: 30px; }
-  .cast-strip { margin: 4px 0; padding: 5px; }
-  .cast-portrait { width: 42px; height: 42px; }
-  .how-to-list { font-size: 12px; gap: 5px; padding: 8px 10px; margin-bottom: 9px; }
-  .duration-row { margin-bottom: 9px; }
-  .controls-note { margin-top: 7px; }
-  .credits-line { margin-top: 7px; }
+  .start-card { padding: 10px 14px 8px; }
+  .festive-ribbon { margin-bottom: 3px; }
+  .game-title { margin-bottom: 4px; }
+  .title-top { font-size: 28px; }
+  .title-sub { font-size: 18px; }
+  .cast-strip { margin: 3px 0; padding: 4px; }
+  .cast-portrait { width: 38px; height: 38px; }
+  .how-to-list { font-size: 11.5px; line-height: 1.22; gap: 4px; padding: 7px 10px; margin-bottom: 7px; }
+  .duration-row { margin-bottom: 7px; }
+  .primary-btn { padding: 10px 18px; font-size: 18px; }
+  .controls-note { margin-top: 6px; font-size: 10.5px; }
+  .credits-line { margin-top: 6px; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
@@ -878,6 +942,16 @@ html, body {
   margin-bottom: 8px;
 }
 
+/* v2.0.29: X close at the TOP of the mini-game window (sled + eggs) */
+.mg-close-x {
+  width: 38px; height: 38px; flex: 0 0 auto;
+  border-radius: 12px; border: 2px solid #ffb3ab;
+  background: linear-gradient(135deg, #d9383a, #a31e22);
+  color: #fff; font-size: 18px; font-weight: 900; line-height: 1;
+  cursor: pointer; touch-action: manipulation;
+}
+.mg-close-x:active { transform: scale(0.94); }
+.mg-close-x.hidden { display: none !important; }
 .mg-hud-title {
   font-family: var(--font-display);
   font-weight: 700;
@@ -962,6 +1036,32 @@ html, body {
 .mg-brick-controls.hidden {
   display: none !important;
 }
+
+/* v2.0.31: analog joystick for sled run + egg catch (no arrow buttons) */
+.mg-joystick {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  margin-top: 10px;
+}
+.mg-joystick.hidden { display: none !important; }
+.mg-joy-base {
+  position: relative; width: 132px; height: 132px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.22), rgba(0,0,0,0.35) 72%);
+  border: 2.5px solid rgba(255, 214, 112, 0.65);
+  box-shadow: inset 0 3px 12px rgba(0,0,0,0.45), 0 4px 14px rgba(0,0,0,0.35);
+  touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mg-joy-knob {
+  position: absolute; left: 50%; top: 50%; width: 58px; height: 58px;
+  margin: -29px 0 0 -29px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #ffe9a8, #f2b63c 62%, #c47f12);
+  border: 2.5px solid #7a4d00;
+  box-shadow: 0 5px 12px rgba(0,0,0,0.45);
+  pointer-events: none;
+}
+.mg-joy-label {
+  font-family: var(--font-display); font-weight: 700; font-size: 12px;
+  letter-spacing: 2px; color: var(--gold-bright); opacity: 0.9;
+}
 .brick-ctrl-btn {
   flex: 1;
   padding: 13px 14px;
@@ -1039,6 +1139,34 @@ html, body {
   font-weight: 800;
   font-size: 12px;
   cursor: pointer;
+}
+
+/* v2.0.26: always-visible sled exit — big, red, impossible to miss
+   mid-ride; leaving never waits for the 2-minute run to end. */
+.mg-sled-bar {
+  display: flex;
+  margin-top: 8px;
+}
+.mg-sled-bar.hidden {
+  display: none !important;
+}
+.sled-exit-btn {
+  flex: 1;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 2px solid #ffb3ab;
+  background: linear-gradient(135deg, #d9383a, #a31e22);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(0,0,0,0.4);
+  touch-action: manipulation;
+}
+.sled-exit-btn:active {
+  transform: scale(0.97);
 }
 
 /* ==================== v2.0.9 WORLD PADDING ====================
@@ -1168,3 +1296,392 @@ html, body {
 .credits-contact { margin: 14px 0 18px; font-size: 14px; line-height: 1.55; color: #d9e6df; }
 .credits-contact a { color: var(--gold-bright); font-weight: 800; }
 #btn-credits-gotit { width: 100%; }
+
+/* v2.0.25: fullscreen thumb lift — in fullscreen the whole bottom
+   control cluster (joystick, action buttons and the context pill
+   riding above them) sits 56px higher so thumbs do not have to
+   press right against the bottom edge of the phone. Normal
+   (windowed) mode is untouched. body.fs-mode follows the real
+   fullscreen state (game.js syncFullscreenButtons). */
+body.fs-mode #touch-controls {
+  bottom: calc(max(12px, env(safe-area-inset-bottom), var(--bottom-padding, 0px)) + 56px);
+}
+
+/* ===== v2.0.31 preloader: poster fullscreen + bar, then TAP TO START =====
+   The poster graphic is on screen from the first frame (sharp copy
+   contained, blurred copy filling the rest), the progress bar rides
+   over its foot, then fades so the poster stands alone for a beat.
+   Then TAP TO START appears and waits: that tap unlocks audio and
+   starts the menu music before the main menu is revealed. */
+#preloader {
+  position: fixed; inset: 0; z-index: 200;
+  background: #0a1f18;
+  overflow: hidden;
+  transition: opacity 0.5s ease;
+}
+#preloader.pre-hide { opacity: 0; pointer-events: none; }
+.pre-poster-bg {
+  position: absolute; inset: -6%;
+  width: 112%; height: 112%;
+  object-fit: cover;
+  filter: blur(28px) brightness(0.55) saturate(1.1);
+}
+.pre-poster {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  animation: prePosterZoom 3.6s ease-out both;
+}
+@keyframes prePosterZoom {
+  from { transform: scale(1.045); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pre-poster { animation: none; }
+}
+.pre-load-box {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 26px);
+  transform: translateX(-50%);
+  width: min(80vw, 380px);
+  text-align: center;
+  padding: 14px 18px 12px;
+  border-radius: 18px;
+  background: rgba(7, 20, 15, 0.72);
+  border: 1px solid rgba(255, 211, 102, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: opacity 0.45s ease;
+}
+.pre-load-box.pre-done { opacity: 0; pointer-events: none; }
+.pre-bar {
+  height: 16px; border-radius: 999px; overflow: hidden;
+  background: rgba(255,255,255,0.14); border: 2px solid rgba(255,207,74,0.55);
+}
+.pre-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #2e9e5b, #ffcf4a);
+  border-radius: 999px; transition: width 0.05s linear;
+}
+.pre-pct {
+  margin-top: 8px;
+  font-family: var(--font-display); font-weight: 700; font-size: 15px;
+  color: #ffe9b3;
+}
+
+.pre-start-btn {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 34px);
+  transform: translateX(-50%);
+  z-index: 2;
+  width: min(82vw, 360px);
+  min-height: 68px;
+  padding: 18px 28px;
+  border-radius: 20px;
+  border: 2px solid #fff3c4;
+  background: linear-gradient(180deg, #32b86d 0%, #1d8a4e 100%);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 7vw, 30px);
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  box-shadow: 0 6px 0 #10542e, 0 14px 34px rgba(0, 0, 0, 0.55);
+  animation: preStartIn 0.45s ease-out both;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.pre-start-btn[hidden] { display: none !important; }
+.pre-start-btn:disabled {
+  cursor: wait;
+  filter: saturate(0.55) brightness(0.85);
+  animation: preStartIn 0.45s ease-out both;
+}
+.pre-start-btn:active:not(:disabled) {
+  transform: translateX(-50%) translateY(3px);
+  box-shadow: 0 3px 0 #10542e, 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+.pre-start-btn:focus-visible {
+  outline: 3px solid var(--gold-bright);
+  outline-offset: 3px;
+}
+@keyframes preStartIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(14px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pre-start-btn { animation: none; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .pre-start-btn {
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
+    min-height: 54px;
+    padding: 12px 24px;
+    font-size: 22px;
+  }
+}
+
+/* ===== v2.0.30 main menu: spread over the whole screen =====
+   No more square card in the middle: title and cast up top, round
+   time + PLAY in the lower reach of the thumb, K.G. STUDIO credits
+   pinned to the foot with clear air above and below them. */
+#start-screen {
+  padding: max(env(safe-area-inset-top, 0px), 10px) 18px
+    calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  background: linear-gradient(180deg,
+    rgba(7, 20, 15, 0.74), rgba(7, 20, 15, 0.34) 34%,
+    rgba(7, 20, 15, 0.34) 60%, rgba(7, 20, 15, 0.8));
+}
+#start-screen .start-card {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 680px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: clamp(30px, 5dvh, 64px) 4px 0;
+  text-align: center;
+}
+#start-screen .festive-ribbon {
+  font-size: 13px;
+  padding: 6px 16px;
+  margin-bottom: 14px;
+}
+#start-screen .game-title { margin-bottom: 0; }
+#start-screen .title-top { font-size: clamp(46px, 12.5vw, 84px); }
+#start-screen .title-sub { font-size: clamp(28px, 7vw, 42px); margin-top: 4px; }
+#start-screen .cast-strip {
+  width: 100%;
+  max-width: 620px;
+  margin: clamp(18px, 4dvh, 40px) 0 0;
+  padding: 14px 10px;
+  gap: 8px;
+  background: rgba(7, 20, 15, 0.45);
+}
+#start-screen .cast-portrait { width: min(15vw, 84px); height: min(15vw, 84px); }
+#start-screen .cast-item span { font-size: 13px; }
+#start-screen .duration-row {
+  margin-top: auto;
+  margin-bottom: 18px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+#start-screen .duration-title { font-size: 16px; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+#start-screen .dur-btn { padding: 9px 20px; font-size: 16px; }
+#start-screen #btn-play {
+  width: 100%;
+  max-width: 540px;
+  padding: 19px 24px;
+  font-size: 26px;
+  border-radius: 20px;
+}
+#start-screen .credits-line {
+  margin-top: 30px;
+  padding-bottom: 6px;
+  font-size: 12px;
+  color: rgba(240, 248, 242, 0.78);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Short landscape phones: same spread, compact pieces */
+@media (max-height: 500px) and (orientation: landscape) {
+  #start-screen .start-card { padding-top: 0; }
+  #start-screen .festive-ribbon { font-size: 11px; padding: 4px 12px; margin-bottom: 6px; }
+  #start-screen .title-top { font-size: 38px; }
+  #start-screen .title-sub { font-size: 22px; }
+  /* v2.0.40: short landscape — all eight in one row, compact */
+  #start-screen .cast-strip { margin-top: 10px; padding: 6px; grid-template-columns: repeat(8, 1fr); }
+  #start-screen .cast-portrait { width: 40px; height: 40px; }
+  #start-screen .cast-item span { font-size: 11px; white-space: nowrap; }
+  #start-screen .duration-row { margin-bottom: 10px; }
+  #start-screen .dur-btn { padding: 6px 14px; font-size: 14px; }
+  #start-screen #btn-play { max-width: 440px; padding: 12px 20px; font-size: 20px; }
+  #start-screen .credits-line { margin-top: 14px; }
+}
+
+/* ===== v2.0.33 egg basket in the top corner =====
+   From the 20th caught egg until Babci takes the basket at home,
+   it hangs in the top-right corner under mute/pause — visible
+   the whole way back through the yard and inside the house. */
+#hud .egg-pill {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(74, 48, 8, 0.94), rgba(22, 48, 34, 0.94));
+  border-color: rgba(255, 207, 74, 0.85);
+  color: var(--gold-bright);
+  font-size: 15px;
+  padding: 6px 12px;
+  animation: eggBasketPulse 1.6s ease-in-out infinite;
+}
+@keyframes eggBasketPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud .egg-pill { animation: none; }
+}
+@media (max-width: 380px) {
+  #hud .egg-pill { top: 42px; font-size: 13.5px; padding: 5px 10px; }
+}
+
+/* ===== v2.0.45: Continue / New Game / Reload ===== */
+#start-screen #btn-continue {
+  width: 100%;
+  max-width: 540px;
+  padding: 17px 24px;
+  font-size: 25px;
+  border-radius: 20px;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+#start-screen #btn-continue .btn-sub-line {
+  flex-basis: 100%;
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.92;
+  letter-spacing: 0.2px;
+}
+#start-screen #btn-play.new-game-btn {
+  width: 100%;
+  max-width: 540px;
+  margin-top: 12px;
+  padding: 13px 20px;
+  font-size: 19px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 218, 128, 0.55);
+  background: rgba(7, 20, 15, 0.55);
+  color: var(--cream);
+  box-shadow: none;
+}
+#start-screen #btn-play.confirm-btn {
+  background: linear-gradient(180deg, #c0392b 0%, #96281b 100%);
+  border-color: #ffb3a7;
+  color: #fff;
+}
+.pause-progress { margin: -6px 0 14px; font-size: 14.5px; }
+.danger-btn { color: #ffb3a7; border-color: rgba(255, 120, 100, 0.35); }
+.danger-btn.confirm-btn {
+  background: linear-gradient(180deg, #c0392b 0%, #96281b 100%);
+  border-color: #ffb3a7;
+  color: #fff;
+  font-weight: 800;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #start-screen #btn-continue { max-width: 440px; padding: 10px 18px; font-size: 19px; }
+  #start-screen #btn-continue .btn-sub-line { font-size: 12px; }
+  #start-screen #btn-play.new-game-btn { max-width: 440px; margin-top: 8px; padding: 9px 16px; font-size: 16px; }
+}
+
+/* ===== v2.0.46: main menu fits the phone, no scrolling =====
+   In the app the usable height is smaller than the full screen,
+   and with CONTINUE + NEW GAME + record line the old menu ran
+   past the bottom — credits needed a scroll to see. Everything
+   now scales with dvh (the real visible height) and the buttons
+   are a size smaller, so the whole menu — ribbon, title, cast,
+   round time, CONTINUE, NEW GAME, record, credits — fits one
+   screen in portrait and landscape, worst case included. */
+#start-screen .start-card { padding-top: clamp(6px, 2.2dvh, 40px); }
+#start-screen .festive-ribbon {
+  font-size: 12px;
+  padding: 5px 14px;
+  margin-bottom: clamp(4px, 1.2dvh, 12px);
+}
+#start-screen .title-top { font-size: clamp(32px, min(11vw, 6.8dvh), 72px); }
+#start-screen .title-sub { font-size: clamp(19px, min(6vw, 4dvh), 38px); margin-top: 2px; }
+#start-screen .cast-strip {
+  margin-top: clamp(8px, 2dvh, 28px);
+  padding: 10px 8px;
+  gap: 6px;
+}
+#start-screen .cast-portrait {
+  width: min(13vw, 7.2dvh, 76px);
+  height: min(13vw, 7.2dvh, 76px);
+}
+#start-screen .cast-item span { font-size: 12px; }
+#start-screen .duration-row { margin-bottom: clamp(8px, 1.6dvh, 16px); gap: 10px; }
+#start-screen .duration-title { font-size: 15px; }
+#start-screen .dur-btn { padding: 7px 16px; font-size: 15px; }
+#start-screen #btn-continue { padding: 12px 20px; font-size: 22px; border-radius: 18px; }
+#start-screen #btn-continue .btn-sub-line { font-size: 13px; }
+#start-screen #btn-play { padding: 14px 20px; font-size: 23px; border-radius: 18px; }
+#start-screen #btn-play.new-game-btn {
+  margin-top: 10px;
+  padding: 10px 16px;
+  font-size: 17px;
+  border-radius: 14px;
+}
+#start-screen .best-line { margin: 7px 0 0; font-size: 14px; }
+#start-screen .credits-line {
+  margin-top: clamp(10px, 2dvh, 24px);
+  padding-bottom: 2px;
+  font-size: 11.5px;
+}
+/* Short landscape phones: one cast row, everything a notch
+   smaller again so credits stay on screen at ~300px height. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #start-screen .festive-ribbon { font-size: 10.5px; padding: 3px 12px; margin-bottom: 4px; }
+  #start-screen .title-top { font-size: 27px; }
+  #start-screen .title-sub { font-size: 17px; margin-top: 0; }
+  #start-screen .cast-strip { margin-top: 6px; padding: 5px 6px; }
+  #start-screen .cast-portrait { width: 32px; height: 32px; }
+  #start-screen .cast-item span { font-size: 10.5px; }
+  #start-screen .duration-row { margin-bottom: 7px; }
+  #start-screen .duration-title { font-size: 13px; }
+  #start-screen .dur-btn { padding: 5px 13px; font-size: 13.5px; }
+  #start-screen #btn-continue { padding: 8px 18px; font-size: 18px; }
+  #start-screen #btn-continue .btn-sub-line { font-size: 11.5px; }
+  #start-screen #btn-play { padding: 10px 18px; font-size: 19px; }
+  #start-screen #btn-play.new-game-btn { margin-top: 7px; padding: 7px 14px; font-size: 15px; }
+  #start-screen .best-line { margin-top: 5px; font-size: 12.5px; }
+  #start-screen .credits-line { margin-top: 8px; font-size: 10.5px; }
+}
+/* v2.0.46: RESTART ROUND two-tap confirm turns red like the rest */
+#btn-restart-pause.confirm-btn {
+  background: linear-gradient(180deg, #c0392b 0%, #96281b 100%);
+  border-color: #ffb3a7;
+  color: #fff;
+  font-weight: 800;
+}
+/* v2.0.46: very short portrait (small phones / big app chrome) —
+   one more compact tier, round-time row never wraps to two lines */
+@media (max-height: 620px) and (orientation: portrait) {
+  #start-screen .title-top { font-size: clamp(28px, min(10vw, 5.6dvh), 40px); }
+  #start-screen .title-sub { font-size: clamp(16px, min(5.4vw, 3.4dvh), 24px); }
+  #start-screen .cast-strip { padding: 8px 6px; }
+  #start-screen .cast-portrait { width: min(12vw, 6dvh, 56px); height: min(12vw, 6dvh, 56px); }
+  #start-screen .cast-item span { font-size: 11px; }
+  #start-screen .duration-row { flex-wrap: nowrap; gap: 7px; }
+  #start-screen .duration-title { font-size: 13px; white-space: nowrap; }
+  #start-screen .dur-btn { padding: 6px 11px; font-size: 13.5px; white-space: nowrap; }
+  #start-screen #btn-continue { padding: 10px 16px; font-size: 20px; }
+  #start-screen #btn-play { padding: 12px 16px; font-size: 21px; }
+  #start-screen #btn-play.new-game-btn { margin-top: 8px; padding: 8px 14px; font-size: 16px; }
+  #start-screen .credits-line { margin-top: 8px; }
+}
+/* v2.0.46: very short landscape (~300px usable in the app) */
+@media (max-height: 340px) and (orientation: landscape) {
+  #start-screen .festive-ribbon { font-size: 10px; padding: 2px 11px; margin-bottom: 3px; }
+  #start-screen .title-top { font-size: 21px; }
+  #start-screen .title-sub { font-size: 14px; }
+  #start-screen .cast-strip { margin-top: 3px; padding: 3px 6px; }
+  #start-screen .cast-portrait { width: 25px; height: 25px; }
+  #start-screen .cast-item span { font-size: 10px; }
+  #start-screen .duration-row { margin-bottom: 5px; }
+  #start-screen .duration-title { font-size: 12px; }
+  #start-screen .dur-btn { padding: 4px 11px; font-size: 12.5px; }
+  #start-screen #btn-continue { padding: 6px 16px; font-size: 16.5px; }
+  #start-screen #btn-continue .btn-sub-line { font-size: 10.5px; }
+  #start-screen #btn-play { padding: 8px 16px; font-size: 17px; }
+  #start-screen #btn-play.new-game-btn { margin-top: 5px; padding: 6px 12px; font-size: 14px; }
+  #start-screen .best-line { margin-top: 4px; font-size: 11.5px; }
+  #start-screen .credits-line { margin-top: 6px; font-size: 10px; }
+}

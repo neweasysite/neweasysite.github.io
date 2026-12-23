@@ -21,6 +21,11 @@
   ];
   const VOICE = { sky: 'nath_pet_sky', wed: 'nath_pet_wednesday', eve: 'nath_pet_eve', fish: 'nath_pet_fish' };
   const LINES = { sky: 'Good boy, Sky!', wed: 'Hey Wednesday, good kitty!', eve: 'Hi Eve! Look at you go!', fish: 'Whoa, cool fishies!' };
+  // v2.0.28: tap-to-call, like Kajtek/Shrek outside. Sky is the house
+  // DOG and comes running; Wednesday is a cat and pointedly does not;
+  // Eve and the fish react where they are.
+  const CALL_VOICE = { sky: 'nath_call_sky', wed: 'nath_call_wednesday', eve: 'nath_call_eve', fish: 'nath_call_fish' };
+  const CALL_LINES = { sky: 'Sky! Come here!', wed: 'Wednesday! Come here!', eve: 'Eve! Hello!', fish: 'Hello, fishies!' };
   function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
   function rectDist(px, py, r) { const nx = Math.max(r.x, Math.min(px, r.x + r.w)), ny = Math.max(r.y, Math.min(py, r.y + r.h)); return Math.hypot(px - nx, py - ny); }
 
@@ -37,6 +42,8 @@
       this.sky = { id: 'sky', name: 'Sky', x: 342, y: 920, r: 16, path: [], state: 'nap', timer: 6, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0 };
       this.wed = { id: 'wed', name: 'Wednesday', x: 1000, y: 760, r: 14, path: [], state: 'go_l', timer: 0, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0 };
       this.cage = CAGE;
+      this.callCd = {}; this.lastCall = null; this.playerPos = null;
+      this.eveBoostT = 0; this.evePhase = 0; this.fishBoostT = 0;
       this._route(this.wed, AQUA_L);
     }
     // Nearest point on open floor to (x,y) for a body of radius r, or null.
@@ -166,19 +173,54 @@
     reset() {
       this.hearts = [];
       this.bubbles = [];
-      Object.assign(this.sky, { x: 342, y: 920, path: [], state: 'nap', timer: 6, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0, wagBoost: 0, wrrT: 0, alertT: 0 });
-      Object.assign(this.wed, { x: 1000, y: 760, path: [], state: 'go_l', timer: 0, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0, meowT: 0 });
+      Object.assign(this.sky, { x: 342, y: 920, path: [], state: 'nap', timer: 6, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0, wagBoost: 0, wrrT: 0, alertT: 0, callT: 0, trickT: 0, orbitA: 0, routeCd: 0 });
+      Object.assign(this.wed, { x: 1000, y: 760, path: [], state: 'go_l', timer: 0, dir: 'right', walk: 0, moving: false, stuckT: 0, dest: null, routeTries: 0, routeTime: 0, meowT: 0, ignoreT: 0 });
+      this.callCd = {}; this.lastCall = null; this.eveBoostT = 0; this.fishBoostT = 0;
       this._route(this.wed, AQUA_L);
     }
     update(dt, people) {
       this.t += dt;
-      for (const f of this.fish) { f.x += f.d * f.v * dt; if (f.x < 12) { f.x = 12; f.d = 1; } if (f.x > AQUA.w - 26) { f.x = AQUA.w - 26; f.d = -1; } f.ph += dt * 11; }
+      if (people && people[0]) this.playerPos = { x: people[0].x, y: people[0].y };
+      for (const k of Object.keys(this.callCd)) if (this.callCd[k] > 0) this.callCd[k] -= dt;
+      if (this.eveBoostT > 0) this.eveBoostT -= dt;
+      if (this.fishBoostT > 0) this.fishBoostT -= dt;
+      this.evePhase += dt * (this.eveBoostT > 0 ? 11 : 5);
+      const fishMul = this.fishBoostT > 0 ? 2.6 : 1;
+      for (const f of this.fish) { f.x += f.d * f.v * fishMul * dt; if (f.x < 12) { f.x = 12; f.d = 1; } if (f.x > AQUA.w - 26) { f.x = AQUA.w - 26; f.d = -1; } f.ph += dt * 11; }
       for (const b of this.airBubbles) { b.y -= b.v * dt; if (b.y < 4) { b.y = AQUA.h - 12; b.x = 20 + Math.floor(Math.random() * 4) * 10 + Math.random() * 6; } }
       for (let i = this.hearts.length - 1; i >= 0; i--) { const h = this.hearts[i]; h.life -= dt; h.y -= 26 * dt; if (h.life <= 0) this.hearts.splice(i, 1); }
       for (let i = this.bubbles.length - 1; i >= 0; i--) { const b = this.bubbles[i]; b.life -= dt; if (b.life <= 0) this.bubbles.splice(i, 1); }
       // Sky: mostly naps (curled up), sometimes trots through the whole house
       const s = this.sky;
       if (s.alertT > 0) s.alertT -= dt; // v2.0.15: head up while he growls wrr
+      // v2.0.28: called by tap — Sky runs to Nathaniel (re-routing as
+      // he moves), circles him doing tricks, then settles back down.
+      if ((s.state === 'call' || s.state === 'trick') && this.playerPos) {
+        const pp = this.playerPos;
+        s.alertT = Math.max(s.alertT || 0, 0.4); s.wagBoost = Math.max(s.wagBoost || 0, 0.6);
+        if (s.state === 'call') {
+          s.callT -= dt; s.routeCd = (s.routeCd || 0) - dt;
+          const dp = Math.hypot(pp.x - s.x, pp.y - s.y);
+          if (dp < 58) { s.state = 'trick'; s.trickT = 3.4; s.orbitA = Math.atan2(s.y - pp.y, s.x - pp.x); s.path = []; }
+          else {
+            if (s.routeCd <= 0) { s.routeCd = 0.65; this._route(s, { x: pp.x, y: pp.y + 34 }); }
+            if (this._walk(s, dt, 132) && dp >= 58 && s.routeCd > 0.2) s.routeCd = 0.2;
+          }
+          if (s.callT <= 0) { s.state = 'nap'; s.timer = 5; s.path = []; }
+        } else {
+          s.trickT -= dt; s.orbitA += dt * 3.6;
+          const tx = pp.x + Math.cos(s.orbitA) * 48, ty = pp.y + 8 + Math.sin(s.orbitA) * 34;
+          const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy);
+          if (d > 3) {
+            const M = global.GameMap, k = Math.min(d, 150 * dt);
+            if (M && M.resolveMovement) { const r = M.resolveMovement(s.x, s.y, dx / d * k, dy / d * k, s.r); s.x = r.x; s.y = r.y; }
+            else { s.x += dx / d * k; s.y += dy / d * k; }
+            s.dir = global.Animals.dirFrom(dx, dy, s.dir); s.moving = true; s.walk += dt * 15;
+          }
+          if (Math.random() < dt * 2.4) this.hearts.push({ x: s.x + (Math.random() - 0.5) * 26, y: s.y - 24, life: 1.2 });
+          if (s.trickT <= 0) { s.state = 'nap'; s.timer = 7 + Math.random() * 6; s.moving = false; }
+        }
+      }
       s.timer -= dt;
       if (s.state === 'nap' && s.timer <= 0) {
         if (this._pickSpot(s)) s.state = 'walk';
@@ -187,8 +229,14 @@
       else if (s.state === 'walk' && this._walk(s, dt, 52)) { s.state = 'nap'; s.timer = 10 + Math.random() * 10; }
       // Wednesday: stalks the aquarium from the left side, then the right, wanders off, comes back
       const w = this.wed;
+      if (w.ignoreT > 0) { // v2.0.28: called, looked, decided not to come
+        w.ignoreT -= dt; w.moving = false;
+        if (this.playerPos && w.ignoreT > 1.15) w.dir = global.Animals.dirFrom(this.playerPos.x - w.x, this.playerPos.y - w.y, w.dir);
+        else if (this.playerPos) w.dir = global.Animals.dirFrom(w.x - this.playerPos.x, w.y - this.playerPos.y, w.dir);
+      }
       w.timer -= dt;
-      if (w.state === 'go_l' && this._walk(w, dt, 74)) { w.state = 'stare_l'; w.timer = 4.5; w.dir = 'right'; }
+      if (w.ignoreT > 0) { /* cat privilege: stays put */ }
+      else if (w.state === 'go_l' && this._walk(w, dt, 74)) { w.state = 'stare_l'; w.timer = 4.5; w.dir = 'right'; }
       else if (w.state === 'stare_l' && w.timer <= 0) { w.state = 'go_r'; if (!this._route(w, AQUA_R)) { w.state = 'sit'; w.timer = 3; } }
       else if (w.state === 'go_r' && this._walk(w, dt, 74)) { w.state = 'stare_r'; w.timer = 4.5; w.dir = 'left'; }
       else if (w.state === 'stare_r' && w.timer <= 0) {
@@ -231,6 +279,48 @@
       return LINES[id];
     }
     voiceFor(id) { return VOICE[id]; }
+    callVoiceFor(id) { return CALL_VOICE[id]; }
+    callLineFor(id) { return CALL_LINES[id]; }
+    // v2.0.28: tap an animal in the house. Generous touch targets;
+    // returns the animal id or null. Sky comes, Wednesday ignores,
+    // Eve speeds up in her wheel, the fish dart about.
+    callAt(wx, wy, player) {
+      if (player) this.playerPos = { x: player.x, y: player.y };
+      let id = null;
+      if (Math.hypot(this.sky.x - wx, this.sky.y - (wy + 6)) < 58) id = 'sky';
+      else if (Math.hypot(this.wed.x - wx, this.wed.y - (wy + 6)) < 54) id = 'wed';
+      else if (wx > CAGE.x - 18 && wx < CAGE.x + CAGE.w + 18 && wy > CAGE.y - 34 && wy < CAGE.y + CAGE.h + 18) id = 'eve';
+      else if (wx > AQUA.x - 18 && wx < AQUA.x + AQUA.w + 18 && wy > AQUA.y - 30 && wy < AQUA.y + AQUA.h + 58) id = 'fish';
+      if (!id) return null;
+      if ((this.callCd[id] || 0) > 0) return id; // tap landed; voice on cooldown
+      this.callCd[id] = 1.5;
+      this.lastCall = { id, voice: CALL_VOICE[id], line: CALL_LINES[id], at: this.t };
+      if (id === 'sky') {
+        const s = this.sky;
+        s.state = 'call'; s.callT = 11; s.trickT = 0; s.routeCd = 0; s.timer = 0;
+        s.wagBoost = 2.5; s.wrrT = 2.2; s.alertT = 2.5;
+        if (this.playerPos) this._route(s, { x: this.playerPos.x, y: this.playerPos.y + 34 });
+      } else if (id === 'wed') {
+        this.wed.meowT = 2.5; this.wed.ignoreT = 2.0; // looks, meows, stays
+      } else if (id === 'eve') {
+        this.eveBoostT = 3.2;
+        for (let i = 0; i < 5; i++) this.hearts.push({ x: CAGE.x + CAGE.w / 2 + (Math.random() - 0.5) * 34, y: CAGE.y - 8, life: 1.2 });
+      } else {
+        this.fishBoostT = 3.0;
+        for (const f of this.fish) f.d = Math.random() < 0.5 ? -1 : 1;
+        for (let i = 0; i < 12; i++) this.bubbles.push({ x: AQUA.x + 14 + Math.random() * (AQUA.w - 28), y: AQUA.y + AQUA.h - 10, life: 1.6, s: 14 + Math.random() * 24 });
+      }
+      return id;
+    }
+    callState() {
+      return { lastCall: this.lastCall,
+        sky: { state: this.sky.state, x: Math.round(this.sky.x), y: Math.round(this.sky.y),
+          callT: Number((this.sky.callT || 0).toFixed(2)), trickT: Number((this.sky.trickT || 0).toFixed(2)) },
+        wed: { state: this.wed.state, x: Math.round(this.wed.x), y: Math.round(this.wed.y),
+          ignoreT: Number((this.wed.ignoreT || 0).toFixed(2)) },
+        eveBoostT: Number((this.eveBoostT || 0).toFixed(2)),
+        fishBoostT: Number((this.fishBoostT || 0).toFixed(2)) };
+    }
     _tag(ctx, name, x, y) {
       ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
       ctx.strokeText(name, x, y); ctx.fillStyle = '#fff'; ctx.fillText(name, x, y);
@@ -300,14 +390,14 @@
       ctx.strokeStyle = '#b0b8c0'; ctx.lineWidth = 1.5;
       for (let x = CAGE.x; x <= CAGE.x + CAGE.w; x += 6) { ctx.beginPath(); ctx.moveTo(x, CAGE.y); ctx.lineTo(x, CAGE.y + CAGE.h); ctx.stroke(); }
       ctx.strokeRect(CAGE.x, CAGE.y, CAGE.w, CAGE.h);
-      const wx = CAGE.x + 52, wy = CAGE.y + 26, run = Math.sin(t * 0.4) > -0.2;
+      const wx = CAGE.x + 52, wy = CAGE.y + 26, run = this.eveBoostT > 0 || Math.sin(t * 0.4) > -0.2;
       ctx.strokeStyle = '#ff9fc6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(wx, wy, 17, 0, 7); ctx.stroke();
-      ctx.save(); ctx.translate(wx, wy); ctx.rotate(run ? -t * 5 : 0); ctx.lineWidth = 1.5;
+      ctx.save(); ctx.translate(wx, wy); ctx.rotate(run ? -this.evePhase : 0); ctx.lineWidth = 1.5;
       for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(17, 0); ctx.stroke(); }
       ctx.restore();
       // hamster: runs on the bottom of the wheel (facing right) or sits on the cage floor
       const hx = run ? wx - 2 : CAGE.x + 22, hy = run ? wy + 8 : CAGE.y + CAGE.h - 14;
-      const sp = run ? t * 22 : 0;
+      const sp = run ? this.evePhase * 4.4 : 0;
       ctx.save(); ctx.translate(hx, hy); ctx.scale(1.3, 1.3);
       const leg = (x, ph, col) => { const sw = run ? Math.sin(sp + ph) : 0; ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, 3); ctx.lineTo(x + sw * 4.5, 8 - Math.max(0, Math.cos(sp + ph)) * 2.2); ctx.stroke(); ctx.lineCap = 'butt'; };
       leg(-4, Math.PI, '#e3a3b6'); leg(5, 0, '#e3a3b6');

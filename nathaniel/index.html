@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,10 +14,141 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcf4a' stroke='%239e5d00' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='34' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%234d2c00'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="assets/style.css?v=2.0.24" />
+  <link rel="preload" as="image" href="assets/poster.jpg?v=2.0.48" fetchpriority="high" />
+  <link rel="stylesheet" href="assets/style.css?v=2.0.48" />
+  <style>
+    /* v2.0.31 critical preloader paint: correct first frame even
+       before style.css arrives (full rules live in style.css) */
+    #preloader { position: fixed; inset: 0; z-index: 200; background: #0a1f18; overflow: hidden; }
+    .pre-poster-bg { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(28px) brightness(0.55); }
+    .pre-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .pre-load-box { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(80vw, 380px); text-align: center; }
+    .pre-start-btn { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 2; }
+    .pre-start-btn[hidden] { display: none !important; }
+  </style>
 </head>
 <body>
   <div id="app">
+    <!-- v2.0.31 preloader: poster graphic (no QR) fullscreen from the
+         first frame while the game loads, progress bar over it, then
+         the poster alone for a beat, then a TAP TO START button that
+         waits for the player. That tap is the user gesture that
+         unlocks audio, so the menu music starts immediately and only
+         then the main menu is revealed. The clock only counts time
+         the page is actually visible, so a background preload can
+         never burn through it unseen. -->
+    <div id="preloader" role="dialog" aria-modal="true" aria-label="Loading" data-phase="bar">
+      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.0.48" alt="" aria-hidden="true" />
+      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.0.48" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
+      <div class="pre-load-box" id="pre-load-box">
+        <div class="pre-bar"><div class="pre-fill" id="pre-fill"></div></div>
+        <div class="pre-pct" id="pre-pct">Loading… 0%</div>
+      </div>
+      <button id="pre-start-btn" class="pre-start-btn" type="button" hidden disabled>▶ TAP TO START</button>
+    </div>
+    <script>
+      // v2.0.31 preloader clock: rAF-driven, accumulates only frames
+      // rendered while visible (dt clamped, so parser-blocking game
+      // scripts and hidden/background time never count). After the
+      // bar and the poster beat it shows TAP TO START and waits for
+      // the player indefinitely — no auto-dismiss, no tap-anywhere
+      // skip. The button only enables once game.js is ready, so the
+      // click can synchronously unlock audio and start menu music
+      // inside the user gesture (autoplay policy). A long fallback
+      // enables it anyway if the game scripts somehow never arrive,
+      // so the player is never trapped on the poster.
+      (function () {
+        var pre = document.getElementById('preloader');
+        var fill = document.getElementById('pre-fill');
+        var pct = document.getElementById('pre-pct');
+        var box = document.getElementById('pre-load-box');
+        var poster = document.getElementById('pre-poster');
+        var startBtn = document.getElementById('pre-start-btn');
+        if (!pre || !startBtn) return;
+        var BAR_MS = 1400, HOLD_MS = 1900, GAME_WAIT_FALLBACK_MS = 12000;
+        var done = false, ready = false;
+        var seen = 0, holdSeen = 0, readyWaitSeen = 0, last = null;
+        function gameReady() { return !!window.__NATHANIEL_GAME_READY__; }
+        function enableStart() {
+          if (done || ready) return;
+          ready = true;
+          pre.dataset.phase = 'ready';
+          pre.setAttribute('aria-label', 'Tap to start');
+          startBtn.disabled = false;
+          startBtn.textContent = '▶ TAP TO START';
+          try { startBtn.focus({ preventScroll: true }); }
+          catch (e) { try { startBtn.focus(); } catch (_) {} }
+        }
+        function showStart() {
+          if (pre.dataset.phase === 'waiting' || pre.dataset.phase === 'ready') return;
+          pre.dataset.phase = 'waiting';
+          box.classList.add('pre-done');
+          startBtn.hidden = false;
+          if (gameReady()) {
+            enableStart();
+          } else {
+            startBtn.disabled = true;
+            startBtn.textContent = 'LOADING…';
+          }
+        }
+        function finish() {
+          if (done) return; done = true;
+          pre.dataset.phase = 'done';
+          pre.classList.add('pre-hide');
+          setTimeout(function () { pre.remove(); }, 550);
+        }
+        // A failed poster never traps the player: the bar still runs
+        // on the dark backdrop, then TAP TO START appears as usual.
+        poster.addEventListener('error', function () {
+          poster.style.display = 'none';
+          var bg = pre.querySelector('.pre-poster-bg');
+          if (bg) bg.style.display = 'none';
+        });
+        window.addEventListener('nathaniel:game-ready', function () {
+          if (pre.dataset.phase === 'waiting') enableStart();
+        });
+        startBtn.addEventListener('click', function () {
+          if (done || !ready) return;
+          startBtn.disabled = true;
+          window.__NATHANIEL_PRELOADER_STARTED__ = true;
+          // Synchronous dispatch: game.js unlocks the AudioContext
+          // and starts the menu music inside this very tap, before
+          // the preloader fades and reveals the main menu.
+          window.dispatchEvent(new Event('nathaniel:preloader-start'));
+          finish();
+        });
+        function frame(now) {
+          if (done || ready) return;
+          if (last === null) last = now;
+          var dt = Math.min(now - last, 50);
+          last = now;
+          if (document.visibilityState === 'visible') {
+            seen += dt;
+            var v = Math.min(100, Math.round((seen / BAR_MS) * 100));
+            fill.style.width = v + '%';
+            pct.textContent = 'Loading… ' + v + '%';
+            if (seen >= BAR_MS) {
+              if (pre.dataset.phase === 'bar') {
+                pre.dataset.phase = 'hold';
+                box.classList.add('pre-done');
+              }
+              holdSeen += dt;
+              if (holdSeen >= HOLD_MS) {
+                showStart();
+                if (ready) return;
+                readyWaitSeen += dt;
+                if (gameReady() || readyWaitSeen >= GAME_WAIT_FALLBACK_MS) {
+                  enableStart();
+                  return;
+                }
+              }
+            }
+          }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
+    </script>
     <canvas id="game-canvas" aria-label="Nathaniel the Stalker game world"></canvas>
 
     <!-- TOP HUD (shown during gameplay) -->
@@ -49,6 +180,11 @@
         <button id="btn-mute" class="icon-btn" aria-label="Toggle Sound" title="Toggle Sound">🔊</button>
         <button id="btn-pause" class="icon-btn" aria-label="Pause Game" title="Pause">⏸</button>
       </div>
+
+      <!-- v2.0.33: full egg basket hangs in the top-right corner
+           from the moment the 20th egg is caught until Babci
+           takes it at home (+€3 on contact) -->
+      <div class="pill egg-pill hidden" id="egg-pill" title="Take the eggs home to Babci!">🧺🥚×20 → 👵</div>
     </header>
 
     <!-- TOAST BANNER (milestones / tips) -->
@@ -69,8 +205,8 @@
           <span class="prank-text" id="prank-text">PRANK!</span>
         </button>
         <button id="btn-tiptoe" class="action-btn tiptoe-btn" type="button" aria-pressed="false">
-          <span class="btn-emoji">👣</span>
-          <span class="btn-label">TIPTOE</span>
+          <span class="btn-emoji" id="tiptoe-emoji">👣</span>
+          <span class="btn-label" id="tiptoe-label">TIPTOE</span>
           <span class="btn-sub" id="tiptoe-sub">OFF</span>
         </button>
 
@@ -95,7 +231,7 @@
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="fs-icon-expand" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fs-icon-compress hidden" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="card start-card">
-        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.0.24 🇮🇪</div>
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.0.48 🇮🇪</div>
         <h1 class="game-title">
           <span class="title-top">NATHANIEL</span>
           <span class="title-sub">the Stalker</span>
@@ -107,30 +243,33 @@
           <div class="cast-item"><canvas class="cast-portrait" data-char="anika" width="64" height="64"></canvas><span>Mummy</span></div>
           <div class="cast-item"><canvas class="cast-portrait" data-char="cioci" width="64" height="64"></canvas><span>Cioci</span></div>
           <div class="cast-item"><canvas class="cast-portrait" data-char="babci" width="64" height="64"></canvas><span>Babci</span></div>
+          <div class="cast-item"><canvas class="cast-portrait" data-char="oliwia" width="64" height="64"></canvas><span>Oliwia</span></div>
+          <div class="cast-item"><canvas class="cast-portrait" data-char="lena" width="64" height="64"></canvas><span>Lenka</span></div>
+          <div class="cast-item"><canvas class="cast-portrait" data-char="remek" width="64" height="64"></canvas><span>Remek</span></div>
         </div>
-
-        <ul class="how-to-list">
-          <li><span class="how-ico">🛋️</span><span><b>Hide behind furniture</b> (sofas, trees, curtains, armchairs) &amp; peek out unseen!</span></li>
-          <li><span class="how-ico">👂</span><span><b>Eavesdrop</b> on Daddy &amp; Mummy — they only yell <b>"KURDE!"</b> when they think you're gone!</span></li>
-          <li><span class="how-ico">🎁</span><span><b>Sneak behind Cioci &amp; Babci</b> while they're busy &amp; tap <b>BOO! €1</b>!</span></li>
-          <li><span class="how-ico">⛸️</span><span><b>Through the gate behind the snowmen:</b> big ice rink, food stalls, mushrooms — and let Kajtek &amp; Shrek out to hunt boars!</span></li>
-        </ul>
 
         <div class="duration-row">
           <span class="duration-title">Round Time:</span>
           <div class="duration-pills" role="radiogroup" aria-label="Round duration">
-            <button type="button" class="dur-btn active" data-seconds="300">5 MIN</button>
+            <button type="button" class="dur-btn" data-seconds="300">5 MIN</button>
             <button type="button" class="dur-btn" data-seconds="120">2 MIN</button>
-            <button type="button" class="dur-btn" data-seconds="0">∞ ENDLESS</button>
+            <button type="button" class="dur-btn active" data-seconds="0">∞ ENDLESS</button>
           </div>
         </div>
 
-        <button id="btn-play" class="primary-btn" type="button">
-          <span>PLAY NOW!</span>
-          <span class="btn-sparkle">🎄💶</span>
+        <!-- v2.0.45: proper save system — CONTINUE resumes the exact
+             saved game (money, house, yard, everyone, everything);
+             NEW GAME starts fresh. No Kamil counter on the menu:
+             that shows in the game / pause after Continue. -->
+        <button id="btn-continue" class="primary-btn hidden" type="button">
+          <span>▶ CONTINUE</span>
+          <span class="btn-sub-line" id="continue-sub"></span>
         </button>
-
-        <p class="controls-note">📱 Touch Joystick + HIDE / POUNCE &nbsp;•&nbsp; 💻 WASD/Arrows, Shift/H = Hide, Space/E = Pounce</p>
+        <button id="btn-play" class="primary-btn" type="button">
+          <span id="play-label">PLAY NOW!</span>
+          <span class="btn-sparkle" id="play-sparkle">🎄💶</span>
+        </button>
+        <p class="best-line hidden" id="menu-best"></p>
         <p class="credits-line">Developed by K.G. STUDIO • Distributed by <a href="https://easy-site.pl" target="_blank" rel="noopener">Easy-Site.pl</a> • feel free to contact us: <a href="mailto:kontakt@easy-site.pl">kontakt@easy-site.pl</a></p>
       </div>
     </section>
@@ -140,11 +279,16 @@
       <div class="card modal-card">
         <h2 class="modal-title">⏸ PAUSED</h2>
         <p class="modal-desc">Catch your breath, little stalker! The euros are waiting.</p>
+        <p class="best-line pause-progress" id="pause-progress"></p>
         <div class="modal-actions">
           <button id="btn-resume" class="primary-btn" type="button">RESUME ▶</button>
           <button id="btn-fullscreen-pause" class="secondary-btn" type="button">⛶ FULLSCREEN</button>
           <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART ROUND ↻</button>
           <button id="btn-menu-pause" class="ghost-btn" type="button">MAIN MENU 🏠</button>
+          <!-- v2.0.45: RELOAD wipes absolutely everything (save,
+               Kamils, sword, record, settings, TV hi-scores) and
+               resets the whole game to a clean first start. -->
+          <button id="btn-reload-pause" class="ghost-btn danger-btn" type="button">↻ RELOAD — RESET EVERYTHING</button>
         </div>
       </div>
     </section>
@@ -170,6 +314,11 @@
           <div class="bd-item"><span>👵 Babci</span><strong id="bd-babci">€0</strong></div>
         </div>
 
+        <p class="best-line" id="end-best"></p>
+        <div class="score-actions">
+          <button id="btn-save-score" class="secondary-btn" type="button">📸 SAVE SCOREBOARD</button>
+          <button id="btn-share-score" class="secondary-btn share-btn" type="button">📤 SHARE</button>
+        </div>
         <div class="modal-actions">
           <button id="btn-play-again" class="primary-btn" type="button">PLAY AGAIN! 🎄</button>
           <button id="btn-menu-end" class="secondary-btn" type="button">MAIN MENU 🏠</button>
@@ -227,6 +376,7 @@
             <span class="mg-hud-title" id="mg-hud-title">🪙 EURO RAIN!</span>
             <span class="mg-hud-pill" id="mg-hud-timer">15s</span>
             <span class="mg-hud-pill gold" id="mg-hud-score">€0 / €5</span>
+            <button id="mg-btn-close-x" class="mg-close-x hidden" type="button" aria-label="Close mini-game">✖</button>
           </div>
           <canvas id="mg-canvas" width="330" height="400"></canvas>
           <div id="mg-brick-controls" class="mg-brick-controls hidden">
@@ -235,6 +385,12 @@
             <button id="mg-btn-down" class="brick-ctrl-btn hidden" type="button">▼</button>
             <button id="mg-btn-action" class="brick-ctrl-btn action hidden" type="button">🔥</button>
             <button id="mg-btn-right" class="brick-ctrl-btn" type="button">▶</button>
+          </div>
+          <div id="mg-joystick" class="mg-joystick hidden">
+            <div class="mg-joy-base" id="mg-joy-base" aria-label="Joystick">
+              <div class="mg-joy-knob" id="mg-joy-knob"></div>
+            </div>
+            <div class="mg-joy-label" id="mg-joy-label">STEER</div>
           </div>
           <div id="mg-tv-bar" class="mg-tv-bar hidden">
             <button id="mg-btn-tv-menu" class="tv-mini-btn" type="button">◀ 5-IN-1 MENU</button>
@@ -256,13 +412,13 @@
     </section>
   </div>
 
-  <script src="assets/js/audio.js?v=2.0.24"></script>
-  <script src="assets/js/map.js?v=2.0.24"></script>
-  <script src="assets/js/characters.js?v=2.0.24"></script>
-  <script src="assets/js/minigames.js?v=2.0.24"></script>
-  <script src="assets/js/animals.js?v=2.0.24"></script>
-  <script src="assets/js/yard.js?v=2.0.24"></script>
-  <script src="assets/js/pets.js?v=2.0.24"></script>
-  <script src="assets/js/game.js?v=2.0.24"></script>
+  <script src="assets/js/audio.js?v=2.0.48"></script>
+  <script src="assets/js/map.js?v=2.0.48"></script>
+  <script src="assets/js/characters.js?v=2.0.48"></script>
+  <script src="assets/js/minigames.js?v=2.0.48"></script>
+  <script src="assets/js/animals.js?v=2.0.48"></script>
+  <script src="assets/js/yard.js?v=2.0.48"></script>
+  <script src="assets/js/pets.js?v=2.0.48"></script>
+  <script src="assets/js/game.js?v=2.0.48"></script>
 </body>
 </html>
