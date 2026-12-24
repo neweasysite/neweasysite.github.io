@@ -20,7 +20,7 @@
     { x: 1105, y: 715 }, { x: 920, y: 715 }, { x: 1075, y: 800 },         // lights nook, clear of the tank
   ];
   const VOICE = { sky: 'nath_pet_sky', wed: 'nath_pet_wednesday', eve: 'nath_pet_eve', fish: 'nath_pet_fish' };
-  const LINES = { sky: 'Good boy, Sky!', wed: 'Hey Wednesday, good kitty!', eve: 'Hi Eve! Look at you go!', fish: 'Whoa, cool fishies!' };
+  const LINES = { sky: 'Good boy, Sky!', wed: 'Hey Wednesday, good kitty!', eve: 'Hi Eve! Look at you go!', fish: 'Cool fishies!' };
   // v2.0.28: tap-to-call, like Kajtek/Shrek outside. Sky is the house
   // DOG and comes running; Wednesday is a cat and pointedly does not;
   // Eve and the fish react where they are.

@@ -61,6 +61,19 @@
   const pounceLabelEl = document.getElementById('pounce-label');
   const pounceSubEl = document.getElementById('pounce-sub');
 
+  const adminPromptEl = document.getElementById('admin-prompt'); // v2.7.49 Kamil invitation
+  const adminQuestionEl = document.getElementById('admin-question');
+  const adminPortraitEl = document.getElementById('admin-portrait');
+  const btnAdminYes = document.getElementById('btn-admin-yes');
+  const btnAdminNo = document.getElementById('btn-admin-no');
+  const alienHudEl = document.getElementById('alien-hud'); // v2.7.49 alien town
+  const alienKillsEl = document.getElementById('alien-kills');
+  const alienProgressEl = document.getElementById('alien-progress-fill');
+  const btnAlienExit = document.getElementById('btn-alien-exit');
+  const btnAlienFire = document.getElementById('btn-alien-fire');
+  const leaderboardEl = document.getElementById('leaderboard'); // v2.7.51 sled-hill board window
+  const lbStatsEl = document.getElementById('lb-stats');
+  const btnLeaderboardClose = document.getElementById('btn-leaderboard-close');
   const joystickZone = document.getElementById('joystick-zone');
   const joystickKnob = document.getElementById('joystick-knob');
 
@@ -174,8 +187,9 @@
     player.x = 600; player.y = 104; player.facing = Math.PI / 2; // v2.0.14: back in through the top door, facing into the house
     cam.x = player.x; cam.y = player.y;
     resetInputState();
-    player.bubbleText = yard.fleeing ? 'Phew! Safe home!' : 'Warm inside!';
-    player.bubbleTimer = 2;
+    // v2.0.49: the run home ends out loud (v2.0.50 text: "Safe at home!")
+    if (yard.fleeing) sayNathaniel('Safe at home!', 2.4, 'normal', 'nath_safe_home', 0);
+    else sayNathaniel('Warm inside!', 2, 'normal', 'nath_warm_inside', 20);
     yard.fleeing = false;
     resizeCanvas(); // v2.0.9: top world padding shrinks back after the yard
     updateHudUI(); // v2.0.33 egg basket pill stays in the corner indoors too
@@ -183,7 +197,7 @@
     tryDeliverEggs(); // v2.0.33 Babci by the door? eggs change hands at once
   };
   function findNearDoor() {
-    if (player.hidingCoverId) return false;
+    if (player.hidingCoverId || player.bounceCoverId) return false; // v2.0.59
     return Math.hypot(HOUSE_DOOR.x - player.x, HOUSE_DOOR.y - player.y) <= 62;
   }
   function enterYard() {
@@ -262,8 +276,224 @@
     refreshBestLines();
     updateHudUI();
     saveRun(); // v2.0.45
-    checkMiniGameUnlocks();
+    if (count < total) checkMiniGameUnlocks(); // v2.7.49 the tenth asks his question first
   };
+  // ===== v2.7.49: Kamil's special alien-town game =====
+  // Tenth Kamil: he stands at the discovery spot and asks out
+  // loud. NO -> he waits for good on the open square in front of
+  // the house; approach + pink button / tap repeats the short
+  // question. YES -> a separate town world (alien.js): machine
+  // gun, joystick, EXIT, 40 aliens, €20. The Christmas round
+  // (and its timer) waits exactly as left.
+  const alienTown = new global.AlienTown(audio);
+  let adminPromptKind = null;
+  let alienFireHeld = false;
+  let alienAim = { active: false, x: 0, y: 0, pointerId: null };
+  function drawAdminPortrait() {
+    if (!adminPortraitEl || !yard._kamilMan) return;
+    const c = adminPortraitEl.getContext('2d');
+    c.clearRect(0, 0, adminPortraitEl.width, adminPortraitEl.height);
+    const glow = c.createRadialGradient(90, 72, 8, 90, 72, 82);
+    glow.addColorStop(0, 'rgba(126,255,190,0.42)');
+    glow.addColorStop(1, 'rgba(126,255,190,0)');
+    c.fillStyle = glow;
+    c.beginPath(); c.arc(90, 72, 82, 0, Math.PI * 2); c.fill();
+    c.font = '25px sans-serif'; c.textAlign = 'center';
+    c.fillText('🛸', 31, 42); c.fillText('👽', 151, 52);
+    c.save();
+    c.translate(90, 132);
+    c.scale(1.72, 1.72);
+    yard._kamilMan(c, 1.25);
+    c.restore();
+  }
+  function openAdminPrompt(kind) {
+    if (gameState !== 'playing' || miniGameActive || alienTown.active) return false;
+    adminPromptKind = kind === 'long' ? 'long' : 'short';
+    resetInputState();
+    if (adminQuestionEl) adminQuestionEl.textContent = adminPromptKind === 'long'
+      ? '“Nathaniel, you found all ten of me! I made a special game just for you. Aliens are invading a little town, and only you can save it. Do you want to go there now?”'
+      : '“Ready for my special alien game, Nathaniel? Shall we go now?”';
+    drawAdminPortrait();
+    if (adminPromptEl) adminPromptEl.classList.remove('hidden');
+    document.body.classList.add('admin-prompt-open');
+    audio.unlock();
+    audio.playVoice(adminPromptKind === 'long' ? 'kamil_ufo_invite' : 'kamil_ufo_invite_short',
+      { priority: true });
+    if (btnAdminYes) setTimeout(() => btnAdminYes.focus(), 60);
+    return true;
+  }
+  function closeAdminPrompt() {
+    adminPromptKind = null;
+    if (adminPromptEl) adminPromptEl.classList.add('hidden');
+    document.body.classList.remove('admin-prompt-open');
+  }
+  yard.onAdminTalk = (kind) => openAdminPrompt(kind);
+  // ===== v2.7.51: LEADERBOARD window (sled-hill board) =====
+  // Small window, live stats + credits with clickable links. It
+  // exists so an ENDLESS player — who may never see an
+  // end-of-round screen — still meets the credits in the world.
+  // While it is open the world holds its breath exactly like
+  // Kamil's question: no timer, no yard, no mini-game ambush.
+  let leaderboardOpen = false;
+  function lbTimeText() {
+    const secs = Math.max(0, Math.floor(selectedDuration === 0
+      ? endlessElapsed : selectedDuration - timeLeft));
+    return Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') +
+      (selectedDuration === 0 ? ' ∞' : '');
+  }
+  function renderLeaderboard() {
+    if (!lbStatsEl) return;
+    const rows = [
+      ['💶 Euros', '€' + euros],
+      ['🏆 Best score', saveData.best ? '€' + saveData.best.euros : '—'],
+      ['🕵️ Kamils', kamilCountNow() + '/10'],
+      ['⏱️ Time', lbTimeText()],
+      ['💥 Best combo', 'x' + Math.max(1, bestCombo)],
+      ['🎯 Pounces', String(totalPounces)],
+      ['🧔 Daddy', '€' + earningsByNpc.daddy],
+      ['👩 Mummy', '€' + earningsByNpc.anika],
+      ['🧣 Cioci', '€' + earningsByNpc.cioci],
+      ['👵 Babci', '€' + earningsByNpc.babci],
+    ];
+    const extras = [];
+    if (yard.boarSledDeliveries) extras.push('🐗🛷 x' + yard.boarSledDeliveries);
+    if (yard.mushroomWins) extras.push('🍄 x' + yard.mushroomWins);
+    if (saveData.alienWins) extras.push('👽 x' + saveData.alienWins);
+    if (eggsCarried >= 20) extras.push('🥚20 👵');
+    lbStatsEl.textContent = '';
+    for (const [label, value] of rows) {
+      const row = document.createElement('div');
+      row.className = 'lb-row';
+      const lab = document.createElement('span'); lab.textContent = label;
+      const val = document.createElement('b'); val.textContent = value;
+      row.appendChild(lab); row.appendChild(val);
+      lbStatsEl.appendChild(row);
+    }
+    if (extras.length) {
+      const row = document.createElement('div');
+      row.className = 'lb-row lb-wide';
+      row.textContent = extras.join('   •   ');
+      lbStatsEl.appendChild(row);
+    }
+  }
+  function openLeaderboard() {
+    if (gameState !== 'playing' || miniGameActive || alienTown.active || adminPromptKind) return false;
+    if (leaderboardOpen) return true;
+    leaderboardOpen = true;
+    resetInputState();
+    renderLeaderboard();
+    if (leaderboardEl) leaderboardEl.classList.remove('hidden');
+    document.body.classList.add('leaderboard-open');
+    audio.unlock();
+    if (audio.sfxCoin) audio.sfxCoin(false);
+    if (btnLeaderboardClose) setTimeout(() => btnLeaderboardClose.focus(), 60);
+    return true;
+  }
+  function closeLeaderboard() {
+    if (!leaderboardOpen) return false;
+    leaderboardOpen = false;
+    if (leaderboardEl) leaderboardEl.classList.add('hidden');
+    document.body.classList.remove('leaderboard-open');
+    return true;
+  }
+  yard.onLeaderboard = () => openLeaderboard();
+  if (btnLeaderboardClose) btnLeaderboardClose.addEventListener('click', () => {
+    audio.unlock(); closeLeaderboard();
+  });
+  if (leaderboardEl) leaderboardEl.addEventListener('click', (e) => {
+    if (e.target === leaderboardEl) closeLeaderboard(); // tap outside the card
+  });
+  function updateAlienHud() {
+    if (alienKillsEl) alienKillsEl.textContent = alienTown.kills + ' / ' + global.AlienTown.GOAL;
+    if (alienProgressEl) alienProgressEl.style.width =
+      Math.round(100 * alienTown.kills / global.AlienTown.GOAL) + '%';
+  }
+  function enterAlienTown() {
+    if (gameState !== 'playing' || alienTown.active || miniGameActive) return false;
+    if (kamilCountNow() < 10) return false; // v2.7.49 Kamil's game unlocks with the tenth Kamil
+    closeAdminPrompt();
+    yard.sendAdminHome(false); // he waits by the house for the return
+    resetInputState();
+    alienFireHeld = false;
+    alienAim.active = false;
+    alienTown.enter();
+    document.body.classList.add('alien-mode');
+    if (alienHudEl) alienHudEl.classList.remove('hidden');
+    if (btnAlienFire) btnAlienFire.classList.remove('hidden');
+    hudEl.classList.add('hidden');
+    touchEl.classList.remove('hidden');
+    updateAlienHud();
+    audio.unlock();
+    if (audio.sfxUfo) audio.sfxUfo();
+    saveRun();
+    return true;
+  }
+  function exitAlienTown(reason) {
+    if (!alienTown.active) return false;
+    alienTown.exit();
+    alienFireHeld = false;
+    alienAim.active = false;
+    document.body.classList.remove('alien-mode');
+    if (alienHudEl) alienHudEl.classList.add('hidden');
+    if (btnAlienFire) { btnAlienFire.classList.add('hidden'); btnAlienFire.classList.remove('firing'); }
+    // back on the square, facing Kamil
+    if (yard.p) {
+      yard.p.x = 455; yard.p.y = 826; yard.p.facing = -Math.PI / 2;
+      yard.cam.x = yard.p.x; yard.cam.y = yard.p.y;
+    }
+    resetInputState();
+    hudEl.classList.remove('hidden');
+    touchEl.classList.toggle('hidden', gameState !== 'playing');
+    updateHudUI();
+    if (reason === 'victory') showToast('🎉 Town saved! Kamil pays €20! 💶');
+    else showToast('🕵️ Back with Kamil — the aliens will wait! 👽');
+    saveRun();
+    // no bonus mini-game ambush on the way out of Kamil's game:
+    // an owed milestone opens at the next euro gain instead
+    return true;
+  }
+  alienTown.onReward = (amount) => {
+    euros += amount;
+    saveData.alienWins = (saveData.alienWins || 0) + 1;
+    storeSave();
+    audio.sfxCoin(true);
+    audio.playVoice('kamil_ufo_reward', { priority: true });
+    updateHudUI();
+    updateAlienHud();
+    saveRun();
+  };
+  alienTown.onFinished = () => exitAlienTown('victory');
+  if (btnAdminYes) btnAdminYes.addEventListener('click', () => { audio.unlock(); enterAlienTown(); });
+  if (btnAdminNo) btnAdminNo.addEventListener('click', () => {
+    audio.unlock();
+    const wasLong = adminPromptKind === 'long';
+    closeAdminPrompt();
+    yard.sendAdminHome(true);
+    showToast(wasLong
+      ? '🕵️ Kamil will wait on the square in front of the house! 🛸'
+      : '🕵️ Kamil stays here — talk to him any time! 🛸');
+    saveRun();
+  });
+  if (btnAlienExit) btnAlienExit.addEventListener('click', () => { audio.unlock(); exitAlienTown('exit'); });
+  if (btnAlienFire) {
+    const fireOn = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      audio.unlock();
+      alienFireHeld = true;
+      btnAlienFire.classList.add('firing');
+      try { btnAlienFire.setPointerCapture(e.pointerId); } catch (err) {}
+    };
+    const fireOff = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      alienFireHeld = false;
+      btnAlienFire.classList.remove('firing');
+    };
+    btnAlienFire.addEventListener('pointerdown', fireOn);
+    btnAlienFire.addEventListener('pointerup', fireOff);
+    btnAlienFire.addEventListener('pointercancel', fireOff);
+    btnAlienFire.addEventListener('lostpointercapture', () => fireOff(null));
+    btnAlienFire.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
   let lastResult = saveData.lastResult || null;
   function bestLineText() {
     const b = saveData.best;
@@ -576,6 +806,25 @@
       !!recordedOnly, () => getSpeakerVolume(npc));
   }
 
+  // v2.0.49: Nathaniel's indoor bubbles are SPOKEN in his own
+  // recorded voice (en-US-AnaNeural +8% / +8 Hz, see audio.js),
+  // not silent text. Per-line cooldown stops hint bubbles from
+  // spamming; story beats pass cd 0 and always speak.
+  const _nathVoiceAt = {};
+  let lastNathVoice = null; // QA
+  function sayNathaniel(text, timer, style, voiceKey, cd) {
+    player.bubbleText = text;
+    player.bubbleTimer = timer;
+    if (style) player.bubbleStyle = style;
+    if (!voiceKey) return;
+    const now = performance.now() / 1000;
+    if (cd > 0 && now - (_nathVoiceAt[voiceKey] || -1e9) < cd) return;
+    _nathVoiceAt[voiceKey] = now;
+    lastNathVoice = { text, voiceKey };
+    if (audio.playVoice) audio.playVoice(voiceKey, { priority: true, recordedOnly: true });
+    else audio.speak(voiceKey, true, null, 1.0, true);
+  }
+
   // Rich signature multi-room task itineraries for each family member!
   const CHARACTER_ITINERARIES = {
     daddy: [
@@ -669,6 +918,7 @@
   // v2.0.28: tap-to-hide auto-sneak + boar sled hallway scene
   let autoHide = null;
   let boarScene = null;
+  let bounceHintShown = false; // v2.0.59: joystick hint once per round
   let lastPetCallAt = {};
   let nextBonusAt = 10;
   let bonusIndex = 0;
@@ -837,6 +1087,13 @@
     bubbleTimer: 0,
     bubbleStyle: 'normal',
     invulnTimer: 0,
+    // v2.0.59: sofa/armchair bouncing (see BOUNCE module below)
+    bounceCoverId: null,
+    bounceHops: 0,
+    bounceHopKind: null, // 'on' | 'move' | 'off' while a bounce hop flies
+    bounceCooldown: 0,
+    bounceSquash: 0,
+    bounceLineCooldown: 0, // v2.0.62: >=5 s of silence between bounce lines
   };
 
   let npcs = [];
@@ -970,6 +1227,7 @@
     ciociCandyCooldown = 26;
     bonusChampion = false;
     miniGameActive = false;
+    closeLeaderboard(); // v2.7.51 fresh round, no window left open
     ciociVisitTimer = 120; ciociVisitActive = false; // v2.0.26 first visit 2 min in
     autoHide = null; boarScene = null; lastPetCallAt = {}; // v2.0.28
     nextBonusAt = MINIGAME_THRESHOLDS[0];
@@ -1003,6 +1261,13 @@
     player.bubbleTimer = 0;
     player.bubbleStyle = 'normal';
     player.invulnTimer = 2.0;
+    player.bounceCoverId = null; // v2.0.59
+    player.bounceHops = 0;
+    player.bounceHopKind = null;
+    player.bounceCooldown = 0;
+    player.bounceSquash = 0;
+    player.bounceLineCooldown = 0; // v2.0.62
+    bounceHintShown = false;
 
     npcs = createNpcs();
     particles = [];
@@ -1106,6 +1371,8 @@
       kamils: yard.kamilFoundIds ? [...yard.kamilFoundIds]
         : (Array.isArray(saveData.kamils) ? [...saveData.kamils] : []),
       hasSword: !!(yard.hasSword || saveData.hasSword),
+      alien: alienTown.serialize(), // v2.7.49 invasion progress
+      alienActive: !!alienTown.active,
     });
   }
   function saveRun() {
@@ -1124,7 +1391,8 @@
   // (finished round, but Kamils/record/sword still on file).
   function hasProgressToErase() {
     return hasSavedRun() || kamilCountNow() > 0 || !!saveData.best ||
-      !!saveData.lastResult || !!saveData.hasSword || !!saveData.kamilReward;
+      !!saveData.lastResult || !!saveData.hasSword || !!saveData.kamilReward ||
+      !!saveData.alienWins; // v2.7.49
   }
   function refreshSaveUI() {
     const run = hasSavedRun() ? saveData.run : null;
@@ -1246,6 +1514,19 @@
       housePets.callCd = run.pets.callCd || {};
     }
     if (run.yard && yard.restoreState) yard.restoreState(run.yard);
+    if (run.alien) alienTown.restore(run.alien); else alienTown.reset();
+    // v2.7.49: closed mid-invasion -> Continue lands back in the
+    // town with the same kill count; closed during Kamil's
+    // question -> he is simply waiting on the front square.
+    if (run.alienActive && yard.active) {
+      setScreen('playing');
+      resizeCanvas();
+      enterAlienTown();
+      showToast('👽 Back to Kamil’s alien town! ' + alienTown.kills + '/40');
+      saveRun();
+      refreshSaveUI();
+      return true;
+    }
     yard.eggsCarried = eggsCarried; yard.eggCd = eggCooldown;
     miniGameActive = false;
     setScreen('playing');
@@ -1322,6 +1603,13 @@
     yard.kamilSavedIds = []; yard.kamilFoundIds = [];
     if (yard.kamils) yard.kamils.forEach((km) => { km.found = false; km.morphT = 0; });
     yard.lastKamil = null;
+    yard.admin = { mode: 'hidden', x: 455, y: 762, bubble: '', bubbleT: 0, appearT: 0, promptDelayT: 0, promptKind: null, revealId: null };
+    if (yard._syncAdminSolid) yard._syncAdminSolid();
+    alienTown.reset(); alienTown.exit(); // v2.7.49 invasion wiped too
+    closeAdminPrompt();
+    document.body.classList.remove('alien-mode');
+    if (alienHudEl) alienHudEl.classList.add('hidden');
+    if (btnAlienFire) btnAlienFire.classList.add('hidden');
     newGameArmUntil = 0; reloadArmUntil = 0; restartArmUntil = 0;
   }
   function startNewGame() {
@@ -1351,6 +1639,7 @@
   // ==================== COVER HELPERS ====================
   function enterCover(cover) {
     if (!cover) return;
+    player.bounceCoverId = null; player.bounceHopKind = null; // v2.0.59
     player.hidingCoverId = cover.id;
     player.x = cover.hideX;
     player.y = cover.hideY;
@@ -1365,7 +1654,7 @@
       if (Math.random() >= SNEAKY_CHANCE) return false;
     }
     sneakyCooldown = SNEAKY_COOLDOWN_SEC;
-    player.bubbleText = 'Shhh, sneaky time!';
+    player.bubbleText = 'Sneaky time!';
     player.bubbleTimer = 2.0;
     player.bubbleStyle = 'normal';
     audio.speak('nath_sneaky', false, () => !!player.hidingCoverId);
@@ -1392,9 +1681,9 @@
     player.hidingCoverId = null;
     player.exitHoldTimer = 0;
     player.listeningToNpcId = null;
-    // Immediately stop "Shhh, sneaky time!" voice & clear its bubble if Nathaniel leaves cover!
+    // Immediately stop the "Sneaky time!" voice & clear its bubble if Nathaniel leaves cover!
     audio.stopVoice('nath_sneaky');
-    if (player.bubbleText === 'Shhh, sneaky time!') {
+    if (player.bubbleText === 'Sneaky time!') {
       player.bubbleText = '';
       player.bubbleTimer = 0;
     }
@@ -1411,6 +1700,194 @@
     }
   }
 
+  // ==================== v2.0.59: SOFA / ARMCHAIR BOUNCING ====================
+  // The bajer: standing right against the sofa or the armchair (soft
+  // seats only — never the table, counter, desk or anything hard) and
+  // pressing POUNCE jumps Nathaniel ONTO the cushions. On top, the
+  // joystick / arrow keys bounce him right, left, up and down across
+  // the cushions; pushing toward an edge he is already at jumps him
+  // back OFF onto the floor. POUNCE on top is a big boing in place
+  // (or a hop the held way), HIDE / tapping the seat jumps off.
+  // Nathaniel chats while bouncing (nath_bounce1-5, registry voice).
+  // While on the cushions he is in the open: adults can spot him, but
+  // no Boo/kurde/prank/sweets/TV/egg hand-over happens from up there.
+  // v2.0.62: EVERY soft seat in the house takes him — the living-room
+  // sofa and the study armchair are the only two — from every side he
+  // can reach, with a generous reach (his sprite visually touches the
+  // seat long before his centre is within the old 22 px), and also
+  // straight from hiding behind that same seat (the round starts
+  // behind the sofa!). A kurde/Boo target still wins the button, so
+  // the core catch is never stolen; with no target the button reads
+  // JUMP ON! and mounts. Bounce lines are throttled by TIME, not hop
+  // count: at least 5 s of silence after the bubble (and voice) ends
+  // before the next line, on any seat.
+  const BOUNCE_SEATS = {
+    sofa:     { insetX: 26, top: 16, bottom: 26, stepX: 48, stepY: 24 },
+    armchair: { insetX: 24, top: 18, bottom: 26, stepX: 34, stepY: 24 },
+  };
+  const BOUNCE_LINES = [
+    { text: "It's so much fun! 🛋️", voice: 'nath_bounce1' },
+    { text: 'Bounce, bounce, bounce! 🛋️', voice: 'nath_bounce2' },
+    { text: "Look at me, I'm bouncing! 🛋️", voice: 'nath_bounce3' },
+    { text: 'Up and down, up and down! 🛋️', voice: 'nath_bounce4' },
+    { text: 'This is the best! 🛋️', voice: 'nath_bounce5' },
+  ];
+  function bounceBounds(cov) {
+    const s = BOUNCE_SEATS[cov.type];
+    return {
+      minX: cov.x + s.insetX, maxX: cov.x + cov.w - s.insetX,
+      minY: cov.y + s.top, maxY: cov.y + cov.h - s.bottom,
+    };
+  }
+  // The soft seat Nathaniel can jump on right now, or null.
+  // v2.0.62: generous reach — centre within 42 px of the rect (his
+  // sprite is ~40 px wide, so at the old r+7 he looked glued to the
+  // seat yet POUNCE only hopped in place). Hiding BEHIND a soft seat
+  // counts too: POUNCE then climbs onto its cushions instead of
+  // hopping out (a kurde/Boo target still takes the button first).
+  function touchingBounceCover() {
+    if (yard.active || player.bounceCoverId) return null;
+    if (player.hidingCoverId) {
+      const cov = global.GameMap.getCoverById(player.hidingCoverId);
+      return cov && BOUNCE_SEATS[cov.type] ? cov : null;
+    }
+    let best = null, bestD = player.r + 27;
+    for (const cov of global.GameMap.COVER_FURNITURE) {
+      if (!BOUNCE_SEATS[cov.type]) continue;
+      const cx = Math.max(cov.x, Math.min(player.x, cov.x + cov.w));
+      const cy = Math.max(cov.y, Math.min(player.y, cov.y + cov.h));
+      const d = Math.hypot(player.x - cx, player.y - cy);
+      if (d <= bestD) { bestD = d; best = cov; }
+    }
+    return best;
+  }
+  function startBounceHop(tx, ty, kind, dur) {
+    player.pounceDur = dur;
+    player.pounceTimer = dur;
+    player.pounceStartX = player.x;
+    player.pounceStartY = player.y;
+    player.pounceTargetX = tx;
+    player.pounceTargetY = ty;
+    player.bounceHopKind = kind;
+    if (Math.hypot(tx - player.x, ty - player.y) > 4) {
+      player.facing = Math.atan2(ty - player.y, tx - player.x);
+    }
+  }
+  function mountBounce(cov) {
+    const b = bounceBounds(cov);
+    autoHide = null;
+    player.hidingCoverId = null; // v2.0.62: climbing on from behind the seat
+    player.exitHoldTimer = 0;
+    player.stealingBowlId = null;
+    player.stealTimer = 0;
+    player.bounceCoverId = cov.id;
+    player.bounceHops = 0;
+    audio.sfxPounce();
+    startBounceHop(
+      Math.max(b.minX, Math.min(player.x, b.maxX)),
+      Math.max(b.minY, Math.min(player.y, b.maxY)),
+      'on', 0.36);
+    if (!bounceHintShown) {
+      bounceHintShown = true;
+      showToast('🛋️ Bounce with the joystick! Push to the edge to jump off!');
+    }
+    updateHudUI();
+    return true;
+  }
+  function jumpOffBounce(dx, dy, quiet) {
+    const base = Math.atan2(dy, dx);
+    // v2.0.59: wide fan — east off the armchair the aquarium blocks
+    // the straight landing, so he arcs around it to free floor.
+    for (const dist of [58, 72, 84, 48]) {
+      for (const off of [0, 0.45, -0.45, 0.9, -0.9, 1.25, -1.25]) {
+        const tx = player.x + Math.cos(base + off) * dist;
+        const ty = player.y + Math.sin(base + off) * dist;
+        if (global.GameMap.isCircleFree(tx, ty, player.r)) {
+          audio.sfxPounce();
+          startBounceHop(tx, ty, 'off', 0.38);
+          return true;
+        }
+      }
+    }
+    if (quiet) return false;
+    // Nowhere to land that way: boing in place instead of getting stuck.
+    spawnFloatingText(player.x, player.y - 52, 'No room! 🛋️', '#ffe680');
+    startBounceHop(player.x, player.y, 'move', 0.32);
+    return false;
+  }
+  function jumpOffBounceAny() {
+    if (!player.bounceCoverId || player.pounceTimer > 0) return false;
+    const dirs = [
+      [Math.cos(player.facing), Math.sin(player.facing)],
+      [0, 1], [0, -1], [1, 0], [-1, 0],
+    ];
+    for (const [dx, dy] of dirs) {
+      // snap to the cardinal the facing mostly points at
+      const sx = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0;
+      const sy = sx === 0 ? Math.sign(dy) : 0;
+      if (jumpOffBounce(sx, sy, true)) return true;
+    }
+    return boingInPlace();
+  }
+  // One cardinal bounce across the cushions; at the edge, off he goes.
+  function bounceStep(dx, dy) {
+    const cov = global.GameMap.getCoverById(player.bounceCoverId);
+    if (!cov || player.pounceTimer > 0) return false;
+    const s = BOUNCE_SEATS[cov.type];
+    const b = bounceBounds(cov);
+    let tx = player.x, ty = player.y;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      const dir = dx >= 0 ? 1 : -1;
+      const atEdge = dir > 0 ? player.x >= b.maxX - 7 : player.x <= b.minX + 7;
+      if (atEdge) return jumpOffBounce(dir, 0);
+      tx = Math.max(b.minX, Math.min(player.x + dir * s.stepX, b.maxX));
+    } else {
+      const dir = dy >= 0 ? 1 : -1;
+      const atEdge = dir > 0 ? player.y >= b.maxY - 7 : player.y <= b.minY + 7;
+      if (atEdge) return jumpOffBounce(0, dir);
+      ty = Math.max(b.minY, Math.min(player.y + dir * s.stepY, b.maxY));
+    }
+    if (Math.hypot(tx - player.x, ty - player.y) < 5) {
+      return jumpOffBounce(Math.sign(tx - player.x) || Math.sign(dx), Math.sign(ty - player.y) || Math.sign(dy));
+    }
+    startBounceHop(tx, ty, 'move', 0.3);
+    return true;
+  }
+  function boingInPlace() {
+    if (!player.bounceCoverId || player.pounceTimer > 0) return false;
+    startBounceHop(player.x, player.y, 'move', 0.34);
+    return true;
+  }
+  function onBounceLand(kind) {
+    player.bounceHopKind = null;
+    player.bounceSquash = 1;
+    player.bounceCooldown = 0.07;
+    if (kind === 'off') {
+      player.bounceCoverId = null;
+      player.bounceHops = 0;
+      audio.sfxStep(false);
+      spawnBurst(player.x, player.y + 10, '#d8c9a8', 5);
+      updateHudUI();
+      return;
+    }
+    player.bounceHops += 1;
+    if (audio.sfxBoing) audio.sfxBoing(player.bounceHops - 1);
+    spawnBurst(player.x, player.y + 12, '#ffe9a8', 4);
+    // v2.0.62: a line on landing, then SILENCE — at least 5 s after
+    // the 2.2 s bubble (which outlasts every bounce voice clip) has
+    // gone before the next line may start, however fast he bounces
+    // and whichever seat he is on. The cooldown survives jumping
+    // off and mounting the other seat.
+    if (!(player.bounceLineCooldown > 0)) { // old saves have no field yet
+      const line = player.bounceHops === 1
+        ? BOUNCE_LINES[0]
+        : pickVariant('bounce-line', BOUNCE_LINES);
+      sayNathaniel(line.text, 2.2, 'normal', line.voice, 0);
+      player.bounceLineCooldown = 2.2 + 5;
+    }
+    updateHudUI();
+  }
+
   function getPlayerSpottedBy() {
     for (const npc of npcs) {
       if (canNpcSeePlayer(npc)) return npc;
@@ -1419,6 +1896,14 @@
   }
 
   function getHideStatus() {
+    if (player.bounceCoverId) { // v2.0.59: HIDE slot = jump off the cushions
+      return {
+        canAct: player.pounceTimer <= 0,
+        mode: 'bounce_off',
+        cover: global.GameMap.getCoverById(player.bounceCoverId),
+        seenBy: null,
+      };
+    }
     if (player.hidingCoverId) {
       return {
         canAct: true,
@@ -1442,6 +1927,7 @@
     if (yard.active) return; // v2.0.26: no hiding outdoors (Shift/H must not act on stale house state)
     if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return;
     audio.unlock();
+    if (player.bounceCoverId) { jumpOffBounceAny(); return; } // v2.0.59
     const status = getHideStatus();
     if (!status.canAct) return; // Strictly blocked when no cover or seen by any adult!
     if (status.mode === 'exit') {
@@ -1466,14 +1952,16 @@
     return best;
   }
   function cantHideMessage() {
-    player.bubbleText = "They're watching! I can't hide! 👀";
-    player.bubbleTimer = 2.4;
-    player.bubbleStyle = 'normal';
+    sayNathaniel("They're watching! I can't hide! 👀", 2.4, 'normal', 'nath_cant_hide', 5);
     showToast("👀 They're watching — can't hide!");
     updateHudUI();
   }
   function tapCover(cover) {
     if (!cover || yard.active || gameState !== 'playing' || boarScene) return false;
+    if (player.bounceCoverId) { // v2.0.59: tap the seat he is on = jump off
+      if (cover.id === player.bounceCoverId) jumpOffBounceAny();
+      return true;
+    }
     if (player.hidingCoverId === cover.id) { exitCover(); return true; }
     if (player.hidingCoverId) exitCover();
     if (getPlayerSpottedBy()) { autoHide = null; cantHideMessage(); return false; }
@@ -1488,16 +1976,13 @@
     }
     const path = global.GameMap.findPath(player.x, player.y, cover.exitX, cover.exitY);
     if (!path || !path.length) {
-      player.bubbleText = "Can't get there! 🛋️";
-      player.bubbleTimer = 2.0;
+      sayNathaniel("Can't get there! 🛋️", 2.0, 'normal', 'nath_cant_get_there', 5);
       return true;
     }
     autoHide = { coverId: cover.id, path: path.slice(), t: 0, stuckT: 0, lastX: player.x, lastY: player.y };
     player.tiptoeToggle = true;
     player.isTiptoe = true;
-    player.bubbleText = 'Sneaking... 👣';
-    player.bubbleTimer = 1.6;
-    player.bubbleStyle = 'normal';
+    sayNathaniel('Sneaking quietly! 👣', 1.6, 'normal', 'nath_sneaking', 8);
     updateHudUI();
     return true;
   }
@@ -1536,7 +2021,7 @@
       if (autoHide.stuckT > 0.8) {
         const path = global.GameMap.findPath(player.x, player.y, cover.exitX, cover.exitY);
         if (path && path.length) { autoHide.path = path.slice(); autoHide.stuckT = 0; }
-        else { autoHide = null; player.bubbleText = "Can't get there! 🛋️"; player.bubbleTimer = 2.0; }
+        else { autoHide = null; sayNathaniel("Can't get there! 🛋️", 2.0, 'normal', 'nath_cant_get_there', 5); }
       }
     } else autoHide.stuckT = 0;
     return true;
@@ -1555,10 +2040,9 @@
     resetInputState();
     autoHide = null;
     player.hidingCoverId = null;
+    player.bounceCoverId = null; player.bounceHopKind = null; // v2.0.59
     player.x = 600; player.y = 150; player.facing = Math.PI / 2;
-    player.bubbleText = 'Daddy! Look! 🐗🛷';
-    player.bubbleTimer = 2.2;
-    player.bubbleStyle = 'euro';
+    sayNathaniel('Daddy! Look! 🐗🛷', 2.2, 'euro', 'nath_daddy_look', 0);
     if (daddy) {
       // v2.0.29: Daddy is RIGHT THERE at the hallway entrance, beside
       // Nathaniel and the sled — he does not call out from another
@@ -1647,9 +2131,7 @@
       yard.downBoarId = null;
       const loaded = (yard.boars || []).find((b) => b.loaded);
       if (loaded) { loaded.loaded = false; loaded.down = false; loaded.alive = false; loaded.respawn = 10; }
-      player.bubbleText = '€5! 🐗💶';
-      player.bubbleTimer = 2.2;
-      player.bubbleStyle = 'euro';
+      sayNathaniel('€5! 🐗💶', 2.2, 'euro', 'nath_five_euros', 0);
       if (daddy) advanceNpcItinerary(daddy, false);
       updateHudUI();
     }
@@ -1735,6 +2217,7 @@
   // on an adult is a harmless no-op (see tapAdultAt).
   function pounceTargetForNpc(npc) {
     if (!npc || npc.pounceCooldown > 0) return null;
+    if (player.bounceCoverId) return null; // v2.0.59: no Boo from the cushions
     const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
 
     // 0. CATCH CIOCI EATING SWEETS (+€5 BONUS — from ANY angle!)
@@ -1796,17 +2279,30 @@
     lastAdultTapHintAt[npc.id] = now;
     const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
     let text;
+    let subText = null;
     if (npc.pounceCooldown > 0) text = 'Just got one! 💶';
     else if (npc.canCurse) { // Daddy / Mummy: kurde + hidden + same room
-      if (npc.kurdeTimer > 0) text = player.hidingCoverId ? 'Same room! 🤫' : 'Hide first! 🛋️🤫';
-      else text = 'Wait for kurde… 🤫';
+      if (npc.kurdeTimer > 0) text = player.hidingCoverId ? 'Same room! 🤫' : 'Hide and keep watch! 🛋️👀';
+      else {
+        // v2.0.61: waiting alone did not teach the rule — the tap
+        // now says BOTH halves: wait for the kurde AND hide and
+        // watch, because the catch only works from cover.
+        text = 'Wait for kurde… 🤫';
+        subText = 'Hide and keep watch! 🛋️👀';
+      }
     } else if (npc.id === 'cioci' && npc.eatingSweetsTimer > 0) {
       text = 'Get closer! 🍬';
     } else if (player.hidingCoverId) text = 'Come out — sneak behind! 🤫';
     else if (dist > 130) text = 'Get closer, then BOO! 🤫';
     else text = 'Sneak behind her! 🤫';
-    lastAdultTapHint = { npcId: npc.id, text };
-    spawnFloatingText(npc.x, npc.y - 88, text, '#ffe680');
+    lastAdultTapHint = { npcId: npc.id, text: subText ? text + ' ' + subText : text };
+    if (subText) {
+      // two stacked lines, held a beat longer so both can be read
+      spawnFloatingText(npc.x, npc.y - 114, text, '#ffe680', 2.4);
+      spawnFloatingText(npc.x, npc.y - 88, subText, '#ffe680', 2.4);
+    } else {
+      spawnFloatingText(npc.x, npc.y - 88, text, '#ffe680');
+    }
   }
 
   // v2.0.38: nearest indoor adult for the purple context button
@@ -1819,6 +2315,7 @@
   const ADULT_BUTTON_LABEL = { daddy: 'DADDY', anika: 'MUMMY', cioci: 'CIOCI', babci: 'BABCI' };
   function nearAdultForButton() {
     if (yard.active || gameState !== 'playing' || miniGameActive || boarScene) return null;
+    if (player.bounceCoverId) return null; // v2.0.59
     const win = findPounceTarget();
     if (win) return { npc: win.npc, window: true, mode: win.mode, dist: Math.hypot(win.npc.x - player.x, win.npc.y - player.y) };
     if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null;
@@ -1839,6 +2336,7 @@
   // v2.0.38 it answers with a hint (adultTapHint) instead of silence.
   function tapAdultAt(wx, wy) {
     if (yard.active || gameState !== 'playing' || miniGameActive || boarScene) return false;
+    if (player.bounceCoverId) return false; // v2.0.59: tap falls through to the seat = jump off
     const npc = adultAtPoint(wx, wy);
     if (!npc) return false;
     if (npc.id === 'babci' && tryDeliverEggs()) return true; // v2.0.33 tap = hand over eggs
@@ -1852,6 +2350,15 @@
     if (gameState !== 'playing' || player.pounceTimer > 0 || player.hugTimer > 0) return false;
     audio.unlock();
 
+    // v2.0.59: on the cushions POUNCE is the bounce button — a hop
+    // the held way, or a big boing in place when nothing is held.
+    if (player.bounceCoverId) {
+      if (forcedNpcId) return false;
+      const held = getHeldDirection();
+      if (Math.hypot(held.dx, held.dy) > 0.35) return bounceStep(held.dx, held.dy);
+      return boingInPlace();
+    }
+
     // v2.0.31: a tap on an adult forces that adult; if they are not
     // in the action window right now, nothing happens at all.
     const target = forcedNpcId
@@ -1859,6 +2366,10 @@
       : findPounceTarget();
     if (!target) {
       if (forcedNpcId) return false;
+      // v2.0.59: touching the sofa/armchair with nobody to pounce on
+      // = jump onto the cushions and bounce. Soft seats only.
+      const seat = touchingBounceCover();
+      if (seat) return mountBounce(seat);
       if (npcs.some((n) => n.kurdeTimer > 0)) {
         spawnFloatingText(player.x, player.y - 50, 'Too far! Get closer!', '#ffcf4a');
         showToast('🏃 Too far! Get closer!');
@@ -1932,9 +2443,7 @@
     if (isCiociCandy) {
       npc.eatingSweetsTimer = 0;
       npc.eatingBowlId = null;
-      player.bubbleText = 'CAUGHT YOU! Give me 5 euro! 🍬';
-      player.bubbleTimer = 2.6;
-      player.bubbleStyle = 'euro';
+      sayNathaniel('CAUGHT YOU! Give me 5 euro! 🍬', 2.6, 'euro', 'nath_caught_candy', 0);
       npc.bubbleText = "Oops! You caught me, Nathaniel! Here's 5 euro, don't tell Babci!";
       npc.bubbleTimer = 3.8;
       npc.bubbleStyle = 'kurde';
@@ -2027,6 +2536,7 @@
 
   function checkMiniGameUnlocks() {
     if (miniGameActive || gameState !== 'playing') return;
+    if (adminPromptKind || alienTown.active || leaderboardOpen) return; // v2.7.49 Kamil first; owed bonus opens after
     if (bonusIndex < MINIGAME_THRESHOLDS.length && euros >= nextBonusAt) {
       const milestone = MINIGAME_THRESHOLDS[bonusIndex];
       const mgId = MINIGAME_CYCLE[bonusIndex];
@@ -2035,7 +2545,18 @@
         ? MINIGAME_THRESHOLDS[bonusIndex]
         : Infinity;
       miniGameActive = true;
-      setTimeout(() => { if (gameState === 'playing' && miniGameActive) miniGames.open(mgId, milestone); }, 650);
+      setTimeout(() => {
+        // v2.7.49: never open a bonus over Kamil's question or the
+        // alien town — hand the milestone back, it is still owed
+        // and checkMiniGameUnlocks runs again on the way out.
+        if (alienTown.active || adminPromptKind || leaderboardOpen) {
+          miniGameActive = false;
+          bonusIndex -= 1;
+          nextBonusAt = milestone;
+          return;
+        }
+        if (gameState === 'playing' && miniGameActive) miniGames.open(mgId, milestone);
+      }, 650);
     }
   }
 
@@ -2074,12 +2595,13 @@
     }
   }
 
-  function spawnFloatingText(x, y, text, color) {
-    floatingTexts.push({ x, y, text, color, life: 1.6, maxLife: 1.6 });
+  function spawnFloatingText(x, y, text, color, life) {
+    const t = life || 1.6; // v2.0.61: two-line hints stay up longer
+    floatingTexts.push({ x, y, text, color, life: t, maxLife: t });
   }
 
   function findNearestSweetsBowl() {
-    if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null;
+    if (player.hidingCoverId || player.bounceCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null; // v2.0.59
     let best = null;
     let bestD = 78;
     for (const b of sweetsBowls) {
@@ -2148,9 +2670,7 @@
     b.cooldown = b.maxCooldown || 25.0;
     euros += 1;
     player.sugarRushTimer = 5.5;
-    player.bubbleText = 'Snatched! +€1 🍬⚡';
-    player.bubbleTimer = 1.6;
-    player.bubbleStyle = 'normal';
+    sayNathaniel('Snatched! +€1 🍬⚡', 1.6, 'normal', 'nath_snatched', 4);
     audio.sfxCoin(true);
     spawnFloatingText(player.x, player.y - 34, '+€1 SUGAR RUSH! 🍬⚡', '#ffd93d');
     spawnBurst(b.x, b.y, '#ff66b2', 18);
@@ -2161,7 +2681,7 @@
   }
 
   function findNearTv() {
-    if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return false;
+    if (player.hidingCoverId || player.bounceCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return false; // v2.0.59
     return Math.hypot(TV_SPOT.x - player.x, TV_SPOT.y - player.y) <= 95;
   }
 
@@ -2246,6 +2766,7 @@
   }
   function triggerContextualAction() {
     if (yard.active) { yard.doAction(); updateHudUI(); return; }
+    if (player.bounceCoverId) return false; // v2.0.59
     // v2.0.38: purple button by an indoor adult = the canvas tap on
     // them. In the action window it beats every other context (the
     // euro moment is brief); outside the window it is offered only
@@ -2285,7 +2806,7 @@
   }
 
   function findNearestPrank() {
-    if (player.hidingCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null;
+    if (player.hidingCoverId || player.bounceCoverId || player.hugTimer > 0 || player.pounceTimer > 0) return null; // v2.0.59
     let best = null;
     let bestD = 120;
     for (const p of pranks) {
@@ -2337,9 +2858,7 @@
       global.GameMap.treeLightsOff = false;
       audio.sfxCoin(false);
       spawnBurst(p.x, p.y, '#ffe866', 14);
-      player.bubbleText = '🎄 Lights ON!';
-      player.bubbleTimer = 1.3;
-      player.bubbleStyle = 'normal';
+      sayNathaniel('🎄 Lights ON!', 1.3, 'normal', 'nath_lights_on', 4);
       showToast('🎄 Tree lights back ON!');
       updateHudUI();
       return true;
@@ -2387,14 +2906,10 @@
       showToast(`😤 ${isDaddy ? 'Daddy' : 'Mummy'} caught you making a mess! -€1`);
       sendNpcToFixPrank(parentWitness, p, true);
     } else if (helperWitness) {
-      player.bubbleText = p.icon + ' Hehe!';
-      player.bubbleTimer = 1.4;
-      player.bubbleStyle = 'normal';
+      sayNathaniel(p.icon + ' That was funny!', 1.4, 'normal', 'nath_hehe', 5);
       sendNpcToFixPrank(helperWitness, p, true);
     } else {
-      player.bubbleText = p.icon + ' Hehe!';
-      player.bubbleTimer = 1.4;
-      player.bubbleStyle = 'normal';
+      sayNathaniel(p.icon + ' That was funny!', 1.4, 'normal', 'nath_hehe', 5);
       showToast(`😈 ${p.id === 'tree_lights' ? 'Tree lights OFF' : p.btnLabel}!`);
     }
     updateHudUI();
@@ -2481,6 +2996,10 @@
       stealthPillEl.classList.add('hidden-state');
       stealthIconEl.textContent = cov ? cov.icon : '🛋️';
       stealthTextEl.textContent = cov ? cov.label.toUpperCase() : 'HIDING';
+    } else if (player.bounceCoverId) { // v2.0.59
+      stealthPillEl.classList.add('visible');
+      stealthIconEl.textContent = '🛋️';
+      stealthTextEl.textContent = 'BOUNCING!';
     } else if (player.isTiptoe) {
       stealthPillEl.classList.add('tiptoe');
       stealthIconEl.textContent = '👣';
@@ -2497,7 +3016,7 @@
       const nearP = gameState === 'playing' ? findNearestPrank() : null;
       const yAct = yard.active ? yard.getAction() : null;
       const nearDoorH = !yard.active && gameState === 'playing' && findNearDoor();
-      const nearPet = !yard.active && gameState === 'playing' ? housePets.nearest(player.x, player.y) : null;
+      const nearPet = !yard.active && gameState === 'playing' && !player.bounceCoverId ? housePets.nearest(player.x, player.y) : null; // v2.0.59
       const nearAdult = !yard.active && gameState === 'playing' ? nearAdultForButton() : null; // v2.0.38
       if (yard.active) {
         btnPrank.classList.remove('sweets-mode', 'tv-mode');
@@ -2595,6 +3114,10 @@
         hideEmojiEl.textContent = '👀';
         hideLabelEl.textContent = 'PEEKING';
         hideSubEl.textContent = 'TAP EXIT';
+      } else if (hideStatus.mode === 'bounce_off') { // v2.0.59
+        hideEmojiEl.textContent = '🛋️';
+        hideLabelEl.textContent = 'JUMP OFF';
+        hideSubEl.textContent = 'TAP';
       } else if (hideStatus.mode === 'can_hide' && hideStatus.cover) {
         hideEmojiEl.textContent = hideStatus.cover.icon;
         hideLabelEl.textContent = 'HIDE!';
@@ -2616,6 +3139,7 @@
     // v2.0.45: leaving play for pause/menu saves the exact game,
     // so CONTINUE in the main menu always resumes where he is.
     if ((state === 'paused' || state === 'menu') && gameState === 'playing') saveRun();
+    if (state !== 'playing') closeLeaderboard(); // v2.7.51 window only lives in play
     gameState = state;
     if (state === 'menu' || state === 'paused') refreshSaveUI();
     startScreen.classList.toggle('hidden', state !== 'menu');
@@ -2703,6 +3227,7 @@
   }
   function tryDeliverEggs() {
     if (gameState !== 'playing' || yard.active || boarScene || miniGameActive) return false;
+    if (player.bounceCoverId) return false; // v2.0.59: not from the cushions
     if (eggsInBasket() < 20) return false;
     eggsCarried = 20; yard.eggsCarried = 20; // resync both copies
     const babci = npcs.find((n) => n.id === 'babci');
@@ -2714,10 +3239,10 @@
     babci.facing = Math.atan2(player.y - babci.y, player.x - babci.x);
     babci.bubbleText = 'Thank you for the eggs, kochanie! Here are three euros! 🥚💶';
     babci.bubbleTimer = 5; babci.bubbleStyle = 'normal';
-    player.bubbleText = 'Eggs for Babci! 🥚';
-    player.bubbleTimer = 2;
-    // v2.0.34: dedicated three-euro egg line, not babci_react_1
-    speakNpc(babci, 'babci_eggs_3euro', true, true);
+    sayNathaniel('Eggs for Babci! 🥚', 2, 'normal', 'nath_eggs_babci', 0);
+    // v2.0.34: dedicated three-euro egg line, not babci_react_1;
+    // v2.0.49: a short beat after Nathaniel's line, not on top of it
+    setTimeout(() => { if (gameState === 'playing') speakNpc(babci, 'babci_eggs_3euro', true, true); }, 650);
     audio.sfxCoin(true);
     spawnFloatingText(player.x, player.y - 44, '+€3 🥚', '#5be37d');
     spawnBurst(player.x, player.y - 10, '#ffe866', 16);
@@ -2737,6 +3262,18 @@
     }
 
     if (gameState === 'paused' || miniGameActive) return;
+    if (adminPromptKind) return; // v2.7.49 Kamil is asking — world holds its breath
+    if (leaderboardOpen) return; // v2.7.51 reading the board — timer and world wait
+    if (alienTown.active && gameState === 'playing') {
+      const dir = getHeldDirection();
+      alienTown.update(dt, {
+        dx: dir.dx, dy: dir.dy,
+        firing: alienFireHeld || !!keys['Space'] || !!keys['KeyF'] || alienAim.active,
+        aimActive: alienAim.active, aimX: alienAim.x, aimY: alienAim.y,
+      });
+      updateAlienHud();
+      return;
+    }
     if (boarScene && gameState === 'playing') {
       housePets.update(dt, [player].concat(npcs));
       // v2.0.43: Mr Fix-It stays frozen outside during the scene —
@@ -2801,20 +3338,48 @@
       if (player.invulnTimer > 0) player.invulnTimer -= dt;
       if (player.hugTimer > 0) player.hugTimer -= dt;
 
+      if (player.bounceCooldown > 0) player.bounceCooldown = Math.max(0, player.bounceCooldown - dt);
+      if (player.bounceSquash > 0) player.bounceSquash = Math.max(0, player.bounceSquash - dt * 5.5);
+      if (player.bounceLineCooldown > 0) player.bounceLineCooldown = Math.max(0, player.bounceLineCooldown - dt); // v2.0.62
+
       if (player.pounceTimer > 0) {
         player.pounceTimer = Math.max(0, player.pounceTimer - dt);
         const t = 1 - (player.pounceTimer / player.pounceDur);
         const nx = player.pounceStartX + (player.pounceTargetX - player.pounceStartX) * t;
         const ny = player.pounceStartY + (player.pounceTargetY - player.pounceStartY) * t;
-        const totalDx = nx - player.x;
-        const totalDy = ny - player.y;
-        const segs = Math.max(1, Math.ceil(Math.hypot(totalDx, totalDy) / 10));
-        for (let s = 0; s < segs; s++) {
-          const res = global.GameMap.resolveMovement(player.x, player.y, totalDx / segs, totalDy / segs, player.r);
-          player.x = res.x;
-          player.y = res.y;
+        if (player.bounceHopKind) {
+          // v2.0.59: bounce hops fly over/onto the seat — no collision
+          // resolve, the cushion bounds and landing checks already ran.
+          player.x = nx;
+          player.y = ny;
+        } else {
+          const totalDx = nx - player.x;
+          const totalDy = ny - player.y;
+          const segs = Math.max(1, Math.ceil(Math.hypot(totalDx, totalDy) / 10));
+          for (let s = 0; s < segs; s++) {
+            const res = global.GameMap.resolveMovement(player.x, player.y, totalDx / segs, totalDy / segs, player.r);
+            player.x = res.x;
+            player.y = res.y;
+          }
         }
         if (Math.random() < 0.75) spawnBurst(player.x, player.y + 6, '#ffe866', 1);
+        if (player.pounceTimer <= 0 && player.bounceHopKind) {
+          onBounceLand(player.bounceHopKind);
+        }
+      } else if (player.bounceCoverId) {
+        // v2.0.59: on the cushions the joystick/arrows bounce him
+        // right/left/up/down; holding a direction chains hops, and
+        // pushing at an edge jumps him off (bounceStep decides).
+        let mx = 0;
+        let my = 0;
+        if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
+        if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
+        if (keys['ArrowUp'] || keys['KeyW']) my -= 1;
+        if (keys['ArrowDown'] || keys['KeyS']) my += 1;
+        if (joy.active) { mx = joy.dx; my = joy.dy; }
+        if (Math.hypot(mx, my) > 0.45 && player.bounceCooldown <= 0 && player.hugTimer <= 0) {
+          bounceStep(mx, my);
+        }
       } else {
         const autoMoved = !player.hidingCoverId && updateAutoHide(dt); // v2.0.28 tap-to-hide sneak
         let mx = 0;
@@ -2961,9 +3526,7 @@
             bowl.cooldown = bowl.maxCooldown || 25.0;
             euros += 1;
             player.sugarRushTimer = 5.0;
-            player.bubbleText = 'Yummy! +€1 🍬';
-            player.bubbleTimer = 1.8;
-            player.bubbleStyle = 'normal';
+            sayNathaniel('That tastes great! +€1 🍬', 1.8, 'normal', 'nath_yummy', 4);
             audio.sfxCoin(true);
             spawnFloatingText(player.x, player.y - 34, '+€1 🍬', '#ffd93d');
             spawnBurst(bowl.x, bowl.y, '#ff66b2', 14);
@@ -3335,7 +3898,7 @@
         let r = global.GameMap.resolveMovement(a.x, a.y, -dx / d * push, -dy / d * push, a.r); a.x = r.x; a.y = r.y;
         r = global.GameMap.resolveMovement(b.x, b.y, dx / d * push, dy / d * push, b.r); b.x = r.x; b.y = r.y;
       }
-      if (!player.hidingCoverId && player.pounceTimer <= 0) {
+      if (!player.hidingCoverId && !player.bounceCoverId && player.pounceTimer <= 0) { // v2.0.59
         for (const n of npcs) {
           const dx = n.x - player.x, dy = n.y - player.y, d = Math.hypot(dx, dy);
           if (d < 34 && d > 0.01) {
@@ -3358,7 +3921,7 @@
         r = global.GameMap.resolveMovement(b.x, b.y, dx / d * push * (1 - aShare), dy / d * push * (1 - aShare), b.r);
         b.x = r.x; b.y = r.y;
       };
-      if (player.pounceTimer <= 0) {
+      if (player.pounceTimer <= 0 && !player.bounceCoverId) { // v2.0.59: pets do not shove him off the cushions
         for (const pet of pets) separatePair(player, pet, player.r + pet.r, 0.3);
       }
       for (const n of npcs) for (const pet of pets) separatePair(n, pet, n.r + pet.r, 0.5);
@@ -3384,7 +3947,11 @@
     // 4. Update Pounce / Boo Button
     if (gameState === 'playing') {
       const target = findPounceTarget();
-      if (target) {
+      if (player.bounceCoverId) { // v2.0.59: on the cushions it boings
+        btnPounce.classList.add('ready');
+        pounceLabelEl.textContent = 'BOING!';
+        pounceSubEl.textContent = '🛋️';
+      } else if (target) {
         btnPounce.classList.add('ready');
         if (target.mode === 'boo') {
           pounceLabelEl.textContent = 'BOO!';
@@ -3394,6 +3961,10 @@
           pounceLabelEl.textContent = 'POUNCE!';
           pounceSubEl.textContent = fastBonus ? 'BONUS €2!' : '€1';
         }
+      } else if (touchingBounceCover()) { // v2.0.59: touching a soft seat
+        btnPounce.classList.add('ready');
+        pounceLabelEl.textContent = 'JUMP ON!';
+        pounceSubEl.textContent = '🛋️';
       } else {
         btnPounce.classList.remove('ready');
         pounceLabelEl.textContent = 'POUNCE!';
@@ -3560,6 +4131,10 @@
     const vh = window.innerHeight;
     ctx.clearRect(0, 0, vw, vh);
 
+    if (alienTown.active) {
+      alienTown.render(ctx, view, cam.zoom * 0.94, elapsed);
+      return;
+    }
     if (yard.active) {
       yard.render(ctx, vw, vh, cam.zoom, view);
       return;
@@ -3627,7 +4202,9 @@
       drawList.push({ kind: 'npc', npc: n, y: n.y + 18 });
     }
     if (!player.hidingCoverId) {
-      drawList.push({ kind: 'player', y: player.y + 16 });
+      // v2.0.59: bouncing ON a seat draws him over the furniture,
+      // never tucked behind it like a hiding spot.
+      drawList.push({ kind: 'player', y: player.bounceCoverId ? 1e9 : player.y + 16 });
     }
     if (boarScene) drawList.push({ kind: 'boarScene', y: boarScene.sledY + 20 }); // v2.0.28
 
@@ -3657,14 +4234,28 @@
         drawBoarSceneSled();
       } else if (item.kind === 'player') {
         const pounceArc = player.pounceTimer > 0 ? 1 - (player.pounceTimer / player.pounceDur) : 0;
-        global.Characters.drawCharacterSprite(ctx, 'nathaniel', player.x, player.y, {
+        const bouncing = !!player.bounceCoverId;
+        if (bouncing && player.pounceTimer <= 0) {
+          // v2.0.59: cushion dent under his feet while he sits/bounces
+          ctx.save();
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(player.x, player.y + 20, 24 + player.bounceSquash * 7, 8 + player.bounceSquash * 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        const idleBob = bouncing && player.pounceTimer <= 0
+          ? Math.abs(Math.sin(elapsed * 5.2)) * 2.2 : 0;
+        global.Characters.drawCharacterSprite(ctx, 'nathaniel', player.x, player.y - idleBob, {
           facing: player.facing,
           walkPhase: player.walkPhase,
           pouncing: player.pounceTimer > 0,
           pounceArc,
+          jumpHeight: player.bounceHopKind ? 38 : 24, // v2.0.59
+          squash: player.bounceSquash,
           time: elapsed,
         });
-        global.Characters.drawNameTag(ctx, 'nathaniel', player.x, player.y, null);
+        global.Characters.drawNameTag(ctx, 'nathaniel', player.x, player.y - idleBob, null);
       } else if (item.kind === 'npc') {
         const n = item.npc;
         global.Characters.drawCharacterSprite(ctx, n.id, n.x, n.y, {
@@ -3934,6 +4525,22 @@
   // ==================== INPUT HANDLERS ====================
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
+    if (adminPromptKind) {
+      if (e.code === 'Enter' || e.code === 'KeyY') { e.preventDefault(); enterAlienTown(); }
+      else if (e.code === 'Escape' || e.code === 'KeyN') { e.preventDefault(); if (btnAdminNo) btnAdminNo.click(); }
+      return;
+    }
+    if (leaderboardOpen) { // v2.7.51 Esc / Enter / Space / F closes the board window
+      if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyF') {
+        e.preventDefault(); closeLeaderboard();
+      }
+      return;
+    }
+    if (alienTown.active && gameState === 'playing') {
+      if (e.code === 'Space' || e.code === 'KeyF') e.preventDefault(); // held = machine gun
+      else if (e.code === 'Escape') { e.preventDefault(); exitAlienTown('exit'); }
+      return;
+    }
     if (gameState === 'playing') {
       if (e.code === 'Space' || e.code === 'KeyE') {
         e.preventDefault();
@@ -3968,10 +4575,25 @@
     if (gameState !== 'playing' || miniGameActive || boarScene) return;
     const rect = canvas.getBoundingClientRect();
     audio.unlock();
+    if (alienTown.active) {
+      // desktop mouse aim + hold to fire (touch uses FIRE button)
+      if (e.pointerType === 'mouse') {
+        const vc = alienTown.viewCam || { x: alienTown.p.x, y: alienTown.p.y, zoom: cam.zoom };
+        alienAim.active = true;
+        alienAim.pointerId = e.pointerId;
+        alienAim.x = vc.x + (e.clientX - rect.left - view.w / 2) / vc.zoom;
+        alienAim.y = vc.y + (e.clientY - rect.top - view.h / 2) / vc.zoom;
+        e.preventDefault();
+      }
+      return;
+    }
+    if (adminPromptKind || leaderboardOpen) return;
     if (yard.active) {
       const raw = cameraCenter(yard.cam.x, yard.cam.y + 800, global.WinterYard.WORLD_EAST || 1500, 1900); // v2.0.29 coop
       const wx = raw.x + (e.clientX - rect.left - view.w / 2) / cam.zoom;
       const wy = (raw.y - 800) + (e.clientY - rect.top - view.h / 2) / cam.zoom;
+      if (yard.tapAdminAt && yard.tapAdminAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.7.49 Kamil in person
+      if (yard.tapLeaderboardAt && yard.tapLeaderboardAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.7.51 board
       if (yard.tapSledAt && yard.tapSledAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; }
       if (yard.tapKamilAt && yard.tapKamilAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.0.43 hidden Kamil
       if (yard.tapNpcAt && yard.tapNpcAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.0.35 Remek / Oliwia / Lena
@@ -3987,6 +4609,19 @@
     const cover = coverAtPoint(wx, wy);
     if (cover) { e.preventDefault(); tapCover(cover); }
   });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!alienTown.active || !alienAim.active || e.pointerId !== alienAim.pointerId) return;
+    const rect = canvas.getBoundingClientRect();
+    const vc = alienTown.viewCam || { x: alienTown.p.x, y: alienTown.p.y, zoom: cam.zoom };
+    alienAim.x = vc.x + (e.clientX - rect.left - view.w / 2) / vc.zoom;
+    alienAim.y = vc.y + (e.clientY - rect.top - view.h / 2) / vc.zoom;
+  });
+  const endAlienAim = (e) => {
+    if (e.pointerId === alienAim.pointerId) { alienAim.active = false; alienAim.pointerId = null; }
+  };
+  canvas.addEventListener('pointerup', endAlienAim);
+  canvas.addEventListener('pointercancel', endAlienAim);
 
   const MAX_JOY_RADIUS = 38;
   joystickZone.addEventListener('pointerdown', (e) => {
@@ -4279,6 +4914,7 @@
   // Clean QA & Audit Hook
   global.__NATHANIEL_DEBUG__ = {
     yard: () => yard,
+    alien: () => alienTown, // v2.7.49 QA
     pets: () => housePets,
     enterYardNow: () => { player.x = HOUSE_DOOR.x; player.y = HOUSE_DOOR.y + 10; return enterYard(); },
     contextAction: () => triggerContextualAction(),
@@ -4404,6 +5040,20 @@
       }
     },
     pounceNow: () => triggerPounce(),
+    // v2.0.59 QA: sofa/armchair bouncing state + drivers
+    getBounceState: () => ({
+      coverId: player.bounceCoverId,
+      hops: player.bounceHops,
+      hopKind: player.bounceHopKind,
+      lineCooldown: Number((player.bounceLineCooldown || 0).toFixed(2)), // v2.0.62
+      bubbleTimer: Number(player.bubbleTimer.toFixed(2)),
+      touching: (() => { const c = touchingBounceCover(); return c ? c.id : null; })(),
+      x: Math.round(player.x), y: Math.round(player.y),
+      bubble: player.bubbleText,
+      pounceLabel: pounceLabelEl ? pounceLabelEl.textContent : null,
+    }),
+    bounceStepNow: (dx, dy) => bounceStep(dx, dy),
+    jumpOffBounceNow: () => jumpOffBounceAny(),
     getSpeakerVolumeFor: (id) => {
       const n = npcs.find((it) => it.id === id);
       return getSpeakerVolume(n);
@@ -4510,6 +5160,7 @@
     freezeCam: (x, y, zoom) => { if (x == null) { cam.frozen = false; resizeCanvas(); return; } cam.frozen = true; cam.x = x; cam.y = y; if (zoom) cam.zoom = zoom; if (yard.active) { yard.camFrozen = true; yard.cam.x = x; yard.cam.y = y; } },
     movePlayerOpen: (x, y, facing = -Math.PI / 2) => {
       player.hidingCoverId = null;
+      player.bounceCoverId = null; player.bounceHopKind = null; player.pounceTimer = 0; // v2.0.59
       player.x = x;
       player.y = y;
       player.facing = facing;
@@ -4519,6 +5170,7 @@
     hideBehind: (coverId) => {
       const cov = global.GameMap.getCoverById(coverId);
       if (cov) {
+        player.bounceCoverId = null; player.bounceHopKind = null; player.pounceTimer = 0; // v2.0.59
         enterCover(cov);
         cam.x = cov.peekX;
         cam.y = cov.peekY;
@@ -4626,6 +5278,9 @@
     },
     // v2.0.28 QA: new voices, pet calls, tap-to-hide, boar sled scene
     getVoiceKeys28: () => (audio.voiceKeys ? audio.voiceKeys() : []),
+    // v2.0.49 QA: last spoken Nathaniel bubble (indoor + yard)
+    getNathVoice49: () => ({ indoor: lastNathVoice, yard: yard.lastSayVoice || null,
+      bubble: player.bubbleText, yardBubble: yard.bubble || '' }),
     callPetNow: (id) => {
       const pts = { sky: [housePets.sky.x, housePets.sky.y], wed: [housePets.wed.x, housePets.wed.y],
         eve: [96, 946], fish: [1125, 883] };
@@ -4777,6 +5432,68 @@
         creditsBottom: cr ? Math.round(cr.bottom) : null,
         viewportH: window.innerHeight, viewportW: window.innerWidth,
       };
+    },
+    // v2.7.49 QA: Kamil invitation + alien town
+    getAlienState: () => ({
+      prompt: adminPromptKind,
+      promptVisible: !!(adminPromptEl && !adminPromptEl.classList.contains('hidden')),
+      promptText: adminQuestionEl ? adminQuestionEl.textContent : null,
+      admin: yard.adminState ? yard.adminState() : null,
+      alien: alienTown.state(),
+      euros, gameState, yardActive: yard.active,
+      alienHudVisible: !!(alienHudEl && !alienHudEl.classList.contains('hidden')),
+      fireVisible: !!(btnAlienFire && !btnAlienFire.classList.contains('hidden')),
+      normalHudVisible: !hudEl.classList.contains('hidden'),
+      actionButtonsVisible: (() => {
+        const el = document.querySelector('.action-buttons');
+        return !!el && getComputedStyle(el).display !== 'none';
+      })(),
+      alienWins: saveData.alienWins || 0,
+      menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
+    }),
+    talkToKamilNow: () => yard.talkToAdmin ? yard.talkToAdmin() : false,
+    // v2.7.51 QA: leaderboard board + window + credits links
+    getLeaderboardState: () => ({
+      open: leaderboardOpen,
+      visible: !!(leaderboardEl && !leaderboardEl.classList.contains('hidden')),
+      board: yard.leaderboardState ? yard.leaderboardState() : null,
+      action: yard.active && yard.getAction ? yard.getAction() : null,
+      statsText: lbStatsEl ? lbStatsEl.textContent : null,
+      creditsText: leaderboardEl ? leaderboardEl.textContent.replace(/\s+/g, ' ').trim() : null,
+      links: leaderboardEl ? [...leaderboardEl.querySelectorAll('a')].map((a) => a.getAttribute('href')) : [],
+      euros, gameState, yardActive: yard.active, selectedDuration,
+      menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
+    }),
+    openLeaderboardNow: () => openLeaderboard(),
+    closeLeaderboardNow: () => closeLeaderboard(),
+    adminAnswerNow: (yes) => {
+      if (yes) return enterAlienTown();
+      if (btnAdminNo) { btnAdminNo.click(); return true; }
+      return false;
+    },
+    enterAlienNow: () => enterAlienTown(),
+    exitAlienNow: () => exitAlienTown('exit'),
+    alienSpawnNow: (n) => alienTown.forceSpawn(n || 1),
+    alienFireNow: (on) => { alienFireHeld = !!on; return alienFireHeld; },
+    alienStepNow: (seconds, input) => {
+      const steps = Math.max(1, Math.round((seconds || 1) * 60));
+      for (let i = 0; i < steps; i++) alienTown.update(1 / 60, input || {});
+      updateAlienHud();
+      return alienTown.state();
+    },
+    alienKillNow: (n) => {
+      let made = 0;
+      for (let i = 0; i < (n || 1); i++) {
+        if (!alienTown.aliens.length) alienTown.forceSpawn(4);
+        const a = alienTown.aliens[0];
+        if (!a) break;
+        a.hp = 0;
+        alienTown._killAlien(a);
+        alienTown.aliens = alienTown.aliens.filter((x) => x.hp > 0);
+        made++;
+      }
+      updateAlienHud();
+      return made;
     },
     discoverKamilNow: () => {
       const km = (yard.kamils || []).find((k) => !k.found);

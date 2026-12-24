@@ -7,17 +7,17 @@
     nath_boo:     { src: 'assets/audio/nath_boo.mp3?v=2.0.7',     text: 'Boo! Give me one euro!', pitch: 1.4, rate: 1.08 },
     nath_boo_euro:  { src: 'assets/audio/nath_boo_euro.mp3?v=2.0.7',  text: 'BOO! Give me one euro!', pitch: 1.38, rate: 1.06 },
     nath_boo_cioci: { src: 'assets/audio/nath_boo_cioci.mp3?v=2.0.7', text: 'BOO! Cioci, give me one euro!', pitch: 1.38, rate: 1.06 },
-    nath_boo_babci: { src: 'assets/audio/nath_boo_babci.mp3?v=2.0.7', text: 'BOO! Babci, give me one euro!', pitch: 1.38, rate: 1.06 },
-    nath_babci:      { src: 'assets/audio/nath_babci.mp3?v=2.0.7',      text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_babci_euro: { src: 'assets/audio/nath_babci_euro.mp3?v=2.0.7', text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_boo_babci: { src: 'assets/audio/nath_boo_babci.mp3?v=2.0.50', text: 'BOO! Babci, give me one euro!', pitch: 1.38, rate: 1.06 },
+    nath_babci:      { src: 'assets/audio/nath_babci.mp3?v=2.0.50',      text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
+    nath_babci_euro: { src: 'assets/audio/nath_babci_euro.mp3?v=2.0.50', text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
     nath_audi:    { src: 'assets/audio/nath_audi.mp3?v=2.0.7',    text: 'Oh, Audi! Cioci is rich!', pitch: 1.35, rate: 1.05 },
     nath_cioci_euro: { src: 'assets/audio/nath_cioci_euro.mp3?v=2.0.7', text: 'Cioci! Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_gotcha:  { src: 'assets/audio/nath_gotcha.mp3?v=2.0.7',  text: 'Haha, gotcha!', pitch: 1.4, rate: 1.1 },
-    nath_sneaky:  { src: 'assets/audio/nath_sneaky.mp3?v=2.0.7',  text: 'Shhh, sneaky time!', pitch: 1.3, rate: 1.0 },
+    nath_gotcha:  { src: 'assets/audio/nath_gotcha.mp3?v=2.0.50',  text: 'Gotcha!', pitch: 1.4, rate: 1.1 },
+    nath_sneaky:  { src: 'assets/audio/nath_sneaky.mp3?v=2.0.50',  text: 'Sneaky time!', pitch: 1.3, rate: 1.0 },
     nath_pet_sky: { src: 'assets/audio/nath_pet_sky.mp3?v=2.0.7', text: 'Good boy, Sky!', pitch: 1.35, rate: 1.05 },
     nath_pet_wednesday: { src: 'assets/audio/nath_pet_wednesday.mp3?v=2.0.7', text: 'Hey Wednesday, good kitty!', pitch: 1.35, rate: 1.05 },
     nath_pet_eve: { src: 'assets/audio/nath_pet_eve.mp3?v=2.0.7', text: 'Hi Eve! Look at you go!', pitch: 1.35, rate: 1.05 },
-    nath_pet_fish: { src: 'assets/audio/nath_pet_fish.mp3?v=2.0.7', text: 'Whoa, cool fishies!', pitch: 1.35, rate: 1.05 },
+    nath_pet_fish: { src: 'assets/audio/nath_pet_fish.mp3?v=2.0.50', text: 'Cool fishies!', pitch: 1.35, rate: 1.05 },
     nath_pet_kajtek: { src: 'assets/audio/nath_pet_kajtek.mp3?v=2.0.7', text: 'Hey Kajtek, good boy!', pitch: 1.35, rate: 1.05 },
     nath_pet_shrek: { src: 'assets/audio/nath_pet_shrek.mp3?v=2.0.7', text: "Hey Shrek! Who's a good dog?", pitch: 1.35, rate: 1.05 },
     // v2.0.28: tap-to-call house animals (recorded clips from Grok pack)
@@ -36,6 +36,115 @@
     // ~/workspace/glosy_2.0.47/probka_hello_kamil_admin_2.0.47.mp3
     nath_hello_kamil: { src: 'assets/audio/nath_hello_kamil.mp3?v=2.0.47', text: 'Hello, Kamil!', pitch: 1.38, rate: 1.05 },
     nath_hello_admin: { src: 'assets/audio/nath_hello_admin.mp3?v=2.0.47', text: 'Hello, game admin!', pitch: 1.38, rate: 1.05 },
+    // v2.7.49: Kamil himself speaks for the first time — a friendly
+    // adult game-admin voice (local Piper en_US-ryan-high, trimmed,
+    // ~-17 LUFS; samples in ~/workspace/glosy_2.7.49/).
+    kamil_ufo_invite: { src: 'assets/audio/kamil_ufo_invite.mp3?v=2.7.50', text: 'Nathaniel, you found all ten of me! I made a special game just for you. Aliens are invading a little town, and only you can save it. Do you want to go there now?', pitch: 0.92, rate: 0.98 },
+    kamil_ufo_invite_short: { src: 'assets/audio/kamil_ufo_invite_short.mp3?v=2.7.50', text: 'Ready for my special alien game, Nathaniel? Shall we go now?', pitch: 0.92, rate: 0.98 },
+    kamil_ufo_reward: { src: 'assets/audio/kamil_ufo_reward.mp3?v=2.7.50', text: 'You saved the town, Nathaniel! Here are twenty euros!', pitch: 0.92, rate: 0.98 },
+    // v2.0.50: every Nathaniel line naming Babci re-recorded so he
+    // says it the Polish way ("babci", fed to the synthesizer as
+    // "Bop-chee" — plain "Babci" came out as "babcia"); bubble and
+    // registry text still read Babci. Same registry voice.
+    // v2.0.50: drawn-out fake sounds the synthesizer cannot do
+    // (Wheee read as "we", Brrr/Shhh/Hehe/Haha/Hiyaa/Bok bok/Phew/
+    // Whoa/Yum and "..." pauses) replaced with natural sentences,
+    // re-recorded in the same registry voice (en-US-AnaNeural,
+    // rate +8%, pitch +8 Hz, trimmed, ~-17 LUFS). "Boo!" stays:
+    // it is a real word and the core mechanic. Sample:
+    // ~/workspace/glosy_2.0.50/probka_nathaniel_2.0.50.mp3
+    // v2.0.49: voice-hole fill — every Nathaniel bubble that used
+    // to be silent now has his own recorded line, generated with
+    // the exact registry voice (en-US-AnaNeural, rate +8%,
+    // pitch +8 Hz, trimmed, ~-17 LUFS; tools/gen_voice.sh).
+    // Low-energy run home + safe home are the headline pair.
+    nath_run_home: { src: 'assets/audio/nath_run_home.mp3?v=2.0.50', text: 'Time to run home!', pitch: 1.38, rate: 1.05 },
+    nath_safe_home: { src: 'assets/audio/nath_safe_home.mp3?v=2.0.50', text: 'Safe at home!', pitch: 1.38, rate: 1.05 },
+    nath_warm_inside: { src: 'assets/audio/nath_warm_inside.mp3?v=2.0.50', text: 'Warm inside!', pitch: 1.38, rate: 1.05 },
+    nath_brrr_snowy: { src: 'assets/audio/nath_brrr_snowy.mp3?v=2.0.50', text: "It's snowy out here!", pitch: 1.38, rate: 1.05 },
+    nath_cant_hide: { src: 'assets/audio/nath_cant_hide.mp3?v=2.0.50', text: "They're watching! I can't hide!", pitch: 1.38, rate: 1.05 },
+    nath_cant_get_there: { src: 'assets/audio/nath_cant_get_there.mp3?v=2.0.50', text: "Can't get there!", pitch: 1.38, rate: 1.05 },
+    nath_sneaking: { src: 'assets/audio/nath_sneaking.mp3?v=2.0.50', text: 'Sneaking quietly!', pitch: 1.38, rate: 1.05 },
+    nath_daddy_look: { src: 'assets/audio/nath_daddy_look.mp3?v=2.0.50', text: 'Daddy! Look!', pitch: 1.38, rate: 1.05 },
+    nath_five_euros: { src: 'assets/audio/nath_five_euros.mp3?v=2.0.50', text: 'Five euros!', pitch: 1.38, rate: 1.05 },
+    nath_caught_candy: { src: 'assets/audio/nath_caught_candy.mp3?v=2.0.50', text: 'Caught you! Give me five euro!', pitch: 1.38, rate: 1.05 },
+    nath_snatched: { src: 'assets/audio/nath_snatched.mp3?v=2.0.50', text: 'Snatched!', pitch: 1.38, rate: 1.05 },
+    nath_yummy: { src: 'assets/audio/nath_yummy.mp3?v=2.0.50', text: 'That tastes great!', pitch: 1.38, rate: 1.05 },
+    nath_lights_on: { src: 'assets/audio/nath_lights_on.mp3?v=2.0.50', text: 'Lights on!', pitch: 1.38, rate: 1.05 },
+    nath_hehe: { src: 'assets/audio/nath_hehe.mp3?v=2.0.50', text: 'That was funny!', pitch: 1.38, rate: 1.05 },
+    nath_eggs_babci: { src: 'assets/audio/nath_eggs_babci.mp3?v=2.0.50', text: 'Eggs for Babci!', pitch: 1.38, rate: 1.05 },
+    nath_sparkles: { src: 'assets/audio/nath_sparkles.mp3?v=2.0.50', text: 'Something sparkles, get closer!', pitch: 1.38, rate: 1.05 },
+    nath_sled_got: { src: 'assets/audio/nath_sled_got.mp3?v=2.0.50', text: 'Got the sled!', pitch: 1.38, rate: 1.05 },
+    nath_sled_boar_again: { src: 'assets/audio/nath_sled_boar_again.mp3?v=2.0.50', text: 'Heave! Boar sled again!', pitch: 1.38, rate: 1.05 },
+    nath_sled_parked: { src: 'assets/audio/nath_sled_parked.mp3?v=2.0.50', text: 'Sled parked!', pitch: 1.38, rate: 1.05 },
+    nath_sled_boar_parked: { src: 'assets/audio/nath_sled_boar_parked.mp3?v=2.0.50', text: 'Boar parked on the sled!', pitch: 1.38, rate: 1.05 },
+    nath_need_sled: { src: 'assets/audio/nath_need_sled.mp3?v=2.0.50', text: 'I need the sled!', pitch: 1.38, rate: 1.05 },
+    nath_sled_closer: { src: 'assets/audio/nath_sled_closer.mp3?v=2.0.50', text: 'The sled! Get closer!', pitch: 1.38, rate: 1.05 },
+    nath_get_closer_boar: { src: 'assets/audio/nath_get_closer_boar.mp3?v=2.0.50', text: 'Get closer to the boar!', pitch: 1.38, rate: 1.05 },
+    nath_boar_loaded: { src: 'assets/audio/nath_boar_loaded.mp3?v=2.0.50', text: 'Heave! Boar loaded!', pitch: 1.38, rate: 1.05 },
+    nath_too_lively: { src: 'assets/audio/nath_too_lively.mp3?v=2.0.50', text: 'Too lively! Defeat him first!', pitch: 1.38, rate: 1.05 },
+    nath_hopscotch: { src: 'assets/audio/nath_hopscotch.mp3?v=2.0.50', text: 'Hopscotch!', pitch: 1.38, rate: 1.05 },
+    // v2.0.59: sofa/armchair bouncing lines — same registry voice
+    // (en-US-AnaNeural, rate +8%, pitch +8 Hz, trimmed, ~-17 LUFS),
+    // short natural sentences, no drawn-out fake sounds.
+    nath_bounce1: { src: 'assets/audio/nath_bounce1.mp3?v=2.0.59', text: "It's so much fun!", pitch: 1.38, rate: 1.05 },
+    nath_bounce2: { src: 'assets/audio/nath_bounce2.mp3?v=2.0.59', text: 'Bounce, bounce, bounce!', pitch: 1.38, rate: 1.05 },
+    nath_bounce3: { src: 'assets/audio/nath_bounce3.mp3?v=2.0.59', text: "Look at me, I'm bouncing!", pitch: 1.38, rate: 1.05 },
+    nath_bounce4: { src: 'assets/audio/nath_bounce4.mp3?v=2.0.59', text: 'Up and down, up and down!', pitch: 1.38, rate: 1.05 },
+    nath_bounce5: { src: 'assets/audio/nath_bounce5.mp3?v=2.0.59', text: 'This is the best!', pitch: 1.38, rate: 1.05 },
+    nath_playground_back: { src: 'assets/audio/nath_playground_back.mp3?v=2.0.50', text: 'Back on the playground!', pitch: 1.38, rate: 1.05 },
+    nath_basket_full: { src: 'assets/audio/nath_basket_full.mp3?v=2.0.50', text: 'Basket full! Take the eggs home to Babci!', pitch: 1.38, rate: 1.05 },
+    nath_hens_resting: { src: 'assets/audio/nath_hens_resting.mp3?v=2.0.50', text: 'Hens are resting!', pitch: 1.38, rate: 1.05 },
+    nath_full_energy: { src: 'assets/audio/nath_full_energy.mp3?v=2.0.50', text: "I'm full!", pitch: 1.38, rate: 1.05 },
+    nath_need_more_euros: { src: 'assets/audio/nath_need_more_euros.mp3?v=2.0.50', text: 'I need more euros!', pitch: 1.38, rate: 1.05 },
+    nath_yum_burger: { src: 'assets/audio/nath_yum_burger.mp3?v=2.0.50', text: 'Full energy again!', pitch: 1.38, rate: 1.05 },
+    nath_sugar_rush: { src: 'assets/audio/nath_sugar_rush.mp3?v=2.0.50', text: 'Sugar rush!', pitch: 1.38, rate: 1.05 },
+    nath_warm_cocoa: { src: 'assets/audio/nath_warm_cocoa.mp3?v=2.0.50', text: 'Warm cocoa!', pitch: 1.38, rate: 1.05 },
+    nath_go_on_kajtek: { src: 'assets/audio/nath_go_on_kajtek.mp3?v=2.0.50', text: 'Go on, Kajtek!', pitch: 1.38, rate: 1.05 },
+    nath_go_on_shrek: { src: 'assets/audio/nath_go_on_shrek.mp3?v=2.0.50', text: 'Go on, Shrek!', pitch: 1.38, rate: 1.05 },
+    nath_mind_gate: { src: 'assets/audio/nath_mind_gate.mp3?v=2.0.50', text: 'Mind the gate!', pitch: 1.38, rate: 1.05 },
+    nath_gate_shut: { src: 'assets/audio/nath_gate_shut.mp3?v=2.0.50', text: 'Gate shut!', pitch: 1.38, rate: 1.05 },
+    nath_gate_open: { src: 'assets/audio/nath_gate_open.mp3?v=2.0.50', text: 'Gate open!', pitch: 1.38, rate: 1.05 },
+    nath_mushroom_pick: { src: 'assets/audio/nath_mushroom_pick.mp3?v=2.0.50', text: 'Pick three brown, thick-stem ones!', pitch: 1.38, rate: 1.05 },
+    nath_mushroom_yuck: { src: 'assets/audio/nath_mushroom_yuck.mp3?v=2.0.50', text: 'Yuck! Not that one!', pitch: 1.38, rate: 1.05 },
+    nath_mushroom_three: { src: 'assets/audio/nath_mushroom_three.mp3?v=2.0.50', text: 'Three good ones!', pitch: 1.38, rate: 1.05 },
+    nath_mushroom_good: { src: 'assets/audio/nath_mushroom_good.mp3?v=2.0.50', text: 'Good one!', pitch: 1.38, rate: 1.05 },
+    nath_sled_hill: { src: 'assets/audio/nath_sled_hill.mp3?v=2.0.50', text: 'I need my sled for the hill! Bring it up here!', pitch: 1.38, rate: 1.05 },
+    nath_sled_resting: { src: 'assets/audio/nath_sled_resting.mp3?v=2.0.50', text: 'Sled is resting!', pitch: 1.38, rate: 1.05 },
+    nath_trap_back: { src: 'assets/audio/nath_trap_back.mp3?v=2.0.50', text: 'Got my trap back!', pitch: 1.38, rate: 1.05 },
+    nath_trap_back_throw: { src: 'assets/audio/nath_trap_back_throw.mp3?v=2.0.50', text: 'Trap back! Throw it again!', pitch: 1.38, rate: 1.05 },
+    nath_sword_pickup: { src: 'assets/audio/nath_sword_pickup.mp3?v=2.0.50', text: 'A sword for me!', pitch: 1.38, rate: 1.05 },
+    nath_trap_pickup: { src: 'assets/audio/nath_trap_pickup.mp3?v=2.0.50', text: 'A bear trap!', pitch: 1.38, rate: 1.05 },
+    nath_two_traps: { src: 'assets/audio/nath_two_traps.mp3?v=2.0.50', text: 'Two traps for me!', pitch: 1.38, rate: 1.05 },
+    nath_trap_away: { src: 'assets/audio/nath_trap_away.mp3?v=2.0.50', text: 'Trap away!', pitch: 1.38, rate: 1.05 },
+    nath_sword_ha: { src: 'assets/audio/nath_sword_ha.mp3?v=2.0.50', text: 'Take that!', pitch: 1.38, rate: 1.05 },
+    nath_snowfort_down: { src: 'assets/audio/nath_snowfort_down.mp3?v=2.0.50', text: 'Snow fort demolished!', pitch: 1.38, rate: 1.05 },
+    nath_bok_bok: { src: 'assets/audio/nath_bok_bok.mp3?v=2.0.50', text: 'Run, chickens, run!', pitch: 1.38, rate: 1.05 },
+    nath_no_snow_ice: { src: 'assets/audio/nath_no_snow_ice.mp3?v=2.0.50', text: 'No snow on the ice!', pitch: 1.38, rate: 1.05 },
+    nath_no_snow_road: { src: 'assets/audio/nath_no_snow_road.mp3?v=2.0.50', text: 'No snow on the road!', pitch: 1.38, rate: 1.05 },
+    nath_snowball: { src: 'assets/audio/nath_snowball.mp3?v=2.0.50', text: 'Snowball!', pitch: 1.38, rate: 1.05 },
+    nath_sword_away_snowball: { src: 'assets/audio/nath_sword_away_snowball.mp3?v=2.0.50', text: 'Sword away, snowball time!', pitch: 1.38, rate: 1.05 },
+    nath_take_that: { src: 'assets/audio/nath_take_that.mp3?v=2.0.50', text: 'Take that!', pitch: 1.38, rate: 1.05 },
+    nath_got_remek: { src: 'assets/audio/nath_got_remek.mp3?v=2.0.50', text: 'Got Uncle Remek!', pitch: 1.38, rate: 1.05 },
+    nath_got_oliwia: { src: 'assets/audio/nath_got_oliwia.mp3?v=2.0.50', text: 'Got Oliwia!', pitch: 1.38, rate: 1.05 },
+    nath_got_lenka: { src: 'assets/audio/nath_got_lenka.mp3?v=2.0.50', text: 'Got Lenka!', pitch: 1.38, rate: 1.05 },
+    nath_got_cioci: { src: 'assets/audio/nath_got_cioci.mp3?v=2.0.50', text: 'Got Cioci!', pitch: 1.38, rate: 1.05 },
+    nath_scared_boar: { src: 'assets/audio/nath_scared_boar.mp3?v=2.0.50', text: 'Scared him!', pitch: 1.38, rate: 1.05 },
+    nath_cioci_got_me: { src: 'assets/audio/nath_cioci_got_me.mp3?v=2.0.50', text: 'Cioci got me!', pitch: 1.38, rate: 1.05 },
+    nath_hey_cold: { src: 'assets/audio/nath_hey_cold.mp3?v=2.0.50', text: 'Hey! Cold!', pitch: 1.38, rate: 1.05 },
+    nath_smash_all: { src: 'assets/audio/nath_smash_all.mp3?v=2.0.50', text: 'Smash it all!', pitch: 1.38, rate: 1.05 },
+    nath_everything_smashed: { src: 'assets/audio/nath_everything_smashed.mp3?v=2.0.50', text: 'Everything is smashed!', pitch: 1.38, rate: 1.05 },
+    nath_snowman_take: { src: 'assets/audio/nath_snowman_take.mp3?v=2.0.50', text: 'Take that, snowman!', pitch: 1.38, rate: 1.05 },
+    nath_snow_figures_down: { src: 'assets/audio/nath_snow_figures_down.mp3?v=2.0.50', text: 'All the snow figures are down!', pitch: 1.38, rate: 1.05 },
+    nath_boar_stays: { src: 'assets/audio/nath_boar_stays.mp3?v=2.0.50', text: 'He stays! Get the sled!', pitch: 1.38, rate: 1.05 },
+    nath_laundry_take: { src: 'assets/audio/nath_laundry_take.mp3?v=2.0.50', text: 'Take that, laundry!', pitch: 1.38, rate: 1.05 },
+    nath_washing_down: { src: 'assets/audio/nath_washing_down.mp3?v=2.0.50', text: 'All the washing is down!', pitch: 1.38, rate: 1.05 },
+    nath_ouch_ice: { src: 'assets/audio/nath_ouch_ice.mp3?v=2.0.50', text: 'Ouch, that hurt!', pitch: 1.38, rate: 1.05 },
+    nath_hey_no_fair: { src: 'assets/audio/nath_hey_no_fair.mp3?v=2.0.50', text: 'Hey! No fair!', pitch: 1.38, rate: 1.05 },
+    nath_wheee_ice: { src: 'assets/audio/nath_wheee_ice.mp3?v=2.0.50', text: 'Look at me sliding!', pitch: 1.38, rate: 1.05 },
+    nath_golden_star: { src: 'assets/audio/nath_golden_star.mp3?v=2.0.50', text: 'A golden star!', pitch: 1.38, rate: 1.05 },
+    nath_gotcha_boar: { src: 'assets/audio/nath_gotcha_boar.mp3?v=2.0.50', text: 'Gotcha, boar!', pitch: 1.38, rate: 1.05 },
+    nath_park_boar_first: { src: 'assets/audio/nath_park_boar_first.mp3?v=2.0.50', text: 'Park the boar sled first!', pitch: 1.38, rate: 1.05 },
 
     daddy_kurde1: { src: 'assets/audio/daddy_kurde1.mp3?v=2.0.7', text: 'Oh, kurde!', pitch: 0.85, rate: 1.0 },
     daddy_kurde2: { src: 'assets/audio/daddy_kurde2.mp3?v=2.0.7', text: 'Kurde, these lights!', pitch: 0.85, rate: 1.0 },
@@ -72,6 +181,12 @@
     cioci_cold2: { src: 'assets/audio/cioci_cold2.mp3?v=2.0.32', text: "Oh, it's so cold!", pitch: 1.15, rate: 1.04 },
     cioci_snowball: { src: 'assets/audio/cioci_snowball.mp3?v=2.0.32', text: 'Hey! You cheeky boy!', pitch: 1.15, rate: 1.04 },
     cioci_snowball_back: { src: 'assets/audio/cioci_snowball_back.mp3?v=2.0.32', text: 'Take that!', pitch: 1.15, rate: 1.04 },
+    // v2.7.52: Cioci spots the wild boars and runs home — 3-clip
+    // pool (user pack, installed byte-for-byte), rotated at random,
+    // never the same clip twice in a row (see CIOCI_BOAR_LINES).
+    cioci_boars_home_1: { src: 'assets/audio/cioci_boars_home_1.mp3?v=2.7.52', text: "Oh no, wild boars! Quick, let's run home!", pitch: 1.15, rate: 1.04 },
+    cioci_boars_home_2: { src: 'assets/audio/cioci_boars_home_2.mp3?v=2.7.52', text: 'Whoa! Wild boars! Run back to the house, quick!', pitch: 1.15, rate: 1.04 },
+    cioci_boars_home_3: { src: 'assets/audio/cioci_boars_home_3.mp3?v=2.7.52', text: 'Aah! Wild boars! Run home, run home!', pitch: 1.15, rate: 1.04 },
 
     babci_kurde:        { src: 'assets/audio/babci_kurde.mp3?v=2.0.7',        text: 'Kurde!', pitch: 0.95, rate: 0.92 },
     babci_oh_sugar:     { src: 'assets/audio/babci_oh_sugar.mp3?v=2.0.7',     text: 'Oh, sugar!', pitch: 0.95, rate: 0.92 },
@@ -823,6 +938,75 @@
     }
 
     // ==================== SFX ====================
+    // v2.7.49: alien-town machine gun / aliens / UFO, all procedural
+    // Web Audio (no extra files, works inside the tap-unlocked ctx).
+    sfxMachineGun() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const dur = 0.055;
+      const buffer = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      const noise = this.ctx.createBufferSource(); noise.buffer = buffer;
+      const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 650;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.20, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      noise.connect(hp); hp.connect(gain); gain.connect(this.sfxGain);
+      noise.start(now);
+      const osc = this.ctx.createOscillator(); osc.type = 'square';
+      osc.frequency.setValueAtTime(165 + Math.random() * 35, now);
+      osc.frequency.exponentialRampToValueAtTime(62, now + 0.045);
+      const og = this.ctx.createGain();
+      og.gain.setValueAtTime(0.075, now);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.connect(og); og.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.055);
+    }
+    sfxAlienHit() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator(); osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(720 + Math.random() * 260, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.09);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+      osc.connect(gain); gain.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.11);
+    }
+    sfxAlienDie() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      [880, 660, 440, 220].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator(); osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.055);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.11, now + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.11);
+        osc.connect(gain); gain.connect(this.sfxGain);
+        osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.12);
+      });
+    }
+    sfxUfo() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator(); osc.type = 'sine';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.linearRampToValueAtTime(760, now + 0.55);
+      osc.frequency.linearRampToValueAtTime(390, now + 1.15);
+      const lfo = this.ctx.createOscillator(); lfo.frequency.value = 9;
+      const lfoGain = this.ctx.createGain(); lfoGain.gain.value = 55;
+      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.085, now + 0.18);
+      gain.gain.setValueAtTime(0.085, now + 0.85);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+      osc.connect(gain); gain.connect(this.sfxGain);
+      osc.start(now); lfo.start(now);
+      osc.stop(now + 1.3); lfo.stop(now + 1.3);
+    }
     sfxCoin(isBonus = false) {
       if (!this.ctx || this.muted) return;
       const now = this.ctx.currentTime;
@@ -873,6 +1057,27 @@
       gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 0.2);
+    }
+
+    // v2.0.59: springy cushion boing; pitch climbs a little with
+    // each consecutive bounce (step 0..8), like a cartoon spring.
+    sfxBoing(step = 0) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const base = 150 * Math.pow(1.059, Math.min(8, Math.max(0, step)));
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base * 2.6, now);
+      osc.frequency.exponentialRampToValueAtTime(base, now + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.9, now + 0.2);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.25, now + 0.3);
+      gain.gain.setValueAtTime(0.26, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.34);
     }
 
     sfxCaught() {

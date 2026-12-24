@@ -1685,3 +1685,223 @@ body.fs-mode #touch-controls {
   #start-screen .best-line { margin-top: 4px; font-size: 11.5px; }
   #start-screen .credits-line { margin-top: 6px; font-size: 10px; }
 }
+
+/* ===== v2.7.49: Kamil's invitation + alien-town game ===== */
+.admin-prompt {
+  z-index: 70;
+  background: radial-gradient(circle at 50% 32%, rgba(88, 28, 135, 0.42), rgba(5, 18, 24, 0.88) 72%);
+}
+.admin-card {
+  max-width: 430px;
+  border-color: rgba(126, 255, 190, 0.72);
+  background: linear-gradient(165deg, rgba(25, 55, 62, 0.97), rgba(24, 24, 58, 0.98));
+  box-shadow: 0 22px 58px rgba(0,0,0,0.72), 0 0 34px rgba(74, 255, 174, 0.22);
+  animation: creditsPop 0.3s ease-out;
+}
+#admin-portrait {
+  display: block;
+  width: 150px;
+  height: 125px;
+  margin: 2px auto 0;
+}
+.admin-question {
+  margin: 10px auto 16px;
+  max-width: 360px;
+  color: #effff5;
+  font-size: 18px;
+  line-height: 1.45;
+  font-weight: 800;
+}
+.admin-actions { display: flex; flex-direction: column; gap: 9px; }
+.admin-yes {
+  background: linear-gradient(135deg, #35e08a, #15965c) !important;
+  box-shadow: 0 8px 24px rgba(53, 224, 138, 0.38) !important;
+}
+.admin-no { width: 100%; }
+
+.alien-hud {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.alien-hud-left {
+  min-width: 168px;
+  padding: 7px 10px 8px;
+  border-radius: 16px;
+  background: rgba(8, 25, 28, 0.82);
+  border: 1.5px solid rgba(126, 255, 190, 0.55);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.42);
+  backdrop-filter: blur(8px);
+}
+.alien-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  color: #eafff2;
+}
+.alien-progress {
+  height: 8px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.16);
+}
+#alien-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #35e08a, #ffe680);
+  transition: width 0.25s ease;
+}
+.alien-goal {
+  margin-top: 5px;
+  color: #bfffd9;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+}
+.alien-exit-btn {
+  pointer-events: auto;
+  min-width: 92px;
+  padding: 11px 14px;
+  border-radius: 999px;
+  border: 2px solid #ffb3ab;
+  background: linear-gradient(135deg, rgba(217,56,58,0.96), rgba(145,24,32,0.96));
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 7px 20px rgba(0,0,0,0.45);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.alien-exit-btn:active { transform: scale(0.94); }
+
+.alien-fire-btn {
+  width: clamp(92px, 25vw, 118px);
+  height: clamp(92px, 25vw, 118px);
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 3px solid #ffe9a8;
+  background: radial-gradient(circle at 32% 24%, #ff8a5c, #d9383a 58%, #8c1d24);
+  color: #fff;
+  font-family: var(--font-display);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 28px rgba(255, 92, 66, 0.62), 0 10px 24px rgba(0,0,0,0.5);
+  cursor: pointer;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.alien-fire-btn.firing {
+  transform: scale(0.93);
+  background: radial-gradient(circle at 32% 24%, #ffe680, #ff6b35 58%, #b83227);
+  box-shadow: 0 0 38px rgba(255, 214, 90, 0.95), 0 8px 20px rgba(0,0,0,0.5);
+}
+.alien-fire-icon { font-size: 31px; line-height: 1; }
+.alien-fire-label { margin-top: 2px; font-size: 17px; font-weight: 800; letter-spacing: 0.4px; }
+.alien-fire-sub { font-size: 10px; font-weight: 900; letter-spacing: 1.6px; color: #ffe9a8; }
+
+/* In the alien town every Christmas-game control is gone:
+   joystick + machine gun only, plus the always-there EXIT. */
+body.alien-mode #hud,
+body.alien-mode .action-buttons { display: none !important; }
+body.alien-mode #touch-controls { max-width: none; }
+body.alien-mode .toast-banner { top: calc(max(8px, env(safe-area-inset-top)) + 76px); }
+body.admin-prompt-open #touch-controls { visibility: hidden; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .alien-fire-btn { width: 88px; height: 88px; }
+  .alien-fire-icon { font-size: 25px; }
+  .alien-hud-left { min-width: 148px; padding: 6px 9px; }
+  .alien-pill { font-size: 18px; }
+  .admin-card { padding: 12px 16px; }
+  #admin-portrait { width: 104px; height: 87px; }
+  .admin-question { font-size: 16px; margin: 7px auto 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .admin-card { animation: none; } }
+
+
+/* ===== v2.7.51: LEADERBOARD window (sled-hill board) =====
+   Compact on purpose: live stats in a tight two-column grid and
+   the credits with clickable links right under them, so ENDLESS
+   players meet the credits in the world, not only at round end. */
+.leaderboard {
+  z-index: 65;
+  background: radial-gradient(circle at 50% 32%, rgba(23, 74, 58, 0.5), rgba(7, 17, 13, 0.84) 74%);
+}
+.leaderboard-card {
+  max-width: 342px;
+  padding: 14px 14px 13px;
+  border-color: rgba(255, 211, 102, 0.72);
+  animation: creditsPop 0.26s ease-out;
+}
+.leaderboard-title { font-size: 25px; margin: 1px 0 9px; }
+.lb-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  text-align: left;
+}
+.lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 7px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 224, 140, 0.16);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #d9e6df;
+  white-space: nowrap;
+}
+.lb-row span { overflow: hidden; text-overflow: ellipsis; }
+.lb-row b {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  color: var(--gold-bright);
+}
+.lb-row.lb-wide { grid-column: span 2; justify-content: center; }
+.lb-credits {
+  margin: 11px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: rgba(226, 240, 232, 0.82);
+}
+.lb-credits strong { color: var(--gold-bright); }
+.lb-credits a {
+  color: var(--gold-bright);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.leaderboard-close { margin-top: 11px; padding: 10px 16px; font-size: 17px; }
+body.leaderboard-open #touch-controls { visibility: hidden; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .leaderboard-card { padding: 9px 12px 10px; }
+  .leaderboard-title { font-size: 20px; margin-bottom: 6px; }
+  .lb-stats { gap: 4px; }
+  .lb-row { padding: 4px 8px; font-size: 11.5px; }
+  .lb-row b { font-size: 13px; }
+  .lb-credits { margin-top: 7px; font-size: 11.5px; line-height: 1.45; }
+  .leaderboard-close { margin-top: 8px; padding: 7px 14px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .leaderboard-card { animation: none; } }

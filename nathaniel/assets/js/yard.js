@@ -120,6 +120,85 @@
   // v2.0.35: Uncle Remek works in the shed (the lower farm building
   // on the yard) — sawing at the deck/log pile, then stacking by the
   // hay. He reacts out loud when Nathaniel smashes the shed props.
+  // v2.0.49: Nathaniel's yard bubbles are SPOKEN, not silent.
+  // say() looks the bubble up here (exact text, or a prefix for
+  // bubbles carrying a live number) and plays his recorded line
+  // in his own voice. Third value = repeat cooldown in seconds
+  // so hint bubbles (no snow / need the sled) never spam; the
+  // run-home and basket-full lines always speak. Bubbles with
+  // their own voice already wired (Audi, Kamil, dog call) are
+  // deliberately NOT in this map — no double lines.
+  const NATH_SAY_VOICE = [
+    ['Time to run home!', 'nath_run_home', 0],
+    ['It\'s snowy out here!', 'nath_brrr_snowy', 20],
+    ['Something sparkles, get closer! 👀', 'nath_sparkles', 6],
+    ['Got the sled! 🛷', 'nath_sled_got', 3],
+    ['Heave! Boar sled again! 🐗🛷', 'nath_sled_boar_again', 3],
+    ['Sled parked! 🛷', 'nath_sled_parked', 3],
+    ['Boar parked on the sled! 🐗🛷', 'nath_sled_boar_parked', 3],
+    ['Park the boar sled first! 🐗🛷', 'nath_park_boar_first', 5],
+    ['I need the sled! 🛷', 'nath_need_sled', 5],
+    ['The sled! Get closer! 🛷', 'nath_sled_closer', 5],
+    ['Get closer to the boar! 🐗', 'nath_get_closer_boar', 5],
+    ['Heave! Boar loaded! 🐗🛷', 'nath_boar_loaded', 3],
+    ['Too lively! Defeat him first! 🐗', 'nath_too_lively', 5],
+    ['Hopscotch! 🎲', 'nath_hopscotch', 8],
+    ['Back on the playground! 🛷', 'nath_playground_back', 8],
+    ['Basket full! 🥚 Take the eggs home to Babci!', 'nath_basket_full', 0],
+    ['Hens are resting!', 'nath_hens_resting', 8],
+    ['I\'m full! ⚡100%', 'nath_full_energy', 6],
+    ['Need €', 'nath_need_more_euros', 6],
+    ['Full energy again! 🍔⚡', 'nath_yum_burger', 3],
+    ['Sugar rush! 🍬💨', 'nath_sugar_rush', 3],
+    ['Warm cocoa! ☕🧣', 'nath_warm_cocoa', 3],
+    ['Go on, Kajtek! 🐕', 'nath_go_on_kajtek', 6],
+    ['Go on, Shrek! 🐕', 'nath_go_on_shrek', 6],
+    ['Good boy, Kajtek! 🐕', 'nath_pet_kajtek', 40],
+    ['Good boy, Shrek! 🐕', 'nath_pet_shrek', 40],
+    ['Mind the gate! 🚪', 'nath_mind_gate', 6],
+    ['Gate shut! 🚪', 'nath_gate_shut', 4],
+    ['Gate open! 🚪', 'nath_gate_open', 4],
+    ['🍄 Pick 3 BROWN thick-stem ones! €2', 'nath_mushroom_pick', 10],
+    ['Yuck! Not that one! 🍄', 'nath_mushroom_yuck', 3],
+    ['Three good ones! +€2 🍄💶', 'nath_mushroom_three', 3],
+    ['Good one!', 'nath_mushroom_good', 3],
+    ['I need my sled for the hill! 🛷 Bring it up here!', 'nath_sled_hill', 6],
+    ['Sled is resting!', 'nath_sled_resting', 6],
+    ['Got my trap back! 🪤', 'nath_trap_back', 3],
+    ['Trap back! Throw it again! 🪤', 'nath_trap_back_throw', 3],
+    ['A sword for me!', 'nath_sword_pickup', 3],
+    ['A bear trap!', 'nath_trap_pickup', 3],
+    ['Two traps for me!', 'nath_two_traps', 3],
+    ['Trap away! 🪤', 'nath_trap_away', 3],
+    ['Take that! ⚔️', 'nath_sword_ha', 4],
+    ['Snow fort demolished! ⚔️☃️', 'nath_snowfort_down', 3],
+    ['Run, chickens, run! 🐔💨', 'nath_bok_bok', 5],
+    ['No snow on the ice! ⛸️', 'nath_no_snow_ice', 6],
+    ['No snow on the road! 🛣️', 'nath_no_snow_road', 6],
+    ['Snowball! ❄️', 'nath_snowball', 5],
+    ['Sword away, snowball time! ❄️', 'nath_sword_away_snowball', 5],
+    ['Take that! ❄️', 'nath_take_that', 4],
+    ['Gotcha! ❄️😈', 'nath_gotcha', 4],
+    ['Got Uncle Remek! ❄️😈', 'nath_got_remek', 4],
+    ['Got Oliwia! ❄️😈', 'nath_got_oliwia', 4],
+    ['Got Lenka! ❄️😈', 'nath_got_lenka', 4],
+    ['Got Cioci! ❄️😈', 'nath_got_cioci', 4],
+    ['Scared him! ❄️🐗', 'nath_scared_boar', 4],
+    ['Cioci got me! ❄️😂', 'nath_cioci_got_me', 4],
+    ['Hey! Cold! ❄️', 'nath_hey_cold', 5],
+    ['Smash it all! ⚔️', 'nath_smash_all', 6],
+    ['Everything is SMASHED! 😈', 'nath_everything_smashed', 3],
+    ['Take that, snowman! ☃️⚔️', 'nath_snowman_take', 6],
+    ['All the snow figures are DOWN! 😈☃️', 'nath_snow_figures_down', 3],
+    ['He stays! Get the sled! 🛷', 'nath_boar_stays', 6],
+    ['Take that, laundry! ⚔️🧺', 'nath_laundry_take', 6],
+    ['All the washing is DOWN! 😈', 'nath_washing_down', 3],
+    ['Ouch, that hurt! 🧊', 'nath_ouch_ice', 4],
+    ['Hey! No fair! 😤❄️', 'nath_hey_no_fair', 4],
+    ['Look at me sliding! ⛸️', 'nath_wheee_ice', 12],
+    ['A golden star! ⭐', 'nath_golden_star', 3],
+    ['Gotcha, boar!', 'nath_gotcha_boar', 4],
+  ];
   const REMEK_SPOTS = [
     { x: 1400, y: 766, face: -Math.PI / 2 },      // at the deck, facing the log pile
     { x: 1432, y: 786, face: Math.PI * 0.28 },    // by the hay bale + buckets
@@ -306,7 +385,7 @@
   const FIELD = { x: 600, top: -800, right: 1486, bottom: 14 };
   const GATE = { x0: 1066, x1: 1154, y: 14 }; // behind the snowmen
   GATE.cx = (GATE.x0 + GATE.x1) / 2;
-  const GOOD_BOY_RANGE = 650; // v2.0.24: see _praiseDogKill
+  const GOOD_BOY_COOLDOWN = 40; // v2.0.50: spontaneous praise at most once per 40 s (see _praiseDogKill)
   // v2.0.25: SNOW PLAYGROUND ("pobojowisko") west of the rink — a
   // fenced demolition field with a sled hill, snow forts, snow
   // figures, crates and kids having a snowball fight. Two ways in:
@@ -344,6 +423,15 @@
   const CIOCI_COLD_LINES = [
     { text: "Brrr, it's freezing out here! 🥶", voice: 'cioci_cold1' },
     { text: "Oh, it's so cold! 🥶", voice: 'cioci_cold2' },
+  ];
+  // v2.7.52: Cioci spots the wild boars and bolts home — recorded
+  // voice at last (was a silent bubble). 3-clip pool, picked at
+  // random per visit, never the same clip twice in a row; the
+  // bubble is the exact text of the clip she says.
+  const CIOCI_BOAR_LINES = [
+    { text: "Oh no, wild boars! Quick, let's run home!", voice: 'cioci_boars_home_1' },
+    { text: 'Whoa! Wild boars! Run back to the house, quick!', voice: 'cioci_boars_home_2' },
+    { text: 'Aah! Wild boars! Run home, run home!', voice: 'cioci_boars_home_3' },
   ];
   // v2.0.31: the yard sled (not the playground hill sled) waits by
   // the laundry on the west side of the yard, well away from the
@@ -424,6 +512,13 @@
     { id: 'kamil_play_tree', kind: 'tree',    x: 552,  y: -640, r: 15, eyes: true },
     { id: 'kamil_barn_wreath', kind: 'wreath',x: 1390, y: 905,  r: 15, eyes: true },
   ];
+  // v2.7.49: after the tenth Kamil, the game admin himself stays
+  // in the world. His permanent spot is the open snow square in
+  // front of the house, west of the Audi: clear of the porch exit
+  // lane (x 585..648), the driveway curve, the sword spot and the
+  // laundry, with room to walk all the way around him.
+  const ADMIN_HOME = { x: 455, y: 762 };
+  const ADMIN_SOLID = { x: ADMIN_HOME.x, y: ADMIN_HOME.y, r: 17, active: false };
   // Snow forts: low solid walls (3 sword hits each, then rubble).
   const FORTS = [
     { x: 118, y: -438, w: 132, h: 26, hp: 3 },
@@ -478,10 +573,18 @@
       FOREST_PINES.push({ x: fx + ((row * 37 + fx) % 13) - 6, y: fy });
     }
   }
+  // v2.0.60: the whole patch respawns on the RIGHT of the mushroom
+  // sign board (board spans x 796..896), never above/behind it. The
+  // old spot at (876,-700) sat in the board's column north of it,
+  // wedged between the solid sign and the pine row — there is no
+  // passage behind the board, so that mushroom could not be picked.
+  // Every spot below is east of the board with margin, stands on
+  // ground Nathaniel can actually occupy (clear of pines, parents
+  // and the sign), and is reachable on foot from the clearing mouth.
   const MUSHROOM_SPOTS = [
-    { x: 912, y: -664 }, { x: 1006, y: -648 }, { x: 1104, y: -668 },
-    { x: 1198, y: -650 }, { x: 958, y: -706 }, { x: 1058, y: -694 },
-    { x: 1152, y: -710 }, { x: 1240, y: -692 }, { x: 876, y: -700 },
+    { x: 958, y: -644 }, { x: 1062, y: -640 }, { x: 1166, y: -644 },
+    { x: 1258, y: -646 }, { x: 1010, y: -670 }, { x: 1112, y: -666 },
+    { x: 1214, y: -670 }, { x: 947, y: -688 }, { x: 1282, y: -690 },
   ];
   const MUSHROOM_SIGN = { x: 846, y: -624 };
   // v2.0.23: wider board on a deep-teal ground. The old board was
@@ -495,6 +598,22 @@
   // v2.0.22: the sign is a hard obstacle over its WHOLE drawn board +
   // post. Nobody enters this rect from any side.
   const MUSHROOM_SIGN_SOLID = { x: MUSHROOM_SIGN_BOARD.x - 2, y: MUSHROOM_SIGN_BOARD.y - 6, w: MUSHROOM_SIGN_BOARD.w + 4, h: 90 };
+  // v2.7.51: LEADERBOARD board outside the yard, on the east flank
+  // of the sled hill beside the sled-run start flags (SLED_START
+  // 302,-662; the board centre is 142 px east of it, so the ride
+  // action and the board action never fight over the pink button).
+  // Clear of the snow-bear figure (452,-542), Kamil's tree
+  // (552,-640), the north pines and both forts, with open snow to
+  // walk all the way around it and a standing spot in front
+  // (south) of the board. Approaching shows LEADERBOARD on the
+  // pink button; tapping the board works too. The window it opens
+  // (game.js) carries the live stats + the credits with clickable
+  // links, so ENDLESS players see the credits in the world.
+  const LEADERBOARD_SIGN = { x: 438, y: -620 };
+  const LEADERBOARD_BOARD = { x: LEADERBOARD_SIGN.x - 62, y: LEADERBOARD_SIGN.y - 64, w: 124, h: 58, bg: '#174a3a' };
+  // the whole drawn board + both posts is a hard obstacle, exactly
+  // like the mushroom sign — nobody walks through the board.
+  const LEADERBOARD_SOLID = { x: LEADERBOARD_BOARD.x - 2, y: LEADERBOARD_BOARD.y - 6, w: LEADERBOARD_BOARD.w + 4, h: 96 };
   const FENCE_SOLIDS = [
     { x: -20, y: 6, w: ROAD_GAP.x0 + 20, h: 16 },         // yard north fence, west of the road gap
     { x: ROAD_GAP.x1, y: 6, w: GATE.x0 - ROAD_GAP.x1, h: 16 }, // between road gap and rink gate
@@ -706,6 +825,7 @@
     }
     if (y < -590 && pineHit(FOREST_GRID, x, y, r)) return false;
     if (y < -540 && circRect(x, y, r, MUSHROOM_SIGN_SOLID)) return false; // v2.0.22: whole sign board + post
+    if (y < -540 && x > 320 && x < 560 && circRect(x, y, r, LEADERBOARD_SOLID)) return false; // v2.7.51: leaderboard board + posts
     // v2.0.18: the frozen pool is solid for boars/dogs, but Nathaniel can
     // hop on and slide (allowPool) — the rim is not a wall for him.
     if (!allowPool && Math.abs(x - POOL.x) < 130 && Math.abs(y - POOL.y) < 130 &&
@@ -766,6 +886,12 @@
       const dx = x - km.x; if (dx > 44 || dx < -44) continue;
       const dy = y - km.y; if (dy > 44 || dy < -44) continue;
       if (dx * dx + dy * dy < (km.r + r) * (km.r + r)) return false;
+    }
+    // v2.7.49: Kamil the game admin is a person, not a carpet —
+    // solid wherever he currently stands (reveal spot / home square).
+    if (ADMIN_SOLID.active) {
+      const dx = x - ADMIN_SOLID.x, dy = y - ADMIN_SOLID.y;
+      if (dx * dx + dy * dy < (ADMIN_SOLID.r + r) * (ADMIN_SOLID.r + r)) return false;
     }
     return true;
   }
@@ -1191,8 +1317,9 @@
         this.invuln = 0; this.swing = 0;
         this.fleeing = false; this.fleePending = false; this.fleePts = [];
         this.snowballs = []; this.snowHeld = false; this.scoopT = 0;
+        this.inSnowZone = false; this.snowLineArmed = false; // v2.0.59
         this.cam.x = SPAWN.x; this.cam.y = SPAWN.y;
-        this.say("Brrr! It's snowy!");
+        this.say("It's snowy out here!");
         return;
       }
       this.active = true;
@@ -1216,6 +1343,7 @@
       for (const sf of SNOW_FIGURES) sf.alive = true; // v2.0.19: snow figures rebuilt for a fresh visit
       for (const f of FORTS) { f.hp = 3; f.fallT = 0; } // v2.0.25 forts rebuilt; v2.0.26 fallT = collapse anim
       this.snowballs = []; this.snowHeld = false; this.scoopT = 0; this.throwCd = 0;
+      this.inSnowZone = false; this.snowLineArmed = false; // v2.0.59
       this.cioci = null; // v2.0.26 outdoor visit entity (game.js restarts it if Nathaniel pops in/out)
       // v2.0.28 boar sled quest: one defeated boar stays down, the
       // yard sled can be taken/loaded/dragged home once per round.
@@ -1245,6 +1373,7 @@
       ];
       this.dogKills = 0;
       this.lastDogKillPraise = null; // v2.0.24 QA: last dog kill + whether the praise bubble showed
+      this._goodBoyPraiseAt = -1e9; // v2.0.50: yard-time of the last spontaneous "Good boy" (40 s cooldown)
       // v2.0.21: eight kids, boys and girls, skating loops on the big
       // public rink on the field (none on the yard any more).
       const kid = (cx, cy, rx, ry, phase, speed, dir, coat, hat, scarf, skin, girl, hair) => ({
@@ -1339,9 +1468,18 @@
       this.kamils = KAMILS.map((km) => ({ ...km, found: savedKamils.has(km.id), morphT: 0 }));
       this.kamilFoundIds = [...savedKamils];
       this.kamilPixelT = 0; this.kamilPixelDelayT = 0; this.kamilPixelDur = 1.15; // v2.0.44 pixelation AFTER he shows
+      // v2.7.49: a save that already has all ten Kamils gets the
+      // admin waiting on the front square at once; a fresh game
+      // keeps him hidden until the tenth discovery.
+      if (this.kamilCount() < this.kamils.length) {
+        this.admin = { mode: 'hidden', x: ADMIN_HOME.x, y: ADMIN_HOME.y, bubble: '', bubbleT: 0, appearT: 0, promptDelayT: 0, promptKind: null, revealId: null };
+      } else if (!this.admin || this.admin.mode === 'hidden') {
+        this.admin = { mode: 'home', x: ADMIN_HOME.x, y: ADMIN_HOME.y, bubble: '', bubbleT: 0, appearT: 0, promptDelayT: 0, promptKind: null, revealId: null };
+      }
+      this._syncAdminSolid();
       this.worldBuilt = true; // v2.0.39: keep this world for the round
       this.cam.x = this.p.x; this.cam.y = this.p.y;
-      this.say("Brrr! It's snowy!");
+      this.say("It's snowy out here!");
     }
     // v2.0.20: Play Again — rebuild the whole yard (props, figures,
     // laundry, traps, sword, energy, kids) but stay INACTIVE: the new
@@ -1404,6 +1542,7 @@
         boars: this.boars,
         dogs: (this.dogs || []).map((d) => { const c = { ...d }; delete c.pen; delete c.gatePen; return c; }),
         dogKills: this.dogKills, lastDogKillPraise: this.lastDogKillPraise || null,
+        goodBoyPraiseAt: (this._goodBoyPraiseAt == null ? -1e9 : this._goodBoyPraiseAt),
         lastDogCall: this.lastDogCall || null,
         iceKids: this.iceKids, playKids: this.playKids, chickens: this.chickens,
         eggCd: this.eggCd || 0, eggsCarried: this.eggsCarried || 0,
@@ -1420,7 +1559,9 @@
         mushroomPicked: this.mushroomPicked, mushroomMistakes: this.mushroomMistakes,
         mushroomCd: this.mushroomCd, mushroomWins: this.mushroomWins,
         kamilFoundIds: [...(this.kamilFoundIds || [])],
+        admin: this.admin || null, // v2.7.49 game-admin invitation state
         snowballs: this.snowballs, snowHeld: !!this.snowHeld,
+        inSnowZone: !!this.inSnowZone, snowLineArmed: !!this.snowLineArmed, // v2.0.59
         scoopT: this.scoopT, throwCd: this.throwCd,
         onIce: !!this.onIce, wasSliding: !!this.wasSliding, iceCd: this.iceCd,
         prints: (this.prints || []).slice(-160),
@@ -1482,6 +1623,7 @@
       }
       put('dogKills', s.dogKills);
       this.lastDogKillPraise = s.lastDogKillPraise || null;
+      this._goodBoyPraiseAt = (typeof s.goodBoyPraiseAt === 'number' ? s.goodBoyPraiseAt : -1e9);
       this.lastDogCall = s.lastDogCall || null;
       put('iceKids', s.iceKids); put('playKids', s.playKids); put('chickens', s.chickens);
       put('eggCd', s.eggCd); put('eggsCarried', s.eggsCarried);
@@ -1528,6 +1670,14 @@
       put('speedBoostT', s.speedBoostT); put('warmT', s.warmT);
       put('stallCd', s.stallCd); put('purchases', s.purchases);
       put('mushrooms', s.mushrooms);
+      // v2.0.60: a save from before the patch moved east may hold a
+      // mushroom above/behind the sign board where nobody can reach
+      // it. Spawns always use MUSHROOM_SPOTS in order, so re-seat
+      // every saved mushroom on its spot (picked/edible/kind kept).
+      if (Array.isArray(this.mushrooms)) this.mushrooms.forEach((m, i) => {
+        const spot = MUSHROOM_SPOTS[i];
+        if (m && spot) { m.x = spot.x; m.y = spot.y; }
+      });
       this.mushroomActive = !!s.mushroomActive;
       put('mushroomPicked', s.mushroomPicked); put('mushroomMistakes', s.mushroomMistakes);
       put('mushroomCd', s.mushroomCd); put('mushroomWins', s.mushroomWins);
@@ -1537,8 +1687,13 @@
         this.kamilSavedIds = [...found];
         (this.kamils || []).forEach((km) => { km.found = found.has(km.id); km.morphT = 0; });
       }
+      if (s.admin && typeof s.admin === 'object') this.admin = s.admin;
+      else if (this.kamilCount() >= (this.kamils || []).length && this.kamils.length)
+        this.admin = { mode: 'home', x: ADMIN_HOME.x, y: ADMIN_HOME.y, bubble: '', bubbleT: 0, appearT: 0, promptDelayT: 0, promptKind: null, revealId: null };
+      this._syncAdminSolid();
       put('snowballs', s.snowballs);
       this.snowHeld = !!s.snowHeld;
+      this.inSnowZone = !!s.inSnowZone; this.snowLineArmed = !!s.snowLineArmed; // v2.0.59
       put('scoopT', s.scoopT); put('throwCd', s.throwCd);
       this.onIce = !!s.onIce; this.wasSliding = !!s.wasSliding; put('iceCd', s.iceCd);
       put('prints', s.prints); put('iceTrails', s.iceTrails); put('snowChunks', s.snowChunks);
@@ -1558,29 +1713,52 @@
         wanderAng: ang, fleeAng: ang, fleeT: 0, retreatT: 0,
         snowScareT: 0, snowReturnT: 0, down: false, questDown: false, downT: 0, loaded: false, downPose: null }; // v2.0.26 snowball scare; v2.0.29 down-on-side state
     }
-    say(t) { this.bubble = t; this.bubbleT = 2.2; }
+    say(t) {
+      this.bubble = t; this.bubbleT = 2.2;
+      // v2.0.49: speak the bubble in Nathaniel's recorded voice
+      const hit = NATH_SAY_VOICE.find(([txt]) => t === txt || t.startsWith(txt));
+      if (!hit || !this.audio) return;
+      const [, voiceKey, cd] = hit;
+      const now = this.time || 0;
+      this._sayVoiceAt = this._sayVoiceAt || {};
+      if (cd > 0 && now - (this._sayVoiceAt[voiceKey] || -1e9) < cd) return;
+      this._sayVoiceAt[voiceKey] = now;
+      this.lastSayVoice = { text: t, voiceKey, at: now }; // QA
+      if (this.audio.playVoice) this.audio.playVoice(voiceKey, { priority: true, recordedOnly: true });
+      else if (this.audio.speak) this.audio.speak(voiceKey, true, null, 1.0, true);
+    }
+    // v2.0.59: Nathaniel's snowball-hit line only every third hit
+    // (1st, 4th, 7th...), not at every single splat. snowHits was
+    // already incremented for this hit by the caller.
+    _snowHitSay(t) {
+      if (((this.snowHits || 1) - 1) % 3 === 0) this.say(t);
+    }
     // v2.0.24: Nathaniel only praises a dog ("Good boy, Kajtek!") when
-    // he could actually have seen the kill. Before, the bubble popped
-    // wherever he stood — on the ice rink he was shouting "Good boy!"
-    // at a boar kill happening unseen back on the yard. Now the kill
-    // must be within GOOD_BOY_RANGE world px of him (generous: wider
-    // than a portrait phone screen, so the dog need not be visible,
-    // just nearby — yard/Audi/porch to the forest road all count),
-    // he must be on the yard side of the fence (not out on the public
-    // field/rink, and yard update never runs while he is in the
-    // house), and not shut inside the barn/shed while the kill
-    // happens outside its walls (or vice versa).
+    // he could actually have seen the kill. v2.0.50 (Castiel's rule):
+    // spontaneous praise ONLY when the dog AND the boar he just
+    // killed are both actually visible on screen (inside the exact
+    // camera rect the last render used, _viewCentre) in Nathaniel's
+    // presence, and at most once per GOOD_BOY_COOLDOWN (40 s, shared
+    // by both dogs). Passing a dog, or a kill off-screen / behind a
+    // barn/shed/coop wall, says nothing. Tapping the dog or petting
+    // him with the action button still praises him every time —
+    // that is the player asking for it (callDogAt / nearDog).
     _praiseDogKill(dg, prey) {
       const p = this.p;
       const dist = p ? Math.hypot(prey.x - p.x, prey.y - p.y) : Infinity;
       const inBarn = (o) => o.x > BARN.x && o.x < BARN.x + BARN.w && o.y > BARN.y && o.y < BARN.y + BARN.h;
       const inShed = (o) => o.x > SHED.x && o.x < SHED.x + SHED.w && o.y > SHED.y && o.y < SHED.y + SHED.h;
       const inCoop = (o) => o.x > COOP.x && o.x < COOP.x + COOP.w && o.y > COOP.y && o.y < COOP.y + COOP.h;
-      const shown = !!(this.active && p && p.y >= GATE.y && dist <= GOOD_BOY_RANGE &&
+      const v = this._viewCentre;
+      const onScreen = (o) => !!v && Math.abs(o.x - v.x) <= v.halfW - 12 && Math.abs(o.y - v.y) <= v.halfH - 12;
+      const dogVisible = onScreen(dg), preyVisible = onScreen(prey);
+      const cooldownLeft = Math.max(0, GOOD_BOY_COOLDOWN - ((this.time || 0) - (this._goodBoyPraiseAt == null ? -1e9 : this._goodBoyPraiseAt)));
+      const shown = !!(this.active && p && dogVisible && preyVisible && cooldownLeft <= 0 &&
         inBarn(p) === inBarn(prey) && inShed(p) === inShed(prey) && inCoop(p) === inCoop(prey));
       this.lastDogKillPraise = { dog: dg.name, x: Math.round(prey.x), y: Math.round(prey.y),
-        dist: Math.round(dist), shown };
-      if (shown) this.say('Good boy, ' + dg.name + '! 🐕');
+        dist: Math.round(dist), shown, dogVisible, preyVisible,
+        cooldownLeft: Number(cooldownLeft.toFixed(1)) };
+      if (shown) { this._goodBoyPraiseAt = this.time || 0; this.say('Good boy, ' + dg.name + '! 🐕'); }
       return shown;
     }
     float(x, y, t, c) { this.texts.push({ x, y, t, c: c || '#fff', life: 1.4 }); }
@@ -1650,7 +1828,8 @@
       // Nathaniel greets him (Kamil himself never speaks), and only
       // then does the screen pixelate briefly. morphT 3.6 s total:
       // pop out, stand waving ~2 s, pixelate, settle back.
-      km.found = true; km.morphT = 3.6; km.morphDur = 3.6;
+      const willComplete = this.kamilCount() + 1 >= (this.kamils || []).length;
+      km.found = true; km.morphT = willComplete ? 0 : 3.6; km.morphDur = 3.6;
       this.kamilFoundIds = (this.kamils || []).filter((k) => k.found).map((k) => k.id);
       const count = this.kamilCount(), total = (this.kamils || []).length;
       // alternating hello: 1st Kamil, 2nd game admin, 3rd Kamil...
@@ -1664,7 +1843,17 @@
       if (this.audio.playVoice) this.audio.playVoice(voiceKey, { priority: true, recordedOnly: true });
       else if (this.audio.speak) this.audio.speak(voiceKey, true, null, 1.0, true);
       this.kamilPixelT = 0; this.kamilPixelDur = 1.15;
-      this.kamilPixelDelayT = 1.9; // v2.0.44: look at him first, pixelate after
+      this.kamilPixelDelayT = willComplete ? 0 : 1.9; // v2.0.44 pixelate after; v2.7.49 the tenth asks instead
+      if (willComplete) {
+        // v2.7.49: the tenth is not just an achievement — Kamil
+        // himself stays standing HERE, waves, and after Nathaniel's
+        // hello he asks the question out loud (game.js modal).
+        this.admin = { mode: 'reveal', x: km.x, y: km.y, bubble: '', bubbleT: 0,
+          appearT: 0.55, promptDelayT: 2.35, promptKind: 'long', revealId: km.id };
+        this._syncAdminSolid();
+        this.stars(km.x, km.y - 34, '#7dffbe', 22);
+        this.stars(km.x, km.y - 34, '#c084fc', 14);
+      }
       this.lastKamil = { id: km.id, count, total, line, voiceKey };
       if (this.onKamilFound) this.onKamilFound(count, total, km.id);
       return true;
@@ -1675,11 +1864,127 @@
         if (km.found) continue;
         if (Math.hypot(km.x - wx, km.y - 18 - wy) < 64) {
           if (Math.hypot(km.x - this.p.x, km.y - this.p.y) < 205) this.discoverKamil(km);
-          else this.say('Something sparkles there... get closer! 👀');
+          else this.say('Something sparkles, get closer! 👀');
           return true;
         }
       }
       return false;
+    }
+    // ---------- v2.7.49: Kamil the game admin in person ----------
+    _syncAdminSolid() {
+      const a = this.admin;
+      ADMIN_SOLID.active = !!(a && (a.mode === 'home' || a.mode === 'reveal'));
+      if (ADMIN_SOLID.active) { ADMIN_SOLID.x = a.x; ADMIN_SOLID.y = a.y; }
+    }
+    adminVisible() {
+      return !!(this.admin && (this.admin.mode === 'home' || this.admin.mode === 'reveal'));
+    }
+    nearAdmin() {
+      if (!this.p || !this.adminVisible() || this.admin.promptDelayT > 0) return false;
+      return Math.hypot(this.admin.x - this.p.x, this.admin.y - this.p.y) < 96;
+    }
+    talkToAdmin() {
+      if (!this.nearAdmin()) return false;
+      if (this.onAdminTalk) this.onAdminTalk('short');
+      return true;
+    }
+    tapAdminAt(wx, wy) {
+      if (!this.p || this.fleeing || this._isPlayerDown() || !this.adminVisible()) return false;
+      if (this.admin.promptDelayT > 0) return false;
+      if (Math.hypot(this.admin.x - wx, this.admin.y - 24 - wy) >= 68) return false;
+      if (Math.hypot(this.admin.x - this.p.x, this.admin.y - this.p.y) < 225) {
+        if (this.onAdminTalk) this.onAdminTalk('short');
+      } else {
+        this.say('Kamil! Get closer! 🕵️');
+      }
+      return true;
+    }
+    // ---------- v2.7.51: LEADERBOARD board by the sled hill ----------
+    // Near = within reach of the drawn board rect (any side), so
+    // the pink button offers LEADERBOARD from the front, the sides
+    // and behind alike. At the sled start flags (72 px west of the
+    // board edge) this is still false, and getAction/doAction check
+    // the sled ride first anyway.
+    nearLeaderboard() {
+      if (!this.p) return false;
+      const b = LEADERBOARD_BOARD;
+      const dx = Math.max(b.x - this.p.x, 0, this.p.x - (b.x + b.w));
+      const dy = Math.max(b.y - this.p.y, 0, this.p.y - (b.y + b.h));
+      return Math.hypot(dx, dy) < 54;
+    }
+    openLeaderboard() {
+      if (!this.nearLeaderboard()) return false;
+      if (this.onLeaderboard) this.onLeaderboard();
+      return true;
+    }
+    // Tap the board itself (canvas tap path in game.js): opens from
+    // up close, otherwise points Nathaniel at it, like Kamil.
+    tapLeaderboardAt(wx, wy) {
+      if (!this.p || this.fleeing || this._isPlayerDown()) return false;
+      const b = LEADERBOARD_BOARD;
+      const onBoard = wx > b.x - 16 && wx < b.x + b.w + 16 &&
+        wy > b.y - 16 && wy < LEADERBOARD_SIGN.y + 30;
+      if (!onBoard) return false;
+      if (Math.hypot(LEADERBOARD_SIGN.x - this.p.x, LEADERBOARD_SIGN.y - this.p.y) < 235) {
+        if (this.onLeaderboard) this.onLeaderboard();
+      } else {
+        this.say('Leaderboard! Get closer! 🏆');
+      }
+      return true;
+    }
+    leaderboardState() {
+      const ring = [];
+      for (let i = 0; i < 16; i++) {
+        const ang = i * Math.PI / 8;
+        ring.push(free(LEADERBOARD_SIGN.x + Math.cos(ang) * 96,
+          LEADERBOARD_SIGN.y - 18 + Math.sin(ang) * 78, 15, true));
+      }
+      return { sign: { ...LEADERBOARD_SIGN }, board: { ...LEADERBOARD_BOARD },
+        solid: { ...LEADERBOARD_SOLID }, near: this.nearLeaderboard(),
+        standFree: free(LEADERBOARD_SIGN.x, LEADERBOARD_SIGN.y + 44, 15, true),
+        boardBlocked: !free(LEADERBOARD_SIGN.x, LEADERBOARD_SIGN.y - 35, 15),
+        behindBlocked: !free(LEADERBOARD_SIGN.x, LEADERBOARD_SIGN.y - 66, 15),
+        sledStart: { ...SLED_START },
+        distToSledStart: Math.round(Math.hypot(LEADERBOARD_SIGN.x - SLED_START.x,
+          LEADERBOARD_SIGN.y - SLED_START.y)),
+        sledStartNearBoard: (() => { const b = LEADERBOARD_BOARD;
+          const dx = Math.max(b.x - SLED_START.x, 0, SLED_START.x - (b.x + b.w));
+          const dy = Math.max(b.y - SLED_START.y, 0, SLED_START.y - (b.y + b.h));
+          return Math.hypot(dx, dy) < 54; })(),
+        ringFree: ring.filter(Boolean).length, ringTotal: ring.length,
+        eastPassageFree: free(522, -600, 15, true),
+        southPassageFree: free(500, -566, 15, true),
+        northPassageFree: free(LEADERBOARD_SIGN.x, -716, 15, true) };
+    }
+    // NO to the invitation (or back from the alien town): Kamil
+    // vanishes from the reveal spot and waits for good on the open
+    // square in front of the house, out of every passage.
+    sendAdminHome(withBubble) {
+      const wasReveal = this.admin && this.admin.mode === 'reveal';
+      this.admin = { mode: 'home', x: ADMIN_HOME.x, y: ADMIN_HOME.y,
+        bubble: withBubble ? "I'll wait here by the house! 🛸" : '',
+        bubbleT: withBubble ? 3.6 : 0, appearT: 0.55,
+        promptDelayT: 0, promptKind: null, revealId: null };
+      this._syncAdminSolid();
+      this.stars(ADMIN_HOME.x, ADMIN_HOME.y - 34, '#7dffbe', 18);
+      this.stars(ADMIN_HOME.x, ADMIN_HOME.y - 34, '#c084fc', 10);
+      return wasReveal;
+    }
+    adminState() {
+      const a = this.admin || { mode: 'hidden' };
+      return { mode: a.mode, x: Math.round(a.x || ADMIN_HOME.x), y: Math.round(a.y || ADMIN_HOME.y),
+        home: { ...ADMIN_HOME }, visible: this.adminVisible(), near: this.nearAdmin(),
+        promptDelayT: Number((a.promptDelayT || 0).toFixed(2)),
+        bubble: a.bubble || '', bubbleT: Number((a.bubbleT || 0).toFixed(2)),
+        solid: ADMIN_SOLID.active,
+        // the home square can be circled: open floor on every side
+        aroundFree: [0, 1, 2, 3].every((i) => {
+          const ang = i * Math.PI / 2;
+          return free(ADMIN_HOME.x + Math.cos(ang) * 58, ADMIN_HOME.y + Math.sin(ang) * 58, 15, true);
+        }),
+        porchLaneFree: free(585, 804, 15, true) && free(620, 804, 15, true),
+        distToPorchLane: Math.round(Math.hypot(ADMIN_HOME.x - 585, ADMIN_HOME.y - 804)),
+        distToSword: Math.round(Math.hypot(ADMIN_HOME.x - SWORD_HOME.x, ADMIN_HOME.y - SWORD_HOME.y)) };
     }
     // v2.0.47: the idle "tell" of an undiscovered Kamil. It must be
     // EVIDENT something is wrong with the object: big eyes that are
@@ -1739,6 +2044,7 @@
         pixelT: Number((this.kamilPixelT || 0).toFixed(2)),
         pixelDelayT: Number((this.kamilPixelDelayT || 0).toFixed(2)),
         last: this.lastKamil || null,
+        admin: this.adminState(), // v2.7.49
         // v2.0.47 QA: separation + entrances + live tell of each Kamil
         minPairDist: Math.round(minPair),
         entranceMinDist: Math.round(entranceMin),
@@ -2047,6 +2353,7 @@
       };
       this._ciociLineIdx = pick(CIOCI_LINES, this._ciociLineIdx);
       this._ciociColdIdx = pick(CIOCI_COLD_LINES, this._ciociColdIdx);
+      this._ciociBoarIdx = pick(CIOCI_BOAR_LINES, this._ciociBoarIdx); // v2.7.52 never same boar clip twice in a row
       this.cioci = {
         x: SPAWN.x, y: SPAWN.y, r: 16, ang: Math.PI, curSp: 0, walk: 0,
         dir: 'left', moving: false, phase: 'exit', phaseT: 0, seekT: 0,
@@ -2054,6 +2361,7 @@
         path: null, pathT: 0, avoidSide: 0, avoidT: 0,
         line: CIOCI_LINES[this._ciociLineIdx],
         coldLine: CIOCI_COLD_LINES[this._ciociColdIdx],
+        boarLine: CIOCI_BOAR_LINES[this._ciociBoarIdx],
         greeted: false, saidCold: false, fledBoars: false, scoopT: 0,
         returnT: 0, progT: 0, stuckN: 0, recovered: false, pathGoal: null, bestHome: null, winBestHome: null,
         minBoarDist: 9999, usedRoadGap: false, routeLog: [],
@@ -2926,9 +3234,19 @@
       }
       // v2.0.28: following Nathaniel and the boars show up — she
       // bolts home between them instead of strolling through.
+      // v2.7.52: with her recorded voice now — one of the 3
+      // cioci_boars_home clips, bubble = exact clip text. The line
+      // is picked per visit (never the same twice in a row); a
+      // restored/legacy visit without one picks here, same rule.
       if ((c.phase === 'follow' || c.phase === 'stand') && this._nearestBoar(c.x, c.y).dist < 245) {
         c.phase = 'flee'; c.fledBoars = true;
-        c.bubble = 'Boars! Home, home! 🐗💨'; c.bubbleT = 3.0;
+        if (!c.boarLine) {
+          let i = Math.floor(Math.random() * CIOCI_BOAR_LINES.length);
+          if (i === this._ciociBoarIdx) i = (i + 1) % CIOCI_BOAR_LINES.length;
+          this._ciociBoarIdx = i;
+          c.boarLine = CIOCI_BOAR_LINES[i];
+        }
+        this._ciociSay(c, c.boarLine, 3.8);
         this._ciociRouteHome(c);
       }
       if (c.phase === 'exit') {
@@ -3118,6 +3436,8 @@
         if (st !== 'carried') return { icon: '🛷', text: 'NEED SLED!' };
         return { icon: '🛷', text: this.sledCd > 0 ? 'SLED RESTING ' + Math.ceil(this.sledCd) + 's' : 'RIDE THE SLED!' };
       }
+      if (this.nearLeaderboard()) return { icon: '🏆', text: 'LEADERBOARD' }; // v2.7.51 sled-hill board
+      if (this.nearAdmin()) return { icon: '🛸', text: 'TALK TO KAMIL!' }; // v2.7.49 pink button
       const peekKamil = this.nearKamil(); // v2.0.43 hidden Kamil up close
       if (peekKamil) return { icon: '👀', text: 'PEEK!' };
       // v2.0.43: PARK SLED (detach) is always on the button while
@@ -3238,7 +3558,7 @@
       const cx = s.x + s.w / 2;
       if (s.id === 'burger') {
         this.energy = 100; // v2.0.22: full meal, full bar
-        this.say('Yum! Full energy! 🍔⚡');
+        this.say('Full energy again! 🍔⚡');
         this.float(cx, s.y - 18, '-€5  ⚡100%', '#5be37d');
       } else if (s.id === 'candy') {
         this.speedBoostT = 45;
@@ -3318,7 +3638,7 @@
       this.mushroomActive = true;
       this.mushroomPicked = 0;
       this.say('🍄 Pick 3 BROWN thick-stem ones! €2');
-      this.float(1058, -640, '🍄 3 = €2', '#ffe866');
+      this.float(1112, -618, '🍄 3 = €2', '#ffe866'); // v2.0.60: over the patch east of the board
       for (const m of this.mushrooms) this.stars(m.x, m.y - 8, '#dff6ff', 3);
     }
     _pickMushroom(m) {
@@ -3370,6 +3690,8 @@
         if (this.onSled) this.onSled();
         return;
       }
+      if (this.nearLeaderboard()) { this.openLeaderboard(); return; } // v2.7.51
+      if (this.nearAdmin()) { this.talkToAdmin(); return; } // v2.7.49
       const peekKamil = this.nearKamil(); // v2.0.43
       if (peekKamil) { this.discoverKamil(peekKamil); return; }
       if (this.sledAttached()) { this.dropYardSled(); return; } // v2.0.43 PARK SLED button
@@ -3393,11 +3715,11 @@
         this.sword.onGround = false; this.hasSword = true;
         this.rememberedSword = true; // v2.0.41: remembered for good
         if (this.onSwordRemembered) this.onSwordRemembered();
-        this.say('A sword! Hiyaa!'); this.audio.sfxCoin && this.audio.sfxCoin(false); return;
+        this.say('A sword for me!'); this.audio.sfxCoin && this.audio.sfxCoin(false); return;
       }
       if (this.nearTrapSpot()) {
         this.trapsInBarn--; this.trapsCarried++;
-        this.say(this.trapsCarried === 2 ? 'Two traps! Hehe!' : 'A bear trap!'); this._clank(); return;
+        this.say(this.trapsCarried === 2 ? 'Two traps for me!' : 'A bear trap!'); this._clank(); return;
       }
       const dg = this.nearDog();
       if (dg) {
@@ -3487,7 +3809,7 @@
         this.float(k.x, k.y - 44, 'WHACK! 💫', '#ffe866');
         this.stars(k.x, k.y - 8, '#ffffff', 12);
       }
-      if (hit) { this._snowPoof(); this.say('Ha! Take that! ⚔️'); }
+      if (hit) { this._snowPoof(); this.say('Take that! ⚔️'); }
       return hit;
     }
     // v2.0.25: snow forts take 3 sword hits, shedding chunks each
@@ -3538,7 +3860,7 @@
         this._cluck(h);
         scared++;
       }
-      if (scared) this.say('Bok bok! 🐔💨');
+      if (scared) this.say('Run, chickens, run! 🐔💨');
       return scared;
     }
     // v2.0.26: snowball button state for the HUD. On bare ice (rink
@@ -3603,7 +3925,12 @@
         if (this.throwCd > 0) return false;
         this.snowHeld = true;
         this.scoopT = 0.38;
-        this.say(this.hasSword ? 'Sword away... snowball! ❄️' : 'Snowball! ❄️');
+        // v2.0.59: the line only on the first scoop after entering
+        // the snowball zone — not at every pickup.
+        if (this.inSnowZone && this.snowLineArmed) {
+          this.snowLineArmed = false;
+          this.say(this.hasSword ? 'Sword away, snowball time! ❄️' : 'Snowball! ❄️');
+        }
         this.stars(this.p.x, this.p.y + 12, '#ffffff', 7);
         this._snowPoof();
         return true;
@@ -3663,7 +3990,7 @@
               k.vx = b.vx * 0.35; k.vy = b.vy * 0.35; k.curSp = 0;
               this.snowHits = (this.snowHits || 0) + 1;
               splat(k.x, k.y - 16);
-              this.say('Gotcha! ❄️😈');
+              this._snowHitSay('Gotcha! ❄️😈'); // v2.0.59
               dead = true; break;
             }
           }
@@ -3678,7 +4005,7 @@
               this._facePlayer(r);
               this._npcSay(r, REMEK_LINES.sword);
             }
-            this.say('Got Uncle Remek! ❄️😈');
+            this._snowHitSay('Got Uncle Remek! ❄️😈'); // v2.0.59
             dead = true;
           }
           if (!dead) for (const g of this.girls || []) {
@@ -3691,7 +4018,7 @@
               this._facePlayer(g);
               this._npcSay(g, GIRL_LINES[g.id].oops);
             }
-            this.say('Got ' + (g.id === 'oliwia' ? 'Oliwia' : 'Lenka') + '! ❄️😈');
+            this._snowHitSay('Got ' + (g.id === 'oliwia' ? 'Oliwia' : 'Lenka') + '! ❄️😈'); // v2.0.59
             dead = true; break;
           }
           if (!dead && this.cioci &&
@@ -3704,7 +4031,7 @@
             splat(c.x, c.y - 16);
             this._ciociSay(c, { text: 'Hey! You cheeky boy! ❄️😄', voice: 'cioci_snowball' }, 3.2);
             c.scoopT = 0.85; // bend down, pack a ball, throw back
-            this.say('Got Cioci! ❄️😈');
+            this._snowHitSay('Got Cioci! ❄️😈'); // v2.0.59
             dead = true;
           }
           if (!dead) for (const bo of this.boars || []) {
@@ -3722,7 +4049,7 @@
               this.snowHits = (this.snowHits || 0) + 1;
               splat(bo.x, bo.y - 10);
               this.float(bo.x, bo.y - 40, 'OINK! 🐗❄️', '#dff2ff');
-              this.say('Scared him! ❄️🐗');
+              this._snowHitSay('Scared him! ❄️🐗'); // v2.0.59
               dead = true; break;
             }
           }
@@ -3731,7 +4058,7 @@
               this._knockPlayerFlat(b.vx * 0.3, b.vy * 0.3)) {
             // v2.0.31: knocked flat, lies still, gets up — NO energy loss
             splat(p.x, p.y - 16);
-            this.say('Whoa! Cioci got me! ❄️😂');
+            this.say('Cioci got me! ❄️😂');
             // her "Take that!" already played as she threw (v2.0.28)
             this.ciociSnowBack = (this.ciociSnowBack || 0) + 1;
             dead = true;
@@ -3781,7 +4108,7 @@
       }
       if (smashed) {
         this._snap();
-        if (this.propsSmashed === smashed) this.say('Hehe! Smash it all! ⚔️');
+        if (this.propsSmashed === smashed) this.say('Smash it all! ⚔️');
         else if (this.propsSmashed >= PROPS.length) this.say('Everything is SMASHED! 😈');
       }
       if (shedSmashed) this._remekSmash(shedSmashed); // v2.0.35 Uncle Remek objects!
@@ -3815,7 +4142,7 @@
       }
       if (smashed) {
         this._snowPoof();
-        if (this.snowSmashed === smashed) this.say('Hehe! Take that, snowman! ☃️⚔️');
+        if (this.snowSmashed === smashed) this.say('Take that, snowman! ☃️⚔️');
         else if (this.snowSmashed >= SNOW_FIGURES.length) this.say('All the snow figures are DOWN! 😈☃️');
       }
       return smashed;
@@ -3880,7 +4207,7 @@
       }
       if (cutNow) {
         this._snip();
-        if (this.laundryCut === cutNow) this.say('Hehe! Take that, laundry! ⚔️🧺');
+        if (this.laundryCut === cutNow) this.say('Take that, laundry! ⚔️🧺');
         else if (this.laundryCut >= 12) this.say('All the washing is DOWN! 😈');
       }
       return cutNow;
@@ -3946,8 +4273,12 @@
         mushroomCd: Number((this.mushroomCd || 0).toFixed(1)),
         mushroomWins: this.mushroomWins || 0,
         dogKills: this.dogKills || 0,
-        // v2.0.24 QA: "Good boy" praise range + last kill verdict
-        goodBoyRange: GOOD_BOY_RANGE,
+        // v2.0.50 QA: "Good boy" only for a visible on-screen boar
+        // kill, 40 s cooldown; last kill verdict + view rect
+        goodBoyCooldown: GOOD_BOY_COOLDOWN,
+        goodBoyCooldownLeft: Number(Math.max(0, GOOD_BOY_COOLDOWN - ((this.time || 0) - (this._goodBoyPraiseAt == null ? -1e9 : this._goodBoyPraiseAt))).toFixed(1)),
+        viewCentre: this._viewCentre ? { x: Math.round(this._viewCentre.x), y: Math.round(this._viewCentre.y),
+          halfW: Math.round(this._viewCentre.halfW), halfH: Math.round(this._viewCentre.halfH) } : null,
         lastDogKillPraise: this.lastDogKillPraise || null,
         bubble: this.bubble || '', bubbleT: Number((this.bubbleT || 0).toFixed(2)),
         npc35: this.npcState35 ? this.npcState35() : null, // v2.0.35 Remek + girls
@@ -3957,6 +4288,7 @@
         lastDogCall: this.lastDogCall || null, // v2.0.26 tap-to-call QA
         // v2.0.26 QA: Cioci visit (bubble only, no voice)
         ciociLines: CIOCI_LINES.slice(), ciociColdLines: CIOCI_COLD_LINES.slice(),
+        ciociBoarLines: CIOCI_BOAR_LINES.slice(), // v2.7.52 boar-flee voice pool
         cioci: this.cioci ? { x: Math.round(this.cioci.x), y: Math.round(this.cioci.y),
           phase: this.cioci.phase, bubble: this.cioci.bubble,
           bubbleT: Number((this.cioci.bubbleT || 0).toFixed(2)),
@@ -3992,6 +4324,14 @@
         mushroomSignBoard: { ...MUSHROOM_SIGN_BOARD },
         signTopBlocked: !free(MUSHROOM_SIGN.x, MUSHROOM_SIGN.y - 40, 15),
         signBehindBlocked: !free(MUSHROOM_SIGN.x, MUSHROOM_SIGN.y - 66, 15),
+        // v2.0.60 QA: patch respawns right of the board, never above
+        // it; every spot is standable ground for Nathaniel (r 15)
+        mushroomSpots: MUSHROOM_SPOTS.map((s) => ({ x: s.x, y: s.y,
+          rightOfBoard: s.x > MUSHROOM_SIGN_BOARD.x + MUSHROOM_SIGN_BOARD.w,
+          aboveBoard: s.x >= MUSHROOM_SIGN_BOARD.x &&
+            s.x <= MUSHROOM_SIGN_BOARD.x + MUSHROOM_SIGN_BOARD.w &&
+            s.y < MUSHROOM_SIGN_BOARD.y,
+          spotFree: free(s.x, s.y, 15) })),
         dogs22: (this.dogs || []).map((d) => ({ name: d.name, state: d.state, dir: d.dir,
           x: Math.round(d.x), y: Math.round(d.y),
           ang: Number((d.ang || 0).toFixed(3)), curSp: Math.round(d.curSp || 0),
@@ -4048,13 +4388,14 @@
           knockedDown: this.ciociSnowBack || 0, energyLoss: 0 },
         // v2.0.28 QA: Cioci route/voices + boar sled quest
         cioci28: this.cioci ? { phase: this.cioci.phase, lastVoice: this.cioci.lastVoice || null,
-          line: this.cioci.line, coldLine: this.cioci.coldLine,
+          line: this.cioci.line, coldLine: this.cioci.coldLine, boarLine: this.cioci.boarLine || null,
           fledBoars: !!this.cioci.fledBoars, usedRoadGap: !!this.cioci.usedRoadGap,
           minBoarDist: Math.round(this.cioci.minBoarDist || 9999),
           route: this.cioci.routeLog || [], inBoarZone: this._inBoarZone(this.cioci.x, this.cioci.y),
           onIce: onIceField(this.cioci.x, this.cioci.y) } : null,
         ciociLineVoices: CIOCI_LINES.map((l) => l.voice),
         ciociColdVoices: CIOCI_COLD_LINES.map((l) => l.voice),
+        ciociBoarVoices: CIOCI_BOAR_LINES.map((l) => l.voice), // v2.7.52
         // v2.0.32 QA: Grok voice pack v2.3 outdoors; return watchdog
         cioci32: { outdoorVoice: CIOCI_OUTDOOR_VOICE,
           returnT: this.cioci ? Number((this.cioci.returnT || 0).toFixed(1)) : null,
@@ -4062,6 +4403,7 @@
           recovered: this.cioci ? !!this.cioci.recovered : null,
           pathLen: this.cioci && this.cioci.path ? this.cioci.path.length : 0 },
         sledQuest: this.sledQuestState ? this.sledQuestState() : null,
+        leaderboard: this.leaderboardState ? this.leaderboardState() : null, // v2.7.51
         kamils: this.kamilState ? this.kamilState() : null, // v2.0.43
         hudThrowLabel: false,
         nwCornerFenceBlocked: !free(70, 14, 15) && !free(14, 70, 15),
@@ -4243,7 +4585,7 @@
       this.float(p.x, p.y - 42, '-' + cost + '% ⚡' + (cost === 4 ? '🧣' : ''), '#ff8a8a');
       this.stars(p.x, p.y + 8, '#dff6ff', 12);
       this._iceSound();
-      this.say('Whoa! Ouch! 🧊');
+      this.say('Ouch, that hurt! 🧊');
       // v2.0.31: even on low energy he lies, gets up, THEN runs home
       if (this.energy <= 30) this.fleePending = true;
       return true;
@@ -4704,7 +5046,7 @@
           if (prey.hp <= 0) {
             this.dogKills++;
             this._defeat(prey, dg.name.toUpperCase() + ' GOT IT! 🐕🐗');
-            this._praiseDogKill(dg, prey); // v2.0.24: only if Nathaniel was near enough to see it
+            this._praiseDogKill(dg, prey); // v2.0.50: only if dog+boar visible on screen, 40 s cooldown
             dg.wagBoost = 2.5; dg.bubbleT = 2;
           } else {
             this.float(prey.x, prey.y - 36, 'CHOMP! 🐕', '#ffd98a');
@@ -4755,11 +5097,41 @@
         if (this.kamilPixelDelayT <= 0) this.kamilPixelT = this.kamilPixelDur || 1.15;
       } else if (this.kamilPixelT > 0) this.kamilPixelT = Math.max(0, this.kamilPixelT - dt);
       for (const km of this.kamils || []) if (km.morphT > 0) km.morphT = Math.max(0, km.morphT - dt);
+      // v2.7.49: admin appear/bubble clocks; the long invitation
+      // fires once, right after Nathaniel's hello at the tenth spot.
+      if (this.admin) {
+        if (this.admin.appearT > 0) this.admin.appearT = Math.max(0, this.admin.appearT - dt);
+        if (this.admin.bubbleT > 0) this.admin.bubbleT -= dt;
+        if (this.admin.promptDelayT > 0) {
+          this.admin.promptDelayT = Math.max(0, this.admin.promptDelayT - dt);
+          if (this.admin.promptDelayT <= 0 && this.admin.promptKind) {
+            const kind = this.admin.promptKind;
+            this.admin.promptKind = null;
+            if (this.onAdminTalk) this.onAdminTalk(kind);
+          }
+        }
+      }
       if (this.eggCd > 0) this.eggCd -= dt;         // v2.0.29 hens resting
       for (const f of FORTS) if (f.fallT > 0) f.fallT = Math.max(0, f.fallT - dt); // v2.0.26 fort collapse settles
       this._updateCioci(dt); // v2.0.26 Cioci outdoor visit
       if (this.throwCd > 0) this.throwCd -= dt;
       if (this.scoopT > 0) this.scoopT = Math.max(0, this.scoopT - dt);
+      // v2.0.59: snowball zone = the snow playground (PLAY). Entering
+      // it arms the "Snowball time!" scoop line ONCE; leaving (with a
+      // little hysteresis at the gates) and coming back re-arms it.
+      // Scooping anywhere else, or again inside, stays silent.
+      if (p) {
+        const inPlay = p.x >= PLAY.x && p.x <= PLAY.x + PLAY.w &&
+          p.y >= PLAY.y && p.y <= PLAY.y + PLAY.h;
+        const nearPlay = p.x >= PLAY.x - 28 && p.x <= PLAY.x + PLAY.w + 28 &&
+          p.y >= PLAY.y - 28 && p.y <= PLAY.y + PLAY.h + 28;
+        if (inPlay && !this.inSnowZone) {
+          this.inSnowZone = true;
+          this.snowLineArmed = true;
+        } else if (!nearPlay && this.inSnowZone) {
+          this.inSnowZone = false;
+        }
+      }
       if (this.snowSlowT > 0) this.snowSlowT -= dt;
       for (const m of this.mushrooms || []) if (m.popT < 1) m.popT = Math.min(1, m.popT + dt * 2.4);
       // v2.0.21: approaching the forest clearing behind the rink
@@ -4812,7 +5184,7 @@
         p.hop = 0.38; // little hop onto the ice
         this.stars(p.x, p.y + 10, '#dff6ff', 10);
         this._iceSound();
-        if (this.iceCd <= 0) { this.iceCd = 6; this.say('Wheee! Ice! ⛸️'); }
+        if (this.iceCd <= 0) { this.iceCd = 6; this.say('Look at me sliding! ⛸️'); }
       }
       this.onIce = onIce;
       const tx = mx * speed, ty = my * speed;
@@ -5081,7 +5453,7 @@
             tr.shut = true; b.trapped = 1.6; b.x = tr.x; b.y = tr.y - 4;
             this._snap(tr); this.stars(tr.x, tr.y, '#dfe8ff', 14);
             this.float(tr.x, tr.y - 34, 'SNAP! 🪤🐗', '#ffffff');
-            this.say('Gotcha, boar! Haha!');
+            this.say('Gotcha, boar!');
           }
         }
         if (!this.fleeing && !b.trapped && !hunter && !sledNear && dp < 30 && this.invuln <= 0) { // v2.0.21: dogs keep him safe
@@ -5162,7 +5534,7 @@
       if (this.p) { this.p.fallT = 0; this.p.getupT = 0; this.p.fallGraceT = 0; } this.fleePending = false; // v2.0.20: up and running home
       // v2.0.41: he keeps the sword on the run home — dropping it
       // here is why it seemed forgotten on the next trip out.
-      this.say('Whoa! Run home!');
+      this.say('Time to run home!');
       const p = this.p, pts = [];
       if (this.insideCoop()) pts.push({ x: 1475, y: 533 }, { x: 1370, y: 533 }, { x: 1212, y: BARN_DOOR.y }); // v2.0.29 through the passage and barn, never wedged
       else if (this.insideBarn()) pts.push({ x: 1212, y: BARN_DOOR.y }); // v2.0.25: out the bigger barn's door first
@@ -5208,6 +5580,7 @@
         ? view.cameraCenter(this.cam.x, this.cam.y - FIELD.top, WORLD_EAST, H - FIELD.top) // v2.0.29 coop annex
         : { x: this.cam.x, y: this.cam.y - FIELD.top, halfW: vw / zoom / 2, halfH: vh / zoom / 2 };
       const centre = { x: centreRaw.x, y: centreRaw.y + FIELD.top, halfW: centreRaw.halfW, halfH: centreRaw.halfH };
+      this._viewCentre = centre; // v2.0.50: exact visible rect for the Good-boy rule
       const cx = centre.x, cy = centre.y;
       ctx.save();
       ctx.translate(vw / 2, vh / 2); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
@@ -5630,13 +6003,20 @@
       // sled above the base is covered by the lamp (behind it),
       // below the base they cover the lamp foot (in front of it).
       for (const lp of RINK_LAMPS) ents.push({ y: lp.y + 4, f: () => this._lamp(ctx, lp.x, lp.y, t) });
-      for (const km of this.kamils || []) ents.push({ y: km.y + 6, f: () => this._kamil(ctx, km, t) }); // v2.0.43
+      for (const km of this.kamils || []) {
+        if (this.admin && this.admin.mode === 'reveal' && this.admin.revealId === km.id) continue; // v2.7.49 Kamil himself stands there
+        ents.push({ y: km.y + 6, f: () => this._kamil(ctx, km, t) });
+      } // v2.0.43
+      if (this.adminVisible()) ents.push({ y: this.admin.y + 8, f: () => this._adminMan(ctx, t) }); // v2.7.49
       for (const s of STALLS) ents.push({ y: s.y + s.h, f: () => this._stall(ctx, s, t) }); // v2.0.21
       for (const par of PARENTS) ents.push({ y: par.y, f: () => this._parent(ctx, par, t) }); // v2.0.21
       // v2.0.22: mushroom sign in the depth layer (base y+24) so it
       // never paints over a character standing behind/near it, and a
       // character in front correctly overlaps its post.
       ents.push({ y: MUSHROOM_SIGN.y + 24, f: () => this._mushroomSign(ctx, t) });
+      // v2.7.51: leaderboard board in the depth layer (base y+26),
+      // same rule as the mushroom sign.
+      ents.push({ y: LEADERBOARD_SIGN.y + 26, f: () => this._leaderboardSign(ctx, t) });
       for (const d of this.dogs) ents.push({ y: d.y, f: () => this._dog(ctx, d) });
       for (const h of this.chickens || []) ents.push({ y: h.y, f: () => this._chicken(ctx, h, t) }); // v2.0.29
       for (const b of this.boars) if ((b.alive || b.down) && !b.loaded) ents.push({ y: b.y, f: () => this._boar(ctx, b) }); // v2.0.29 loaded boar drawn ON the sled
@@ -5684,6 +6064,8 @@
             global.Characters.drawSpeechBubble(ctx, g.bubble, g.x, g.y - 54, 'normal');
         if (this.fixit && this.fixit.bubbleT > 0)
           global.Characters.drawSpeechBubble(ctx, this.fixit.bubble, this.fixit.x, this.fixit.y - 60, 'normal');
+        if (this.adminVisible() && this.admin.bubbleT > 0)
+          global.Characters.drawSpeechBubble(ctx, this.admin.bubble, this.admin.x, this.admin.y - 66, 'normal'); // v2.7.49
       }
       // v2.0.27 snowfall: sparse soft flakes drifting over the yard
       for (const f of this.flakes) { ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
@@ -5701,16 +6083,21 @@
       ctx.fillText('⚡ ENERGY ' + Math.round(this.energy) + '%', vw / 2, by + 14);
       if (this.fleeing) { ctx.fillStyle = '#ffe866'; ctx.font = '900 17px sans-serif'; ctx.fillText('🏃 RUN HOME!', vw / 2, by + 40); }
       else { ctx.font = '900 13px sans-serif';
-        ctx.fillText((this.hasSword ? '⚔️ ' : '') + '🪤 x' + this.trapsCarried + '   🐗 ' + this.kills +
+        const achLine = (this.hasSword ? '⚔️ ' : '') + '🪤 x' + this.trapsCarried + '   🐗 ' + this.kills +
           (this.laundryCut ? '   🧺✂️ ' + this.laundryCut : '') +
           (this.propsSmashed ? '   🌾 ' + this.propsSmashed : '') +
           (this.snowSmashed ? '   ☃️ ' + this.snowSmashed : '') +
           (this.speedBoostT > 0 ? '   🍬💨 ' + Math.ceil(this.speedBoostT) + 's' : '') +
           (this.warmT > 0 ? '   ☕🧣 ' + Math.ceil(this.warmT) + 's' : '') +
           (this.mushroomActive ? '   🍄 ' + this.mushroomPicked + '/3' : '') +
-          (this.eggsCarried >= 20 ? '   🥚 20 → Babci!' : '') +
+          (this.eggsCarried >= 20 ? '   🥚20 👵' : '') +
           (this.snowHits ? '   🎯 ' + this.snowHits : '') +
-          '   🕵️ Kamil ' + this.kamilCount() + '/10', vw / 2, by + 40); }
+          '   🕵️ Kamil ' + this.kamilCount() + '/10';
+        // v2.0.49: the achievements line always fits the bar —
+        // shrink the font instead of spilling off both edges
+        const achW = ctx.measureText(achLine).width;
+        if (achW > vw - 16) ctx.font = '900 ' + Math.max(9, Math.floor(13 * (vw - 16) / achW)) + 'px sans-serif';
+        ctx.fillText(achLine, vw / 2, by + 40); }
       // v2.0.44: discovery pixelation — only AFTER Kamil appeared
       // and waved; brief (~1.15 s, peak mid-way), then melts back.
       if (this.kamilPixelT > 0 && ctx.canvas) {
@@ -6296,6 +6683,59 @@
     // so only the pale stem showed) and the mushroom + text measured
     // as one composition and centred in the board — nothing sticks
     // out past either edge.
+    // v2.7.51: LEADERBOARD board on the sled hill — deep-teal board
+    // like the mushroom sign (same family of signs), gold trim,
+    // trophy over the name, snow on top, two posts. The name is
+    // measured and shrunk to fit, never spilling past the board.
+    // A soft gold pulse while Nathaniel is in reach says "this one
+    // can be opened" without any extra signposting.
+    _leaderboardSign(ctx, t) {
+      const { x, y } = LEADERBOARD_SIGN;
+      const b = LEADERBOARD_BOARD;
+      ctx.fillStyle = 'rgba(90,120,160,0.32)'; // ground shadow
+      ctx.beginPath(); ctx.ellipse(x, y + 24, 58, 9, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#6b4a2b'; // two posts
+      ctx.fillRect(x - 46, y - 8, 7, 32);
+      ctx.fillRect(x + 39, y - 8, 7, 32);
+      ctx.fillStyle = '#54381f';
+      ctx.fillRect(x - 46, y + 18, 7, 6);
+      ctx.fillRect(x + 39, y + 18, 7, 6);
+      const near = this.nearLeaderboard && this.nearLeaderboard();
+      if (near) { // in-reach glow
+        ctx.fillStyle = 'rgba(255,216,102,' + (0.16 + 0.09 * Math.sin(t * 4)) + ')';
+        ctx.beginPath(); ctx.ellipse(x, b.y + b.h / 2, b.w / 2 + 16, b.h / 2 + 15, 0, 0, 7); ctx.fill();
+      }
+      const grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+      grad.addColorStop(0, '#1d5c46'); grad.addColorStop(1, b.bg);
+      ctx.fillStyle = grad;
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 7); ctx.fill(); }
+      else ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = near ? '#ffd866' : '#0d2f24';
+      ctx.lineWidth = near ? 3 : 2.5;
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 7); ctx.stroke(); }
+      else ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = 'rgba(255,216,102,0.55)'; ctx.lineWidth = 1.4;
+      ctx.strokeRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
+      ctx.fillStyle = '#fff'; ctx.fillRect(b.x, b.y - 4, b.w, 6); // snow on top
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '21px sans-serif';
+      ctx.fillText('🏆', x, b.y + 17);
+      const label = 'LEADERBOARD';
+      let fontPx = 14;
+      ctx.font = '900 ' + fontPx + 'px Fredoka, Nunito, sans-serif';
+      const textW = ctx.measureText(label).width;
+      if (textW > b.w - 14) {
+        fontPx = Math.max(10, Math.floor(fontPx * (b.w - 14) / textW));
+        ctx.font = '900 ' + fontPx + 'px Fredoka, Nunito, sans-serif';
+      }
+      ctx.fillStyle = '#fff8e6';
+      ctx.fillText(label, x, b.y + 41);
+      ctx.fillStyle = '#ffd866'; // ranking dots under the name
+      for (const dx of [-16, 0, 16]) {
+        ctx.beginPath(); ctx.arc(x + dx, b.y + 51, 2, 0, 7); ctx.fill();
+      }
+      ctx.textBaseline = 'alphabetic';
+    }
     _mushroomSign(ctx, t) {
       const { x, y } = MUSHROOM_SIGN;
       const b = MUSHROOM_SIGN_BOARD;
@@ -7326,6 +7766,55 @@
       ctx.fillStyle = plain ? '#aeb9c9' : '#d9383a'; // bow
       ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x - 10, y - 15); ctx.lineTo(x - 9, y - 2); ctx.fill();
       ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 10, y - 15); ctx.lineTo(x + 9, y - 2); ctx.fill();
+    }
+    // v2.7.49: Kamil in person — portal ring on the snow, a soft
+    // green admin glow, name tag, waving. Same man as the morph.
+    _adminMan(ctx, t) {
+      const a = this.admin;
+      if (!a) return;
+      const pop = a.appearT > 0 ? Math.max(0.05, 1 - a.appearT / 0.55) : 1;
+      const bounce = 1 + Math.sin(pop * Math.PI) * 0.12;
+      ctx.save();
+      // portal ring: two counter-rotating dashed ellipses + sparkles
+      ctx.strokeStyle = 'rgba(74,255,174,0.85)'; ctx.lineWidth = 3;
+      ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 26;
+      ctx.beginPath(); ctx.ellipse(a.x, a.y + 13, 34, 11, 0, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(192,132,252,0.75)'; ctx.lineWidth = 2.4;
+      ctx.setLineDash([7, 9]); ctx.lineDashOffset = t * 19;
+      ctx.beginPath(); ctx.ellipse(a.x, a.y + 13, 43, 14, 0, 0, 7); ctx.stroke();
+      ctx.setLineDash([]);
+      const glow = ctx.createRadialGradient(a.x, a.y - 22, 4, a.x, a.y - 22, 58);
+      glow.addColorStop(0, 'rgba(126,255,190,0.30)');
+      glow.addColorStop(1, 'rgba(126,255,190,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(a.x, a.y - 22, 58, 0, 7); ctx.fill();
+      for (let i = 0; i < 7; i++) {
+        const ang = t * 1.7 + i * (Math.PI * 2 / 7);
+        const sx = a.x + Math.cos(ang) * 36;
+        const sy = a.y + 8 + Math.sin(ang) * 10 - ((t * 22 + i * 13) % 34);
+        ctx.fillStyle = i % 2 ? '#c084fc' : '#7dffbe';
+        ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✦', sx, sy);
+      }
+      ctx.fillStyle = 'rgba(70,90,130,0.38)';
+      ctx.beginPath(); ctx.ellipse(a.x + 2, a.y + 14, 23, 6.5, 0, 0, 7); ctx.fill();
+      ctx.translate(a.x, a.y + 12);
+      ctx.scale(pop * bounce * 1.14, pop * bounce * 1.14);
+      this._kamilMan(ctx, t);
+      ctx.restore();
+      // name tag
+      ctx.save();
+      ctx.font = '900 11px Nunito, sans-serif'; ctx.textAlign = 'center';
+      const label = '🕵️ KAMIL • GAME ADMIN';
+      const w = ctx.measureText(label).width + 16;
+      ctx.fillStyle = 'rgba(10,38,34,0.92)';
+      ctx.strokeStyle = '#7dffbe'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(a.x - w / 2, a.y - 92, w, 19, 9); else ctx.rect(a.x - w / 2, a.y - 92, w, 19);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#eafff2'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, a.x, a.y - 82);
+      ctx.restore();
     }
     // Kamil himself: game admin — NO glasses, NO cap/headset
     // (v2.0.47, user: "Kamil nie ma okularów... nie musi mieć

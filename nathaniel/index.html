@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcf4a' stroke='%239e5d00' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='34' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%234d2c00'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
-  <link rel="preload" as="image" href="assets/poster.jpg?v=2.0.48" fetchpriority="high" />
-  <link rel="stylesheet" href="assets/style.css?v=2.0.48" />
+  <link rel="preload" as="image" href="assets/poster.jpg?v=2.7.52" fetchpriority="high" />
+  <link rel="stylesheet" href="assets/style.css?v=2.7.52" />
   <style>
     /* v2.0.31 critical preloader paint: correct first frame even
        before style.css arrives (full rules live in style.css) */
@@ -38,8 +38,8 @@
          the page is actually visible, so a background preload can
          never burn through it unseen. -->
     <div id="preloader" role="dialog" aria-modal="true" aria-label="Loading" data-phase="bar">
-      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.0.48" alt="" aria-hidden="true" />
-      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.0.48" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
+      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.7.52" alt="" aria-hidden="true" />
+      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.7.52" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
       <div class="pre-load-box" id="pre-load-box">
         <div class="pre-bar"><div class="pre-fill" id="pre-fill"></div></div>
         <div class="pre-pct" id="pre-pct">Loading… 0%</div>
@@ -184,11 +184,22 @@
       <!-- v2.0.33: full egg basket hangs in the top-right corner
            from the moment the 20th egg is caught until Babci
            takes it at home (+€3 on contact) -->
-      <div class="pill egg-pill hidden" id="egg-pill" title="Take the eggs home to Babci!">🧺🥚×20 → 👵</div>
+      <div class="pill egg-pill hidden" id="egg-pill" title="Take the eggs home to Babci!">🥚20 👵</div>
     </header>
 
     <!-- TOAST BANNER (milestones / tips) -->
     <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- v2.7.49: Kamil's special alien town — only its own HUD,
+         the joystick and the machine-gun button stay on screen. -->
+    <section id="alien-hud" class="alien-hud hidden" aria-live="polite">
+      <div class="alien-hud-left">
+        <div class="alien-pill alien-kills-pill"><span aria-hidden="true">👽</span><span id="alien-kills">0 / 40</span></div>
+        <div class="alien-progress" aria-hidden="true"><div id="alien-progress-fill"></div></div>
+        <div class="alien-goal">Save the town • Reward €20</div>
+      </div>
+      <button id="btn-alien-exit" class="alien-exit-btn" type="button">✖ EXIT</button>
+    </section>
 
     <!-- MOBILE TOUCH CONTROLS -->
     <div id="touch-controls" class="hidden">
@@ -222,7 +233,46 @@
           <span class="btn-sub" id="pounce-sub">€1</span>
         </button>
       </div>
+      <button id="btn-alien-fire" class="alien-fire-btn hidden" type="button" aria-label="Hold to fire the machine gun">
+        <span class="alien-fire-icon" aria-hidden="true">🔫</span>
+        <span class="alien-fire-label">FIRE!</span>
+        <span class="alien-fire-sub">HOLD</span>
+      </button>
     </div>
+
+    <!-- v2.7.49: Kamil, the game admin, invites Nathaniel into
+         the special alien-town game after all ten Kamils. -->
+    <section id="admin-prompt" class="overlay admin-prompt hidden" role="dialog" aria-modal="true" aria-labelledby="admin-prompt-title">
+      <div class="card admin-card">
+        <div class="festive-ribbon">🕵️ GAME ADMIN KAMIL 👽</div>
+        <canvas id="admin-portrait" width="180" height="150" aria-hidden="true"></canvas>
+        <h2 class="modal-title" id="admin-prompt-title">A special game for you!</h2>
+        <p class="admin-question" id="admin-question"></p>
+        <div class="admin-actions">
+          <button id="btn-admin-yes" class="primary-btn admin-yes" type="button">YES! LET'S GO! 👽</button>
+          <button id="btn-admin-no" class="secondary-btn admin-no" type="button">NOT YET</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- v2.7.51: LEADERBOARD board by the sled hill (outside the
+         yard, east of the sled-run start flags). Approaching it
+         shows the pink LEADERBOARD button; tapping the board
+         itself works too. The small window carries the live
+         stats AND the credits with clickable links, so an
+         ENDLESS player sees them without ever reaching an
+         end-of-round screen. -->
+    <section id="leaderboard" class="overlay leaderboard hidden" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
+      <div class="card leaderboard-card">
+        <div class="festive-ribbon">🛷 SLED HILL • STATS 🏆</div>
+        <h2 class="modal-title leaderboard-title" id="leaderboard-title">🏆 LEADERBOARD</h2>
+        <div class="lb-stats" id="lb-stats"></div>
+        <p class="lb-credits">Developed by <strong>K.G. STUDIO</strong><br />
+          Distributed by <a href="https://easy-site.pl" target="_blank" rel="noopener">Easy-Site.pl</a><br />
+          feel free to contact us: <a href="mailto:kontakt@easy-site.pl">kontakt@easy-site.pl</a></p>
+        <button id="btn-leaderboard-close" class="primary-btn leaderboard-close" type="button">BACK TO GAME ▶</button>
+      </div>
+    </section>
 
     <!-- START SCREEN -->
     <section id="start-screen" class="overlay">
@@ -231,7 +281,7 @@
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="fs-icon-expand" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fs-icon-compress hidden" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="card start-card">
-        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.0.48 🇮🇪</div>
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.7.52 🇮🇪</div>
         <h1 class="game-title">
           <span class="title-top">NATHANIEL</span>
           <span class="title-sub">the Stalker</span>
@@ -412,13 +462,14 @@
     </section>
   </div>
 
-  <script src="assets/js/audio.js?v=2.0.48"></script>
-  <script src="assets/js/map.js?v=2.0.48"></script>
-  <script src="assets/js/characters.js?v=2.0.48"></script>
-  <script src="assets/js/minigames.js?v=2.0.48"></script>
-  <script src="assets/js/animals.js?v=2.0.48"></script>
-  <script src="assets/js/yard.js?v=2.0.48"></script>
-  <script src="assets/js/pets.js?v=2.0.48"></script>
-  <script src="assets/js/game.js?v=2.0.48"></script>
+  <script src="assets/js/audio.js?v=2.7.52"></script>
+  <script src="assets/js/map.js?v=2.7.52"></script>
+  <script src="assets/js/characters.js?v=2.7.52"></script>
+  <script src="assets/js/minigames.js?v=2.7.52"></script>
+  <script src="assets/js/animals.js?v=2.7.52"></script>
+  <script src="assets/js/yard.js?v=2.7.52"></script>
+  <script src="assets/js/pets.js?v=2.7.52"></script>
+  <script src="assets/js/alien.js?v=2.7.52"></script>
+  <script src="assets/js/game.js?v=2.7.52"></script>
 </body>
 </html>
