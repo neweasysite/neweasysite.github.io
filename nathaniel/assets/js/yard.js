@@ -11,6 +11,9 @@
   // the porch, nose-west in front of it, so the only way off the porch is
   // to the LEFT — north is blocked by the car, exactly like the real yard.
   const DOOR = { x: 730, y: 850 };
+  // v2.7.54: identical copy of map.js FRONT_DOOR — one single
+  // front door both sides, same width, wreath both sides.
+  const FRONT_DOOR = { slabW: 68, frameW: 82, matW: 68, wreathR: 11, single: true, wreath: true, knobSide: 'east' };
   const SPAWN = { x: 730, y: 804 };
   // v2.0.15: the porch has REAL walls/railings now (user test: "the porch
   // walls should be an obstacle, you can only leave to the left — right now
@@ -4219,7 +4222,7 @@
     }
     doorState() {
       const audi = SOLIDS[1];
-      return { door: { ...DOOR }, spawn: { ...SPAWN }, audi: { x: audi.x, y: audi.y, w: audi.w, h: audi.h },
+      return { door: { ...DOOR }, frontDoor: { ...FRONT_DOOR }, spawn: { ...SPAWN }, audi: { x: audi.x, y: audi.y, w: audi.w, h: audi.h },
         swordHome: { ...SWORD_HOME } };
     }
     // v2.0.15 QA: porch geometry + whether a body at (x,y) is on open floor
@@ -6121,18 +6124,32 @@
       }
     }
     _door(ctx, cx, top, t) {
-      // v2.0.7: the same oak door as inside: wooden frame cut into the wall, 2 panels, brass knob, doormat, warm porch lamp
-      ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - 31, top - 2, 62, 68);
-      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 25, top + 2, 50, 64);
+      // v2.7.54: THE same single front door as inside (map.js
+      // FRONT_DOOR): slab 68 wide in an 82 frame, two stacked
+      // panels, frosted glass in the top panel, Christmas wreath
+      // in the middle, brass knob on the east edge, 68-wide
+      // WELCOME mat. Only the facade band is taller out here.
+      const FD = FRONT_DOOR;
+      ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - FD.frameW / 2, top - 2, FD.frameW, 68);
+      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - FD.slabW / 2, top + 2, FD.slabW, 64);
       ctx.strokeStyle = '#5e3a1b'; ctx.lineWidth = 2;
-      ctx.strokeRect(cx - 19, top + 8, 38, 22); ctx.strokeRect(cx - 19, top + 35, 38, 24);
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - 24, top + 3, 4, 62);
-      ctx.fillStyle = '#b8892c'; ctx.fillRect(cx + 12, top + 28, 6, 14);
-      ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(cx + 15, top + 36, 3.8, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,214,130,' + (0.35 + 0.1 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.arc(cx + 46, top + 16, 17, 0, 7); ctx.fill();
-      ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(cx + 46, top + 16, 5, 0, 7); ctx.fill();
-      ctx.fillStyle = '#6e4326'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(cx - 27, top - 20, 54, 16, 4); else ctx.rect(cx - 27, top - 20, 54, 16); ctx.fill();
-      ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - 23, top - 17, 46, 10);
+      ctx.strokeRect(cx - 26, top + 8, 52, 24); ctx.strokeRect(cx - 26, top + 38, 52, 22);
+      ctx.fillStyle = 'rgba(190, 225, 255, 0.75)'; ctx.fillRect(cx - 20, top + 12, 40, 10);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - FD.slabW / 2 + 1, top + 3, FD.slabW - 2, 3);
+      // Christmas wreath in the middle — same as inside
+      ctx.strokeStyle = '#1f6b3a'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(cx, top + 34, FD.wreathR, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#d9383a';
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.4; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * FD.wreathR, top + 34 + Math.sin(a) * FD.wreathR, 2, 0, 7); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(cx, top + 46); ctx.lineTo(cx - 6, top + 40); ctx.lineTo(cx + 6, top + 40); ctx.closePath(); ctx.fill(); // bow
+      ctx.fillStyle = '#b8892c'; ctx.fillRect(cx + 24, top + 28, 5, 13);
+      ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(cx + 26.5, top + 34, 3.6, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8a6318'; ctx.lineWidth = 1; ctx.stroke();
+      // warm porch lamp east of the frame, clear of the east rail
+      ctx.fillStyle = 'rgba(255,214,130,' + (0.35 + 0.1 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.arc(cx + 54, top + 16, 17, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(cx + 54, top + 16, 5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#6e4326'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(cx - FD.matW / 2, top - 20, FD.matW, 16, 4); else ctx.rect(cx - FD.matW / 2, top - 20, FD.matW, 16); ctx.fill();
+      ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - FD.matW / 2 + 4, top - 17, FD.matW - 8, 10);
       ctx.fillStyle = '#e6c27a'; ctx.font = '900 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('WELCOME', cx, top - 10);
     }
     _pine(ctx, x, y) {

@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcf4a' stroke='%239e5d00' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='34' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%234d2c00'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
-  <link rel="preload" as="image" href="assets/poster.jpg?v=2.7.52" fetchpriority="high" />
-  <link rel="stylesheet" href="assets/style.css?v=2.7.52" />
+  <link rel="preload" as="image" href="assets/poster.jpg?v=2.7.55" fetchpriority="high" />
+  <link rel="stylesheet" href="assets/style.css?v=2.7.55" />
   <style>
     /* v2.0.31 critical preloader paint: correct first frame even
        before style.css arrives (full rules live in style.css) */
@@ -38,8 +38,8 @@
          the page is actually visible, so a background preload can
          never burn through it unseen. -->
     <div id="preloader" role="dialog" aria-modal="true" aria-label="Loading" data-phase="bar">
-      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.7.52" alt="" aria-hidden="true" />
-      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.7.52" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
+      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.7.55" alt="" aria-hidden="true" />
+      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.7.55" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
       <div class="pre-load-box" id="pre-load-box">
         <div class="pre-bar"><div class="pre-fill" id="pre-fill"></div></div>
         <div class="pre-pct" id="pre-pct">Loading… 0%</div>
@@ -196,7 +196,12 @@
       <div class="alien-hud-left">
         <div class="alien-pill alien-kills-pill"><span aria-hidden="true">👽</span><span id="alien-kills">0 / 40</span></div>
         <div class="alien-progress" aria-hidden="true"><div id="alien-progress-fill"></div></div>
-        <div class="alien-goal">Save the town • Reward €20</div>
+        <div class="alien-health-row">
+          <span class="alien-health-icon" aria-hidden="true">❤️</span>
+          <div class="alien-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="alien-health-meter"><div id="alien-health-fill"></div></div>
+          <span id="alien-health-num">100</span>
+        </div>
+        <div class="alien-goal" id="alien-goal">Save the town • Reward €20</div>
       </div>
       <button id="btn-alien-exit" class="alien-exit-btn" type="button">✖ EXIT</button>
     </section>
@@ -281,7 +286,7 @@
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="fs-icon-expand" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fs-icon-compress hidden" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="card start-card">
-        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.7.52 🇮🇪</div>
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.7.55 🇮🇪</div>
         <h1 class="game-title">
           <span class="title-top">NATHANIEL</span>
           <span class="title-sub">the Stalker</span>
@@ -462,14 +467,14 @@
     </section>
   </div>
 
-  <script src="assets/js/audio.js?v=2.7.52"></script>
-  <script src="assets/js/map.js?v=2.7.52"></script>
-  <script src="assets/js/characters.js?v=2.7.52"></script>
-  <script src="assets/js/minigames.js?v=2.7.52"></script>
-  <script src="assets/js/animals.js?v=2.7.52"></script>
-  <script src="assets/js/yard.js?v=2.7.52"></script>
-  <script src="assets/js/pets.js?v=2.7.52"></script>
-  <script src="assets/js/alien.js?v=2.7.52"></script>
-  <script src="assets/js/game.js?v=2.7.52"></script>
+  <script src="assets/js/audio.js?v=2.7.55"></script>
+  <script src="assets/js/map.js?v=2.7.55"></script>
+  <script src="assets/js/characters.js?v=2.7.55"></script>
+  <script src="assets/js/minigames.js?v=2.7.55"></script>
+  <script src="assets/js/animals.js?v=2.7.55"></script>
+  <script src="assets/js/yard.js?v=2.7.55"></script>
+  <script src="assets/js/pets.js?v=2.7.55"></script>
+  <script src="assets/js/alien.js?v=2.7.55"></script>
+  <script src="assets/js/game.js?v=2.7.55"></script>
 </body>
 </html>

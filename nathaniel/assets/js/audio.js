@@ -10,7 +10,10 @@
     nath_boo_babci: { src: 'assets/audio/nath_boo_babci.mp3?v=2.0.50', text: 'BOO! Babci, give me one euro!', pitch: 1.38, rate: 1.06 },
     nath_babci:      { src: 'assets/audio/nath_babci.mp3?v=2.0.50',      text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
     nath_babci_euro: { src: 'assets/audio/nath_babci_euro.mp3?v=2.0.50', text: 'Babci! Give me one euro!', pitch: 1.35, rate: 1.05 },
-    nath_audi:    { src: 'assets/audio/nath_audi.mp3?v=2.0.7',    text: 'Oh, Audi! Cioci is rich!', pitch: 1.35, rate: 1.05 },
+    // v2.7.53: same recorded clip, 0.45 s of silence spliced into the
+    // gap after "Audi!" — "Oh, Audi! … Cioci is rich!" with a short
+    // pause instead of one stream (gap 0.10 s -> 0.55 s, voice intact)
+    nath_audi:    { src: 'assets/audio/nath_audi.mp3?v=2.7.53',    text: 'Oh, Audi! Cioci is rich!', pitch: 1.35, rate: 1.05 },
     nath_cioci_euro: { src: 'assets/audio/nath_cioci_euro.mp3?v=2.0.7', text: 'Cioci! Give me one euro!', pitch: 1.35, rate: 1.05 },
     nath_gotcha:  { src: 'assets/audio/nath_gotcha.mp3?v=2.0.50',  text: 'Gotcha!', pitch: 1.4, rate: 1.1 },
     nath_sneaky:  { src: 'assets/audio/nath_sneaky.mp3?v=2.0.50',  text: 'Sneaky time!', pitch: 1.3, rate: 1.0 },
@@ -42,6 +45,10 @@
     kamil_ufo_invite: { src: 'assets/audio/kamil_ufo_invite.mp3?v=2.7.50', text: 'Nathaniel, you found all ten of me! I made a special game just for you. Aliens are invading a little town, and only you can save it. Do you want to go there now?', pitch: 0.92, rate: 0.98 },
     kamil_ufo_invite_short: { src: 'assets/audio/kamil_ufo_invite_short.mp3?v=2.7.50', text: 'Ready for my special alien game, Nathaniel? Shall we go now?', pitch: 0.92, rate: 0.98 },
     kamil_ufo_reward: { src: 'assets/audio/kamil_ufo_reward.mp3?v=2.7.50', text: 'You saved the town, Nathaniel! Here are twenty euros!', pitch: 0.92, rate: 0.98 },
+    // v2.7.54: repeat victories pay nothing — Kamil says this in
+    // exactly the same voice (local Piper en_US-ryan-high, trimmed,
+    // ~-17 LUFS, same settings as the three lines above).
+    kamil_ufo_again: { src: 'assets/audio/kamil_ufo_again.mp3?v=2.7.54', text: 'You defeated the aliens again, Nathaniel! Amazing!', pitch: 0.92, rate: 0.98 },
     // v2.0.50: every Nathaniel line naming Babci re-recorded so he
     // says it the Polish way ("babci", fed to the synthesizer as
     // "Bop-chee" — plain "Babci" came out as "babcia"); bubble and

@@ -1358,38 +1358,118 @@
   // v2.0.14: front door in the TOP wall, LEFT of centre (x:600, in the
   // kitchen's north wall where the fridge used to stand; the kitchen<->
   // hallway partition is restored). Opens north into the yard.
+  // v2.7.53: the yard porch itself, copied 1:1 north of the door so it
+  // is already there behind the door from inside (user test: "I walk up
+  // to the door, behind it is snow, and then suddenly a porch — that's
+  // crap"). Same geometry as yard.js relative to its door (730,850):
+  // deck 148x84, north + east balustrades, two west stubs with the one
+  // west opening, threshold, footprints, gate posts, lantern, arrow.
+  // Pure scenery from indoors — nobody walks onto it here; stepping
+  // out still switches to the yard exactly as before, where the same
+  // porch is real floor with the same rails.
+  const HOUSE_PORCH = {
+    deck: { x: 526, y: -84, w: 148, h: 84 },
+    rails: [
+      { x: 520, y: -92, w: 160, h: 12, side: 'north' },
+      { x: 666, y: -92, w: 14, h: 92, side: 'east' },
+      { x: 518, y: -84, w: 14, h: 10, side: 'west-stub-north' },
+      { x: 518, y: -10, w: 14, h: 10, side: 'west-stub-south' },
+    ],
+    opening: { x: 518, y: -74, w: 14, h: 64 },
+    door: { x: 600, y: 0 },
+  };
+  function drawHousePorch(ctx, time) {
+    const cx = HOUSE_PORCH.door.x;
+    const { deck } = HOUSE_PORCH;
+    // deck planks, same wood as the yard porch
+    ctx.fillStyle = '#c8a070'; ctx.fillRect(deck.x, deck.y, deck.w, deck.h);
+    ctx.strokeStyle = 'rgba(90,60,30,0.35)'; ctx.lineWidth = 1.5;
+    for (let ix = deck.x + 16; ix < deck.x + deck.w; ix += 16) {
+      ctx.beginPath(); ctx.moveTo(ix, deck.y); ctx.lineTo(ix, deck.y + deck.h); ctx.stroke();
+    }
+    // balustrades drawn exactly on the yard PORCH_RAILS rects
+    const rail = (rx, ry, rw, rh, vertical) => {
+      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(rx, ry, rw, rh);
+      ctx.fillStyle = '#6e4326';
+      if (vertical) { for (let by = ry + 4; by < ry + rh - 2; by += 9) ctx.fillRect(rx + 2, by, rw - 4, 3); }
+      else { for (let bx = rx + 4; bx < rx + rw - 2; bx += 9) ctx.fillRect(bx, ry + 2, 3, rh - 4); }
+      ctx.fillStyle = '#fff'; // snow sitting on the rail
+      if (vertical) ctx.fillRect(rx - 1, ry, 4, rh); else ctx.fillRect(rx, ry - 2, rw, 4);
+    };
+    for (const r of HOUSE_PORCH.rails) rail(r.x, r.y, r.w, r.h, r.h > r.w);
+    // the west opening: warm light spilling out, pale threshold,
+    // footprints leading away to the left — as on the yard
+    const og = ctx.createLinearGradient(cx - 82, 0, cx - 170, 0);
+    og.addColorStop(0, 'rgba(255,214,130,0.5)'); og.addColorStop(1, 'rgba(255,214,130,0)');
+    ctx.fillStyle = og; ctx.fillRect(cx - 170, -70, 88, 56);
+    ctx.fillStyle = '#e8cf9e'; ctx.fillRect(cx - 88, -74, 22, 64); // threshold
+    ctx.strokeStyle = 'rgba(90,60,30,0.5)'; ctx.lineWidth = 1.5;
+    for (let ty = -64; ty < -10; ty += 11) {
+      ctx.beginPath(); ctx.moveTo(cx - 87, ty); ctx.lineTo(cx - 67, ty); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(120,140,170,0.45)';
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(cx - 106 - i * 22, -50 + (i % 2) * 14, 5, 3, 0, 0, 7); ctx.fill(); }
+    // gate posts with snowy caps
+    for (const [postX, postY] of [[cx - 82, -94], [cx + 66, -94], [cx - 84, -88], [cx - 84, -12], [cx + 66, -14]]) {
+      ctx.fillStyle = '#5e3a1b'; ctx.fillRect(postX, postY, 14, 14);
+      ctx.fillStyle = '#fff'; ctx.fillRect(postX - 1, postY - 3, 16, 4);
+    }
+    // lantern on the north gate post
+    ctx.fillStyle = 'rgba(255,214,130,' + (0.4 + 0.12 * Math.sin(time * 3)) + ')';
+    ctx.beginPath(); ctx.arc(cx - 77, -98, 16, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3a2a18'; ctx.fillRect(cx - 82, -106, 10, 13);
+    ctx.fillStyle = '#ffd98a'; ctx.fillRect(cx - 80, -103, 6, 7);
+    // WELCOME mat on the deck in front of the door, as in the yard
+    ctx.fillStyle = '#6e4326'; drawRoundedRect(ctx, cx - 27, -20, 54, 16, 4); ctx.fill();
+    ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - 23, -17, 46, 10);
+    ctx.fillStyle = '#e6c27a'; ctx.font = '900 7px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('WELCOME', cx, -12);
+    // off the porch to the left, same painted arrow as the yard
+    ctx.fillStyle = 'rgba(90,60,30,0.8)'; ctx.font = '900 20px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('⬅', cx, -60);
+  }
+  // v2.7.54: the one front-door spec both sides draw from
+  // (yard.js keeps an identical copy — QA asserts they match).
+  const FRONT_DOOR = { slabW: 68, frameW: 82, matW: 68, wreathR: 11, single: true, wreath: true, knobSide: 'east' };
+  function drawFrontDoorWreath(ctx, cx, cy) {
+    ctx.strokeStyle = '#1f6b3a'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(cx, cy, FRONT_DOOR.wreathR, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#d9383a';
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.4; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * FRONT_DOOR.wreathR, cy + Math.sin(a) * FRONT_DOOR.wreathR, 2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(cx, cy + 12); ctx.lineTo(cx - 6, cy + 6); ctx.lineTo(cx + 6, cy + 6); ctx.closePath(); ctx.fill(); // bow
+  }
   function drawExteriorDoor(ctx, time, near) {
     const cx = 600;
     ctx.save();
+    // v2.7.53: the porch behind the door first, then the door itself
+    drawHousePorch(ctx, time);
     // warm porch-light glow spilling south into the foyer
     const g = ctx.createRadialGradient(cx, 42, 6, cx, 42, 105);
     g.addColorStop(0, 'rgba(255, 214, 130, 0.35)'); g.addColorStop(1, 'rgba(255, 214, 130, 0)');
     ctx.fillStyle = g; ctx.fillRect(cx - 105, 0, 210, 140);
-    // snowy outside step + stone threshold north of the wall
-    ctx.fillStyle = '#f3f7fc'; ctx.fillRect(cx - 56, -30, 112, 30);
-    ctx.fillStyle = '#dcebf7'; ctx.fillRect(cx - 56, -30, 112, 6);
-    ctx.fillStyle = '#cdbb9a'; ctx.fillRect(cx - 50, -6, 100, 8);
-    // door frame set into the north wall band
-    ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - 50, -4, 100, 50);
-    // oak slab with two panels + frosted glass strip
-    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 43, 1, 86, 40);
+    // v2.7.54: ONE front door, the same from both sides (user test:
+    // "inside there are double doors, outside a single door, the
+    // wreath only inside — decide and unify, width included").
+    // Decided: a single oak door, slab 68 wide in an 82 frame,
+    // two stacked panels, frosted glass in the top panel, the
+    // Christmas wreath in the middle and the brass knob on the
+    // east edge — drawn identically in yard.js _door, only the
+    // wall band it sits in is taller out there.
+    const FD = FRONT_DOOR;
+    ctx.fillStyle = '#4a2a15'; ctx.fillRect(cx - FD.frameW / 2, -4, FD.frameW, 50);
+    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - FD.slabW / 2, 1, FD.slabW, 40);
     ctx.strokeStyle = '#5e3a1b'; ctx.lineWidth = 2;
-    ctx.strokeRect(cx - 37, 6, 32, 30); ctx.strokeRect(cx + 5, 6, 32, 30);
-    ctx.fillStyle = 'rgba(190, 225, 255, 0.75)'; ctx.fillRect(cx - 33, 10, 24, 10); ctx.fillRect(cx + 9, 10, 24, 10);
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - 42, 2, 86, 3);
-    // Christmas wreath in the middle of the door
-    ctx.strokeStyle = '#1f6b3a'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.arc(cx, 21, 10, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#d9383a';
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.4; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 10, 21 + Math.sin(a) * 10, 2, 0, Math.PI * 2); ctx.fill(); }
-    ctx.beginPath(); ctx.moveTo(cx, 33); ctx.lineTo(cx - 6, 27); ctx.lineTo(cx + 6, 27); ctx.closePath(); ctx.fill(); // bow
-    // brass knob + plate (east side)
-    ctx.fillStyle = '#b8892c'; ctx.fillRect(cx + 33, 15, 5, 13);
-    ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(cx + 35, 21, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeRect(cx - 26, 6, 52, 14); ctx.strokeRect(cx - 26, 24, 52, 12);
+    ctx.fillStyle = 'rgba(190, 225, 255, 0.75)'; ctx.fillRect(cx - 20, 9, 40, 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - FD.slabW / 2 + 1, 2, FD.slabW - 2, 3);
+    drawFrontDoorWreath(ctx, cx, 21);
+    // brass knob + plate (east side, same edge as outside)
+    ctx.fillStyle = '#b8892c'; ctx.fillRect(cx + 24, 15, 5, 13);
+    ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(cx + 26.5, 21, 3.6, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#8a6318'; ctx.lineWidth = 1; ctx.stroke();
-    // doormat inside, below the door
-    ctx.fillStyle = '#6e4326'; drawRoundedRect(ctx, cx - 42, 50, 84, 32, 5); ctx.fill();
-    ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 2; drawRoundedRect(ctx, cx - 37, 54, 74, 24, 4); ctx.stroke();
+    // doormat inside, below the door — same 68 width as outside
+    ctx.fillStyle = '#6e4326'; drawRoundedRect(ctx, cx - FD.matW / 2, 50, FD.matW, 32, 5); ctx.fill();
+    ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 2; drawRoundedRect(ctx, cx - FD.matW / 2 + 5, 54, FD.matW - 10, 24, 4); ctx.stroke();
     ctx.fillStyle = '#e6c27a'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('WELCOME', cx, 66);
     // snowy boots waiting beside the door
@@ -1407,6 +1487,8 @@
 
   global.GameMap = {
     drawExteriorDoor,
+    HOUSE_PORCH, // v2.7.53 QA: indoor porch copy geometry
+    FRONT_DOOR, // v2.7.54 QA: unified front-door spec
     treeLightsOff: false,
     studyLampOff: false,
     WORLD_W,

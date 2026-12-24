@@ -1,12 +1,25 @@
 // Kamil's special game (v2.7.49, tuned in v2.7.50): a real little winter town —
 // streets, houses, gardens, people, cars — invaded by UFOs.
-// Nathaniel, a machine gun, 40 aliens, €20. Separate world,
+// Nathaniel, a machine gun, 40 aliens, €20 the first time only.
+// v2.7.54: a health bar that drains slowly under alien zaps (he
+// CAN lose), every next victory needs 20 more aliens (40, 60,
+// 80...), and repeat victories pay no euros — Kamil just says
+// he defeated the aliens again, so there is no farming.
 // separate controls; the Christmas game waits exactly as left.
+// v2.7.55 audit: moving cars are solid for EVERYONE (aliens and
+// civilians used to walk under them, spawns could land inside
+// one, bullets flew through); big aliens shove parked cars
+// around; traffic brakes smoothly for people, parked cars and
+// each other and can never overlap any of them; a UFO sometimes
+// abducts a driving car into space and later parachutes it
+// back; five people are trapped at building doors — stand by a
+// glowing door to rescue them (+15 health, no euros to farm).
 (function (global) {
   'use strict';
 
   const W = 3120, H = 2140;
-  const GOAL = 40, REWARD = 20, TOTAL_TO_SPAWN = 60;
+  const BASE_GOAL = 40, GOAL_STEP = 20, REWARD = 20;
+  const MAX_HEALTH = 100, ZAP_DAMAGE = 4; // slow drain: 25 zaps to fall
   const V_ROADS = [480, 1200, 1920, 2640];
   const H_ROADS = [420, 1040, 1660];
   const ROAD_W = 190, ROAD_H = 180;
@@ -186,14 +199,25 @@
       this.audio = audio;
       this.active = false;
       this.town = buildTown();
-      this.onReward = null;   // +€20 exactly once, at the 40th alien
-      this.onFinished = null; // celebration over -> back to Kamil
+      this.onVictory = null;  // {first, reward, goal, wins} at the last alien
+      this.onDefeat = null;   // health hit zero
+      this.onKill = null;     // every alien beaten (lifetime total)
+      this.onFinished = null; // celebration/defeat over -> back to Kamil
+      this.wins = 0;          // completed invasions, set from the save
       this.reset();
     }
+    goalForWins(wins) { return BASE_GOAL + GOAL_STEP * Math.max(0, wins | 0); }
     reset() {
       this.started = false;
       this.completed = false;
-      this.rewarded = false;
+      this.defeated = false;
+      this.defeatT = 0;
+      this.hurtT = 0;
+      this.health = MAX_HEALTH;
+      this.maxHealth = MAX_HEALTH;
+      this.goal = this.goalForWins(this.wins);
+      this.totalToSpawn = this.goal + 20; // spare aliens in reserve
+      this.rewarded = this.wins > 0; // €20 already claimed on win #1
       this.time = 0;
       this.kills = 0;
       this.spawned = 0;
@@ -209,11 +233,50 @@
       this.particles = [];
       this.texts = [];
       this.ufos = [];
+      this.abductT = 18; // first car abduction ~18 s in (if in sight)
+      this.abductions = 0;
+      this.pushes = 0;
+      // v2.7.55: parked cars are live objects now — big aliens
+      // shove them around the town (home = where they started).
+      this.parkedCars = this.town.parkedCars.map((c) => ({
+        ...c, homeX: c.x, homeY: c.y, pushT: 0, wobble: 0, honkCd: 0, textCd: 0,
+      }));
       this.fireCd = 0;
       this.muzzleT = 0;
       this.lastShotAt = -9;
       this.shotsFired = 0;
       this.hits = 0;
+      // moving traffic: loops around four blocks, right-hand lanes
+      this.cars = [
+        { x0: V_ROADS[0] + 30, y0: H_ROADS[0] - 28, x1: V_ROADS[1] - 30, y1: H_ROADS[1] + 28, s: 0, speed: 118, col: '#d9383a', honkCd: 0 },
+        { x0: V_ROADS[1] + 30, y0: H_ROADS[1] - 28, x1: V_ROADS[2] - 30, y1: H_ROADS[2] + 28, s: 900, speed: 104, col: '#2e5fa3', honkCd: 0 },
+        { x0: V_ROADS[2] + 30, y0: H_ROADS[0] - 28, x1: V_ROADS[3] - 30, y1: H_ROADS[1] + 28, s: 500, speed: 126, col: '#f2c94c', honkCd: 0 },
+        { x0: V_ROADS[0] + 30, y0: H_ROADS[1] - 28, x1: V_ROADS[1] - 30, y1: H_ROADS[2] + 28, s: 1500, speed: 98, col: '#27ae60', honkCd: 0 },
+        { x0: V_ROADS[1] + 30, y0: H_ROADS[0] - 28, x1: V_ROADS[2] - 30, y1: H_ROADS[1] + 28, s: 1900, speed: 112, col: '#e6e0d4', honkCd: 0 },
+      ];
+      for (const car of this.cars) {
+        car.state = 'drive'; car.cur = car.speed; car.stoppedT = 0;
+        car.liftH = 0; car.spin = 0; car.returnT = 0; car.reverseT = 0; car.bounceT = 0;
+      }
+      for (const car of this.cars) this._placeCar(car);
+      // v2.7.55: five trapped people at building doors. Stand on
+      // the glowing ring to let them out (+15 health each).
+      this.rescues = this.town.specials.map((sp, i) => {
+        const doorX = sp.x + sp.w / 2, doorY = sp.y + sp.h;
+        let stand = { x: doorX, y: doorY + 40 };
+        for (const [ox, oy] of [[0, 40], [96, 40], [-96, 40], [0, 78], [120, 70], [-120, 70]]) {
+          if (this.free(doorX + ox, doorY + oy, 16)) { stand = { x: doorX + ox, y: doorY + oy }; break; }
+        }
+        return {
+          id: sp.kind, label: sp.label, x: doorX, y: doorY,
+          sx: stand.x, sy: stand.y, state: 'trapped', progress: 0,
+          guardSpawned: false, kid: sp.kind === 'school' || i === 3,
+          pal: CIVILIAN_PALETTES[(i * 3 + 1) % CIVILIAN_PALETTES.length],
+          r: sp.kind === 'school' ? 11 : 14, seed: 40 + i,
+        };
+      });
+      this.rescued = 0;
+      this.rescuees = [];
       this.civilians = [];
       const spots = [];
       for (const x of V_ROADS) for (const y of H_ROADS) spots.push({ x: x + 130, y: y + 120 });
@@ -229,28 +292,21 @@
           bubble: '', bubbleT: 0, panicT: 0, seed: i,
         });
         const c = this.civilians[i];
-        if (!this.free(c.x, c.y, c.r)) { c.x = SPAWN.x + (i % 7 - 3) * 90; c.y = SPAWN.y + 150 + Math.floor(i / 7) * 70; }
+        if (!this._solidFree(c.x, c.y, c.r)) { c.x = SPAWN.x + (i % 7 - 3) * 90; c.y = SPAWN.y + 150 + Math.floor(i / 7) * 70; }
         c.tx = c.x; c.ty = c.y;
       }
-      // moving traffic: loops around four blocks, right-hand lanes
-      this.cars = [
-        { x0: V_ROADS[0] + 30, y0: H_ROADS[0] - 28, x1: V_ROADS[1] - 30, y1: H_ROADS[1] + 28, s: 0, speed: 118, col: '#d9383a', honkCd: 0 },
-        { x0: V_ROADS[1] + 30, y0: H_ROADS[1] - 28, x1: V_ROADS[2] - 30, y1: H_ROADS[2] + 28, s: 900, speed: 104, col: '#2e5fa3', honkCd: 0 },
-        { x0: V_ROADS[2] + 30, y0: H_ROADS[0] - 28, x1: V_ROADS[3] - 30, y1: H_ROADS[1] + 28, s: 500, speed: 126, col: '#f2c94c', honkCd: 0 },
-        { x0: V_ROADS[0] + 30, y0: H_ROADS[1] - 28, x1: V_ROADS[1] - 30, y1: H_ROADS[2] + 28, s: 1500, speed: 98, col: '#27ae60', honkCd: 0 },
-        { x0: V_ROADS[1] + 30, y0: H_ROADS[0] - 28, x1: V_ROADS[2] - 30, y1: H_ROADS[1] + 28, s: 1900, speed: 112, col: '#e6e0d4', honkCd: 0 },
-      ];
-      for (const car of this.cars) this._placeCar(car);
       this.flakes = Array.from({ length: 70 }, (_, i) => ({
         x: hash01(i * 3.1) * W, y: hash01(i * 7.9) * H,
         v: 26 + hash01(i * 5.5) * 36, r: 1 + hash01(i * 9.3) * 2.2, ph: hash01(i * 4.4) * TAU,
       }));
     }
     enter() {
-      if (this.completed || !this.started) this.reset();
+      if (this.completed || this.defeated || !this.started) this.reset();
       this.active = true;
       this.started = true;
       this.bannerT = this.kills > 0 ? 0 : 4.2;
+      if (this.kills === 0 && this.rescued < this.rescues.length)
+        this.texts.push({ x: this.p.x, y: this.p.y - 64, t: '🆘 Rescue people at glowing doors!', c: '#ffd6e8', life: 3.4, maxLife: 3.4 });
       this.cam.x = this.p.x; this.cam.y = this.p.y;
     }
     exit() { this.active = false; }
@@ -267,7 +323,7 @@
       for (const s of t.specials) if (this._rectHit(x, y, r, s)) return false;
       for (const f of t.fences) if (f.w > 0 && this._rectHit(x, y, r, f)) return false;
       for (const tr of t.trees) if (Math.hypot(x - tr.x, y - tr.y) < tr.r + r) return false;
-      for (const c of t.parkedCars) {
+      for (const c of (this.parkedCars || t.parkedCars)) {
         if (this._rectHit(x, y, r, { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h })) return false;
       }
       if (Math.hypot(x - 1560, y - 838) < 52 + r) return false; // park fountain
@@ -278,34 +334,114 @@
       const d = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(d / 16));
       for (let i = 1; i < n; i++) {
         const t = i / n;
-        if (!this.free(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 3)) return false;
+        if (!this._solidFree(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 3)) return false;
       }
       return true;
     }
-    // v2.7.51: moving cars are solid for Nathaniel — he used to
-    // phase straight through the traffic. The collision box is the
-    // drawn 100x46 body, turned with the car (traffic only ever
-    // drives axis-aligned around its block, so the box is exact).
-    // Only the player collides: aliens, civilians, bullets and
-    // line-of-sight keep their old rules, so nothing else in the
-    // town changes behaviour.
+    // v2.7.51: moving cars are solid for Nathaniel. v2.7.55 audit:
+    // they are solid for EVERYONE now — aliens and civilians used
+    // to walk straight under the traffic, UFO drops could land
+    // inside a car and bullets flew through bodies. The collision
+    // box is the drawn 100x46 body, turned with the car (traffic
+    // only ever drives axis-aligned around its block, so the box
+    // is exact). A car being abducted / parachuting high above
+    // the street is not solid; it becomes solid again as it lands.
     _carRect(car) {
       const vertical = Math.abs(Math.sin(car.ang)) > 0.5;
       const w = vertical ? 46 : 100, h = vertical ? 100 : 46;
       return { x: car.x - w / 2, y: car.y - h / 2, w, h };
     }
+    _carSolid(car) {
+      return car.state === 'drive' || car.state === 'reverse' ||
+        (car.state === 'parachute' && car.liftH < 42);
+    }
     _carHitAt(x, y, r) {
       for (const car of this.cars || []) {
+        if (!this._carSolid(car)) continue;
         if (Math.abs(x - car.x) > 90 || Math.abs(y - car.y) > 90) continue;
         if (this._rectHit(x, y, r, this._carRect(car))) return car;
       }
       return null;
+    }
+    _parkedHitAt(x, y, r) {
+      for (const c of this.parkedCars || []) {
+        if (Math.abs(x - c.x) > 90 || Math.abs(y - c.y) > 90) continue;
+        if (this._rectHit(x, y, r, { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h })) return c;
+      }
+      return null;
+    }
+    _rectsOverlap(a, b, pad) {
+      pad = pad || 0;
+      return a.x - pad < b.x + b.w && b.x - pad < a.x + a.w &&
+        a.y - pad < b.y + b.h && b.y - pad < a.y + a.h;
+    }
+    // May a parked-car body sit at this rect? Never inside a
+    // building/fence/tree, never on a person/alien/Nathaniel,
+    // never overlapping another car, never sealing a rescue door.
+    _parkedRectFree(rect, self, pusher) {
+      if (rect.x < 30 || rect.y < 30 || rect.x + rect.w > W - 30 || rect.y + rect.h > H - 30) return false;
+      const t = this.town;
+      for (const h of t.houses) if (this._rectsOverlap(rect, h, 2)) return false;
+      for (const sp of t.specials) if (this._rectsOverlap(rect, sp, 2)) return false;
+      for (const f of t.fences) if (f.w > 0 && this._rectsOverlap(rect, f, 1)) return false;
+      for (const tr of t.trees)
+        if (this._rectHit(tr.x, tr.y, tr.r + 2, rect)) return false;
+      if (this._rectHit(1560, 838, 54, rect)) return false;
+      if (this._rectHit(1405, 815, 26, rect)) return false;
+      for (const c of this.parkedCars || [])
+        if (c !== self && this._rectsOverlap(rect, { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h }, 3)) return false;
+      for (const car of this.cars || [])
+        if (this._carSolid(car) && this._rectsOverlap(rect, this._carRect(car), 3)) return false;
+      const ents = [this.p, ...(this.aliens || []), ...(this.civilians || []), ...(this.rescuees || [])];
+      for (const e of ents) {
+        if (!e || e === pusher) continue;
+        if (this._rectHit(e.x, e.y, (e.r || 14) - 2, rect)) return false;
+      }
+      for (const r of this.rescues || [])
+        if (r.state === 'trapped' && this._rectHit(r.sx, r.sy, 36, rect)) return false;
+      return true;
+    }
+    // v2.7.55: a big alien walking into a parked car SHOVES it
+    // (axis-snapped slide, snow spray, wobble, the odd honk)
+    // instead of phasing under it. The car stops dead against
+    // walls, people and other cars — it can block a lane and
+    // cause a honking traffic jam, which is the joke.
+    _tryPushParked(ent, dx, dy) {
+      if (ent.typeIdx === undefined) return false; // aliens only
+      const car = this._parkedHitAt(ent.x + dx, ent.y + dy, ent.r) ||
+        this._parkedHitAt(ent.x + dx * 2.2, ent.y + dy * 2.2, ent.r);
+      if (!car) return false;
+      const horiz = Math.abs(dx) >= Math.abs(dy);
+      const step = Math.min(Math.abs(horiz ? dx : dy) * 0.46, 3.2);
+      if (step < 0.05) return false;
+      const nx = car.x + (horiz ? Math.sign(dx) * step : 0);
+      const ny = car.y + (horiz ? 0 : Math.sign(dy) * step);
+      if (Math.hypot(nx - car.homeX, ny - car.homeY) > 175) return false;
+      const rect = { x: nx - car.w / 2, y: ny - car.h / 2, w: car.w, h: car.h };
+      if (!this._parkedRectFree(rect, car, ent)) {
+        car.wobble = Math.min(1, (car.wobble || 0) + 0.3);
+        return false;
+      }
+      car.x = nx; car.y = ny;
+      car.pushT = 0.3; car.wobble = Math.min(1, (car.wobble || 0) + 0.55);
+      this.pushes++;
+      if (Math.random() < 0.35)
+        this.particles.push({ x: car.x + (Math.random() - 0.5) * car.w, y: car.y + car.h / 2 - 4,
+          vx: (Math.random() - 0.5) * 60, vy: -26 - Math.random() * 40,
+          life: 0.5, maxLife: 0.5, c: '#ffffff', size: 2.6, grav: 260 });
+      if (car.textCd <= 0) {
+        car.textCd = 5;
+        this.texts.push({ x: car.x, y: car.y - 44, t: '💪 PUSH! 🚗', c: '#ffe680', life: 0.9, maxLife: 0.9 });
+        if (this.audio && this.audio.sfxCoin) this.audio.sfxCoin(false);
+      }
+      return true;
     }
     // How deep a point sits inside a car body (expanded by r):
     // 0 outside, otherwise the distance to the nearest way out.
     _carPenetration(x, y, r) {
       let depth = 0;
       for (const car of this.cars || []) {
+        if (!this._carSolid(car)) continue;
         const b = this._carRect(car);
         const ex0 = b.x - r, ex1 = b.x + b.w + r;
         const ey0 = b.y - r, ey1 = b.y + b.h + r;
@@ -314,16 +450,16 @@
       }
       return depth;
     }
-    _freePlayer(x, y, r) {
+    _solidFree(x, y, r) {
       return this.free(x, y, r) && !this._carHitAt(x, y, r);
     }
+    _freePlayer(x, y, r) { return this._solidFree(x, y, r); }
     // A car turning a corner sweeps its body sideways in one frame
     // and can land on Nathaniel standing at the kerb; a restored
     // save can also put him where a car now is. Either way he is
     // pushed out to the nearest side of the body — never left
     // inside it, never teleported across the street.
-    _resolveCarOverlap() {
-      const p = this.p;
+    _resolveCarOverlapEnt(p) {
       if (!p || !this._carHitAt(p.x, p.y, p.r)) return false;
       const car = this._carHitAt(p.x, p.y, p.r);
       const b = this._carRect(car);
@@ -332,29 +468,25 @@
         { x: p.x, y: b.y - p.r - 1 }, { x: p.x, y: b.y + b.h + p.r + 1 },
       ].sort((a, c) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(c.x - p.x, c.y - p.y));
       for (const c of candidates) {
-        if (this._freePlayer(c.x, c.y, p.r)) { p.x = c.x; p.y = c.y; return true; }
+        if (this._solidFree(c.x, c.y, p.r)) { p.x = c.x; p.y = c.y; return true; }
       }
-      // every side is walled in (should not happen on a street):
-      // take the nearest side anyway, the escape rule in _move
-      // then walks him out instead of trapping him in the body.
       p.x = candidates[0].x; p.y = candidates[0].y;
       return true;
     }
+    _resolveCarOverlap() { return this._resolveCarOverlapEnt(this.p); }
     _move(ent, dx, dy) {
-      if (ent === this.p) {
-        // axis-separated slide along the car body, like every
-        // other wall; if he somehow starts inside a car, a step
-        // that brings him closer to the outside is always allowed
-        // so he can never be wedged in the body.
-        const step = (nx, ny) => this._freePlayer(nx, ny, ent.r) ||
-          (this.free(nx, ny, ent.r) &&
-            this._carPenetration(nx, ny, ent.r) < this._carPenetration(ent.x, ent.y, ent.r));
-        if (step(ent.x + dx, ent.y)) ent.x += dx;
-        if (step(ent.x, ent.y + dy)) ent.y += dy;
-        return;
-      }
-      if (this.free(ent.x + dx, ent.y, ent.r)) ent.x += dx;
-      if (this.free(ent.x, ent.y + dy, ent.r)) ent.y += dy;
+      // v2.7.55: one solid world for player, aliens, civilians
+      // and rescuees — axis-separated slide along every body;
+      // an alien whose step is blocked by a parked car shoves
+      // it instead. Starting inside a moving car (corner sweep,
+      // restored save) always allows a step toward the outside.
+      const step = (nx, ny) => this._solidFree(nx, ny, ent.r) ||
+        (this.free(nx, ny, ent.r) &&
+          this._carPenetration(nx, ny, ent.r) < this._carPenetration(ent.x, ent.y, ent.r));
+      if (step(ent.x + dx, ent.y)) ent.x += dx;
+      else if (dx) this._tryPushParked(ent, dx, 0);
+      if (step(ent.x, ent.y + dy)) ent.y += dy;
+      else if (dy) this._tryPushParked(ent, 0, dy);
     }
     _steer(ent, desired, speed, dt, turnRate) {
       // pick the clearest heading near the desired one (whiskers),
@@ -362,8 +494,8 @@
       let best = desired, bestScore = -1e9;
       for (const off of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0]) {
         const a = desired + off;
-        const ahead = this.free(ent.x + Math.cos(a) * 40, ent.y + Math.sin(a) * 40, ent.r) ? 1 : 0;
-        const ahead2 = this.free(ent.x + Math.cos(a) * 74, ent.y + Math.sin(a) * 74, ent.r) ? 1 : 0;
+        const ahead = this._solidFree(ent.x + Math.cos(a) * 40, ent.y + Math.sin(a) * 40, ent.r) ? 1 : 0;
+        const ahead2 = this._solidFree(ent.x + Math.cos(a) * 74, ent.y + Math.sin(a) * 74, ent.r) ? 1 : 0;
         const score = ahead * 3 + ahead2 * 2 - Math.abs(off) * 1.15;
         if (score > bestScore) { bestScore = score; best = a; }
       }
@@ -383,15 +515,17 @@
         const d = 430 + Math.random() * 420;
         const x = clamp(this.p.x + Math.cos(ang) * d, 90, W - 90);
         const y = clamp(this.p.y + Math.sin(ang) * d, 90, H - 90);
-        if (this.free(x, y, 20)) return { x, y };
+        if (this._solidFree(x, y, 20)) return { x, y };
       }
-      return { x: V_ROADS[1], y: H_ROADS[0] };
+      for (const x of V_ROADS) for (const y of H_ROADS)
+        if (this._solidFree(x, y, 20)) return { x, y };
+      return { x: SPAWN.x + 160, y: SPAWN.y };
     }
     _launchUfo() {
-      if (this.spawned >= TOTAL_TO_SPAWN || this.completed) return false;
+      if (this.spawned >= this.totalToSpawn || this.completed || this.defeated) return false;
       const drop = this._spawnPointNearPlayer();
       const fromLeft = Math.random() < 0.5;
-      const count = Math.min(TOTAL_TO_SPAWN - this.spawned, 4 + Math.floor(Math.random() * 4) + (this.wave > 5 ? 1 : 0));
+      const count = Math.min(this.totalToSpawn - this.spawned, 4 + Math.floor(Math.random() * 4) + (this.wave > 5 ? 1 : 0));
       this.ufos.push({
         x: fromLeft ? -180 : W + 180, y: drop.y - 260, tx: drop.x, ty: drop.y,
         phase: 'arrive', t: 0, count, dropped: 0, dropT: 0, dir: fromLeft ? 1 : -1,
@@ -402,16 +536,23 @@
       return true;
     }
     _dropAlien(x, y) {
-      if (this.spawned >= TOTAL_TO_SPAWN) return null;
+      if (this.spawned >= this.totalToSpawn) return null;
       // first sixteen spawns guarantee all eight kinds twice
       let typeIdx;
       if (this.spawned < 16) typeIdx = (this.spawned * 3 + Math.floor(this.spawned / 8)) % 8;
       else typeIdx = Math.floor(Math.random() * ALIEN_TYPES.length);
       const type = ALIEN_TYPES[typeIdx];
       let px = x, py = y;
-      for (let i = 0; i < 16 && !this.free(px, py, type.r); i++) {
-        px = x + (Math.random() - 0.5) * 130;
-        py = y + (Math.random() - 0.5) * 130;
+      // v2.7.55: never materialise inside a car or building —
+      // widen the search, then fall back to a street crossing.
+      for (let i = 0; i < 40 && !this._solidFree(px, py, type.r); i++) {
+        const spread = 130 + i * 14;
+        px = x + (Math.random() - 0.5) * spread;
+        py = y + (Math.random() - 0.5) * spread;
+      }
+      if (!this._solidFree(px, py, type.r)) {
+        const pt = this._spawnPointNearPlayer();
+        px = pt.x; py = pt.y;
       }
       const alien = {
         x: px, y: py, r: type.r, type: type.id, typeIdx,
@@ -476,15 +617,16 @@
     }
     _killAlien(alien) {
       const type = ALIEN_TYPES[alien.typeIdx];
-      this.kills = Math.min(GOAL, this.kills + 1);
+      this.kills = Math.min(this.goal, this.kills + 1);
+      if (this.onKill) this.onKill(this.kills); // lifetime total on the leaderboard
       this._burst(alien.x, alien.y - 12, type.body, 22, 210);
       this._burst(alien.x, alien.y - 12, '#7dffbe', 12, 150);
       this.texts.push({
-        x: alien.x, y: alien.y - 48, t: '👽 ' + this.kills + '/' + GOAL,
+        x: alien.x, y: alien.y - 48, t: '👽 ' + this.kills + '/' + this.goal,
         c: '#7dffbe', life: 1.15, maxLife: 1.15,
       });
       if (this.audio && this.audio.sfxAlienDie) this.audio.sfxAlienDie();
-      if (this.kills >= GOAL && !this.completed) {
+      if (this.kills >= this.goal && !this.completed && !this.defeated) {
         this.completed = true;
         this.celebrateT = 3.6;
         this.bannerT = 3.6;
@@ -500,11 +642,32 @@
             size: 3.4, grav: 26, confetti: true,
           });
         }
-        if (!this.rewarded) {
-          this.rewarded = true;
-          if (this.onReward) this.onReward(REWARD);
-        }
+        // v2.7.54: €20 only for the very first victory. Later
+        // victories pay nothing (no farming) and the next run
+        // asks for 20 more aliens.
+        const first = this.wins === 0;
+        this.rewarded = true;
+        this.wins += 1;
+        if (this.onVictory) this.onVictory({
+          first, reward: first ? REWARD : 0, goal: this.goal, wins: this.wins,
+          nextGoal: this.goalForWins(this.wins),
+        });
       }
+    }
+
+    _defeat() {
+      if (this.defeated || this.completed) return;
+      this.defeated = true;
+      this.defeatT = 3.4;
+      this.bannerT = 3.4;
+      this.shake = Math.min(8, this.shake + 4);
+      this.texts.push({ x: this.p.x, y: this.p.y - 58, t: '💥 OH NO!', c: '#ffb3c8', life: 1.6, maxLife: 1.6 });
+      for (const c of this.civilians) {
+        c.bubble = c.kid ? 'Nathaniel! 😱' : 'Oh no! The aliens! 👽';
+        c.bubbleT = 2.6;
+      }
+      if (this.audio && this.audio.sfxAlienDie) this.audio.sfxAlienDie();
+      if (this.onDefeat) this.onDefeat({ kills: this.kills, goal: this.goal });
     }
 
     // ---------- traffic ----------
@@ -512,29 +675,244 @@
       const w = car.x1 - car.x0, h = car.y1 - car.y0;
       return 2 * (w + h);
     }
-    _placeCar(car) {
+    _carPoseAt(car, sIn) {
       const w = car.x1 - car.x0, h = car.y1 - car.y0;
-      let s = ((car.s % this._carPerimeter(car)) + this._carPerimeter(car)) % this._carPerimeter(car);
-      if (s < w) { car.x = car.x0 + s; car.y = car.y0; car.ang = 0; }
-      else if ((s -= w) < h) { car.x = car.x1; car.y = car.y0 + s; car.ang = Math.PI / 2; }
-      else if ((s -= h) < w) { car.x = car.x1 - s; car.y = car.y1; car.ang = Math.PI; }
-      else { s -= w; car.x = car.x0; car.y = car.y1 - s; car.ang = -Math.PI / 2; }
+      let s = ((sIn % this._carPerimeter(car)) + this._carPerimeter(car)) % this._carPerimeter(car);
+      if (s < w) return { x: car.x0 + s, y: car.y0, ang: 0 };
+      if ((s -= w) < h) return { x: car.x1, y: car.y0 + s, ang: Math.PI / 2 };
+      if ((s -= h) < w) return { x: car.x1 - s, y: car.y1, ang: Math.PI };
+      s -= w; return { x: car.x0, y: car.y1 - s, ang: -Math.PI / 2 };
+    }
+    _placeCar(car) {
+      const pose = this._carPoseAt(car, car.s);
+      car.x = pose.x; car.y = pose.y; car.ang = pose.ang;
       car.stopped = false;
+    }
+    // Would this car body overlap a person, a parked car or
+    // another moving car? The hard guarantee behind the braking:
+    // traffic advances in small substeps and simply never takes
+    // a step that would overlap anything (corner sweeps too).
+    _carBodyBlocked(car, x, y, ang) {
+      const vertical = Math.abs(Math.sin(ang)) > 0.5;
+      const rect = { x: x - (vertical ? 23 : 50), y: y - (vertical ? 50 : 23),
+        w: vertical ? 46 : 100, h: vertical ? 100 : 46 };
+      const ents = [this.p, ...(this.aliens || []), ...(this.civilians || []), ...(this.rescuees || [])];
+      for (const e of ents) {
+        if (!e || Math.abs(e.x - x) > 110 || Math.abs(e.y - y) > 110) continue;
+        if (this._rectHit(e.x, e.y, Math.max(6, (e.r || 14) - 3), rect)) return 'person';
+      }
+      for (const c of this.parkedCars || []) {
+        if (Math.abs(c.x - x) > 130 || Math.abs(c.y - y) > 130) continue;
+        if (this._rectsOverlap(rect, { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h }, 2)) return 'parked';
+      }
+      for (const o of this.cars || []) {
+        if (o === car || !this._carSolid(o)) continue;
+        if (Math.abs(o.x - x) > 150 || Math.abs(o.y - y) > 150) continue;
+        if (this._rectsOverlap(rect, this._carRect(o), 3)) return 'car';
+      }
+      return null;
+    }
+    // Distance to the nearest obstacle in the lane ahead, for
+    // smooth braking instead of the old point-ahead full stop.
+    _carObstacleDist(car) {
+      const ca = Math.cos(car.ang), sa = Math.sin(car.ang);
+      let best = 1e9;
+      // lonHalf/latHalf are the obstacle's real half-extents
+      // along / across this car's heading, so a parked car at
+      // the kerb (8 px clear of the lane) never brakes traffic.
+      const consider = (ex, ey, lonHalf, latHalf) => {
+        const rx = ex - car.x, ry = ey - car.y;
+        const lon = rx * ca + ry * sa, lat = -rx * sa + ry * ca;
+        if (lon > 30 && lon < 230 && Math.abs(lat) < 21 + latHalf)
+          best = Math.min(best, lon - 50 - lonHalf);
+      };
+      const vert = Math.abs(sa) > 0.5;
+      const ents = [this.p, ...(this.aliens || []), ...(this.civilians || []), ...(this.rescuees || [])];
+      for (const e of ents) if (e) consider(e.x, e.y, (e.r || 14) * 0.8, (e.r || 14) * 0.8);
+      for (const c of this.parkedCars || [])
+        consider(c.x, c.y, (vert ? c.h : c.w) / 2, (vert ? c.w : c.h) / 2);
+      for (const o of this.cars || []) {
+        if (o === car || !this._carSolid(o)) continue;
+        const oVert = Math.abs(Math.sin(o.ang)) > 0.5;
+        consider(o.x, o.y, oVert === vert ? 50 : 23, oVert === vert ? 23 : 50);
+      }
+      return best;
     }
     _updateCars(dt) {
       for (const car of this.cars) {
         if (car.honkCd > 0) car.honkCd -= dt;
-        const aheadX = car.x + Math.cos(car.ang) * 86;
-        const aheadY = car.y + Math.sin(car.ang) * 86;
-        const blocked = [this.p, ...this.aliens, ...this.civilians].some((e) =>
-          Math.hypot(e.x - aheadX, e.y - aheadY) < 58);
-        car.stopped = blocked;
-        if (!blocked) {
-          car.s += car.speed * dt * (this.completed ? 0.55 : 1);
-          this._placeCar(car);
-        } else if (car.honkCd <= 0) {
-          car.honkCd = 2.6;
-          this.texts.push({ x: car.x, y: car.y - 42, t: '📯 BEEP!', c: '#ffe680', life: 0.8, maxLife: 0.8 });
+        if (car.bounceT > 0) car.bounceT -= dt;
+        if (car.state === 'gone') {
+          car.returnT -= dt;
+          if (car.returnT <= 0) this._returnCar(car);
+          continue;
+        }
+        if (car.state === 'lift' || car.state === 'parachute') continue; // UFO / gravity own it
+        const scared = this.ufos.some((u) => u.kind === 'abduct' && u.car === car &&
+          Math.hypot(u.x - car.x, u.y - (car.y - 190)) < 300);
+        let target = car.speed * (this.completed ? 0.55 : 1);
+        if (scared) target = 0;
+        else if (car.reverseT > 0) target = -38;
+        else {
+          const d = this._carObstacleDist(car);
+          if (d < 150) target = Math.min(target, car.speed * clamp((d - 14) / 110, 0, 1));
+        }
+        const rate = target < car.cur ? 300 : 95; // brake hard, pull away gently
+        car.cur += clamp(target - car.cur, -rate * dt, rate * dt);
+        if (car.reverseT > 0) car.reverseT -= dt;
+        // advance in substeps; never overlap anything, ever
+        let move = car.cur * dt, blockedBy = null;
+        const steps = Math.max(1, Math.ceil(Math.abs(move) / 5));
+        for (let i = 0; i < steps; i++) {
+          const ds = move / steps;
+          const pose = this._carPoseAt(car, car.s + ds);
+          blockedBy = this._carBodyBlocked(car, pose.x, pose.y, pose.ang);
+          if (blockedBy) { car.cur = Math.min(car.cur, 0); break; }
+          car.s += ds;
+          car.x = pose.x; car.y = pose.y; car.ang = pose.ang;
+        }
+        car.stopped = Math.abs(car.cur) < 4 && (blockedBy || target === 0);
+        if (car.stopped && !scared) {
+          car.stoppedT += dt;
+          if (car.honkCd <= 0 && blockedBy) {
+            car.honkCd = 2.6;
+            this.texts.push({ x: car.x, y: car.y - 42, t: '📯 BEEP!', c: '#ffe680', life: 0.8, maxLife: 0.8 });
+          }
+          // gridlocked at a crossing for ages? reverse out of it
+          if (car.stoppedT > 7 && blockedBy === 'car') {
+            car.reverseT = 1.3; car.stoppedT = 0;
+            this.texts.push({ x: car.x, y: car.y - 42, t: '🚗💢 BEEP BEEP!', c: '#ffb3c8', life: 1, maxLife: 1 });
+          }
+        } else car.stoppedT = 0;
+      }
+      for (const c of this.parkedCars || []) {
+        if (c.pushT > 0) c.pushT -= dt;
+        if (c.textCd > 0) c.textCd -= dt;
+        if (c.wobble > 0) c.wobble = Math.max(0, c.wobble - dt * 2.4);
+      }
+    }
+    // v2.7.55: the UFOs steal a driving car — beam it spinning
+    // into space, then parachute it back onto its own loop a
+    // few seconds later. Pure slapstick, no euros involved.
+    forceAbductCar() {
+      if (this.ufos.some((u) => u.kind === 'abduct')) return false;
+      const driving = this.cars.filter((c) => c.state === 'drive');
+      if (driving.length < 2) return false;
+      driving.sort((a, b) => dist(a, this.p) - dist(b, this.p));
+      const car = driving[0];
+      const fromLeft = car.x > W / 2;
+      this.ufos.push({
+        kind: 'abduct', car, x: fromLeft ? car.x - 700 : car.x + 700,
+        y: car.y - 430, tx: car.x, ty: car.y, phase: 'abduct-arrive',
+        t: 0, count: 0, dropped: 0, dropT: 0, dir: fromLeft ? 1 : -1,
+        hue: Math.random() * TAU, liftT: 0,
+      });
+      if (this.audio && this.audio.sfxUfo) this.audio.sfxUfo();
+      return true;
+    }
+    _returnCar(car) {
+      // find a clear stretch of its own loop to parachute onto
+      for (let off = 0; off < this._carPerimeter(car); off += 60) {
+        const pose = this._carPoseAt(car, car.s + off);
+        if (!this._carBodyBlocked(car, pose.x, pose.y, pose.ang) &&
+            this._solidFree(pose.x, pose.y, 4)) {
+          car.s += off;
+          car.x = pose.x; car.y = pose.y; car.ang = pose.ang;
+          car.state = 'parachute'; car.liftH = 320; car.spin = 0; car.cur = 0;
+          this.texts.push({ x: car.x, y: car.y - 70, t: '🪂 MY CAR IS BACK!', c: '#ffe680', life: 1.4, maxLife: 1.4 });
+          return true;
+        }
+      }
+      car.returnT = 1.5; // nowhere clear yet — circle in space a bit
+      return false;
+    }
+    _updateAbduction(dt) {
+      if (!this.completed && !this.defeated) {
+        this.abductT -= dt;
+        if (this.abductT <= 0) {
+          const nearCar = this.cars.some((c) => c.state === 'drive' && dist(c, this.p) < 900);
+          if (nearCar && this.forceAbductCar()) this.abductT = 24 + Math.random() * 14;
+          else this.abductT = 3;
+        }
+      }
+      for (const car of this.cars) {
+        if (car.state === 'parachute') {
+          car.liftH -= 132 * dt;
+          if (car.liftH <= 0) {
+            car.liftH = 0; car.state = 'drive'; car.cur = 0; car.bounceT = 0.5;
+            this._burst(car.x, car.y + 18, '#ffffff', 16, 130);
+            this.texts.push({ x: car.x, y: car.y - 46, t: '📯 THUMP! 🚗', c: '#ffe680', life: 1, maxLife: 1 });
+            for (const e of [this.p, ...this.aliens, ...this.civilians, ...this.rescuees])
+              this._resolveCarOverlapEnt(e);
+          }
+        }
+      }
+    }
+    // v2.7.55: rescue the trapped people at the building doors.
+    _updateRescues(dt) {
+      for (const r of this.rescues) {
+        if (r.state !== 'trapped') continue;
+        const d = Math.hypot(this.p.x - r.sx, this.p.y - r.sy);
+        const alienNear = this.aliens.some((a) => a.hp > 0 &&
+          Math.hypot(a.x - r.sx, a.y - r.sy) < 105);
+        if (d < 62 && !this.completed && !this.defeated) {
+          if (!r.guardSpawned && r.progress > 0.12) {
+            r.guardSpawned = true;
+            for (let i = 0; i < 2; i++)
+              this._dropAlien(r.sx + (i ? 150 : -150), r.sy + 90);
+            this.texts.push({ x: r.sx, y: r.sy - 66, t: '👽 They heard you!', c: '#ffb3c8', life: 1.2, maxLife: 1.2 });
+          }
+          r.progress = Math.min(1, r.progress + dt / 1.5 * (alienNear ? 0.45 : 1));
+          if (Math.random() < dt * 9)
+            this.particles.push({ x: r.x + (Math.random() - 0.5) * 34, y: r.y - 20,
+              vx: (Math.random() - 0.5) * 40, vy: -50 - Math.random() * 40,
+              life: 0.6, maxLife: 0.6, c: '#ffd6e8', size: 3, grav: -30 });
+          if (r.progress >= 1) {
+            r.state = 'rescued';
+            this.rescued++;
+            const healed = Math.min(15, this.maxHealth - this.health);
+            this.health += healed;
+            let ix = V_ROADS[0], iy = H_ROADS[0], id = 1e18;
+            for (const x of V_ROADS) for (const y of H_ROADS) {
+              const dd = Math.hypot(r.sx - x, r.sy - y);
+              if (dd < id) { id = dd; ix = x; iy = y; }
+            }
+            this.rescuees.push({
+              x: r.x, y: r.y + 16, r: r.r, kid: r.kid, pal: r.pal, seed: r.seed,
+              ang: Math.PI / 2, walk: 0, vx: 0, vy: 0, state: 'run',
+              tx: ix, ty: iy, bubble: 'Thank you, Nathaniel! 💕', bubbleT: 3,
+              panicT: 0, safeT: 0,
+            });
+            this._burst(r.x, r.y - 24, '#ffd6e8', 20, 160);
+            this.texts.push({ x: r.sx, y: r.sy - 70,
+              t: '🆘 RESCUED ' + this.rescued + '/' + this.rescues.length +
+                (healed > 0 ? '  +' + healed + ' ❤️' : '  💕'),
+              c: '#ffd6e8', life: 1.8, maxLife: 1.8 });
+            if (this.audio && this.audio.sfxCoin) this.audio.sfxCoin(true);
+          }
+        } else {
+          r.progress = Math.max(0, r.progress - dt * 0.22);
+        }
+      }
+      for (let i = this.rescuees.length - 1; i >= 0; i--) {
+        const c = this.rescuees[i];
+        if (c.bubbleT > 0) c.bubbleT -= dt;
+        if (c.state === 'run') {
+          const desired = Math.atan2(c.ty - c.y, c.tx - c.x);
+          this._steer(c, desired, c.kid ? 152 : 138, dt, 4);
+          c.walk += dt * 15;
+          if (Math.hypot(c.tx - c.x, c.ty - c.y) < 44) {
+            c.state = 'safe'; c.safeT = 4;
+            c.bubble = 'Safe! 🎉'; c.bubbleT = 3;
+          }
+        } else {
+          c.safeT -= dt;
+          c.ang = turnToward(c.ang, Math.atan2(this.p.y - c.y, this.p.x - c.x), 4 * dt);
+          c.walk += dt * 9;
+          if (c.safeT <= 0) {
+            this._burst(c.x, c.y - 16, '#7dffbe', 10, 100);
+            this.rescuees.splice(i, 1);
+          }
         }
       }
     }
@@ -548,12 +926,17 @@
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 14);
       if (this.muzzleT > 0) this.muzzleT -= dt;
       if (this.p.invuln > 0) this.p.invuln -= dt;
+      if (this.hurtT > 0) this.hurtT -= dt;
       if (this.p.recoil > 0) this.p.recoil = Math.max(0, this.p.recoil - dt * 9);
 
-      // victory celebration, then hand back to Kamil's yard
+      // victory celebration / defeat, then back to Kamil's yard
       if (this.completed && this.celebrateT > 0) {
         this.celebrateT -= dt;
-        if (this.celebrateT <= 0 && this.onFinished) this.onFinished();
+        if (this.celebrateT <= 0 && this.onFinished) this.onFinished('victory');
+      }
+      if (this.defeated && this.defeatT > 0) {
+        this.defeatT -= dt;
+        if (this.defeatT <= 0 && this.onFinished) this.onFinished('defeat');
       }
 
       // player movement (joystick / keys), gun follows the aim
@@ -561,7 +944,7 @@
       const mag = Math.hypot(mx, my);
       if (mag > 1) { mx /= mag; my /= mag; }
       if (mag < 0.08) { mx = 0; my = 0; }
-      const speed = input.firing ? 196 : 228;
+      const speed = this.defeated ? 0 : (input.firing ? 196 : 228); // v2.7.54 down = down
       if (mx || my) {
         this.p.facing = Math.atan2(my, mx);
         this.p.walk += dt * 13;
@@ -590,20 +973,54 @@
       } else if (mx || my) {
         this.p.aim = this.p.facing;
       }
-      if (input.firing && !this.completed) this._fire(dt);
+      if (input.firing && !this.completed && !this.defeated) this._fire(dt);
       else this.fireCd = Math.min(this.fireCd, 0.02);
 
       // UFO waves
-      if (!this.completed) {
+      if (!this.completed && !this.defeated) {
         this.ufoTimer -= dt;
         const alive = this.aliens.filter((a) => a.hp > 0).length;
-        if (this.ufoTimer <= 0 && alive < 15 && this.spawned < TOTAL_TO_SPAWN) {
+        if (this.ufoTimer <= 0 && alive < 15 && this.spawned < this.totalToSpawn) {
           if (this._launchUfo()) this.ufoTimer = 8.5 + Math.random() * 3.5;
           else this.ufoTimer = 2;
         } else if (this.ufoTimer <= 0) this.ufoTimer = 1.6;
       }
       for (const u of this.ufos) {
         u.t += dt;
+        if (u.kind === 'abduct') {
+          const car = u.car;
+          if (u.phase === 'abduct-arrive') {
+            u.tx = car.x; u.ty = car.y;
+            const dx = car.x - u.x, dy = (car.y - 200) - u.y, d = Math.hypot(dx, dy);
+            const sp = clamp(d * 1.9, 220, 680);
+            if (d < 30) {
+              u.phase = 'abduct-lift'; u.liftT = 0;
+              car.state = 'lift'; car.cur = 0; car.liftH = 0; car.spin = 0;
+              this.texts.push({ x: car.x, y: car.y - 58, t: '😱 MY CAR! 🛸', c: '#ffb3c8', life: 1.6, maxLife: 1.6 });
+              if (this.audio && this.audio.sfxUfo) this.audio.sfxUfo();
+            } else { u.x += dx / d * sp * dt; u.y += dy / d * sp * dt; }
+          } else if (u.phase === 'abduct-lift') {
+            u.x = car.x + Math.sin(this.time * 2 + u.hue) * 8;
+            u.y = car.y - 200 - car.liftH * 0.55;
+            u.liftT += dt;
+            car.liftH = Math.min(300, car.liftH + dt * 118);
+            car.spin += dt * 2.3;
+            if (Math.random() < dt * 14)
+              this.particles.push({ x: car.x + (Math.random() - 0.5) * 90, y: car.y - car.liftH + 16,
+                vx: (Math.random() - 0.5) * 30, vy: -90 - Math.random() * 70,
+                life: 0.7, maxLife: 0.7, c: '#7dffbe', size: 2.8, grav: -60 });
+            if (car.liftH >= 300) {
+              car.state = 'gone'; car.returnT = 7; car.liftH = 0; car.spin = 0;
+              this.abductions++;
+              u.phase = 'leave';
+              this.texts.push({ x: car.x, y: car.y - 120, t: '🛸 BYE CAR! 👋🚗', c: '#7dffbe', life: 1.6, maxLife: 1.6 });
+            }
+          } else {
+            u.x += u.dir * 620 * dt;
+            u.y -= 260 * dt;
+          }
+          continue;
+        }
         if (u.phase === 'arrive') {
           const dx = u.tx - u.x, dy = (u.ty - 190) - u.y, d = Math.hypot(dx, dy);
           const sp = clamp(d * 1.7, 190, 620);
@@ -638,12 +1055,26 @@
         const type = ALIEN_TYPES[a.typeIdx];
         let target = this.p, td = dist(a, this.p);
         if (type.id !== 'antenna' && type.id !== 'squid') {
-          for (const c of this.civilians) {
+          for (const c of [...this.civilians, ...this.rescuees]) {
             const d = dist(a, c);
             if (d < td && d < 470) { target = c; td = d; }
           }
         }
         let desired = Math.atan2(target.y - a.y, target.x - a.x);
+        // v2.7.55: the big lads shove parked cars out of their
+        // way (toward their victim) instead of walking round.
+        if ((type.id === 'crab' || type.id === 'robot' || type.id === 'cyclops') &&
+            a.descendT <= 0 && !this.completed && !this.defeated) {
+          let bestCar = null, bestD = 96;
+          for (const c of this.parkedCars) {
+            const d = Math.hypot(c.x - a.x, c.y - a.y);
+            if (d < bestD && Math.hypot(c.x - c.homeX, c.y - c.homeY) < 160) { bestD = d; bestCar = c; }
+          }
+          if (bestCar) {
+            const toCar = Math.atan2(bestCar.y - a.y, bestCar.x - a.x);
+            if (Math.abs(wrapAng(toCar - desired)) < 0.85) desired = toCar;
+          }
+        }
         if (type.zigzag) desired += Math.sin(this.time * 4.2 + a.seed) * 0.62;
         let sp = type.speed * (a.descendT > 0 ? 0.25 : 1);
         if (type.dasher) {
@@ -651,7 +1082,7 @@
           if (a.dashT < -0.55) a.dashT = 1.6 + Math.random() * 1.8;
           if (a.dashT < 0) sp *= 2.05;
         }
-        if (this.completed) { desired = Math.atan2(a.y - this.p.y, a.x - this.p.x); sp *= 1.35; }
+        if (this.completed || this.defeated) { desired = Math.atan2(a.y - this.p.y, a.x - this.p.x); sp *= 1.35; }
         this._steer(a, desired, sp, dt, type.id === 'crab' || type.id === 'robot' ? 2.2 : 3.6);
         a.walk += dt * (4 + sp * 0.075);
         // zap / bump
@@ -659,12 +1090,18 @@
           a.zapCd = 0.85;
           this._burst(target.x, target.y - 14, '#7dffbe', 9, 120);
           if (target === this.p) {
-            if (this.p.invuln <= 0) {
+            if (this.p.invuln <= 0 && !this.completed && !this.defeated) {
+              // v2.7.54: the health bar drains slowly — 4 of 100
+              // per zap, at most one zap per 0.65 s, so it takes
+              // ~16 s of being mauled non-stop to actually lose.
               this.p.invuln = 0.65;
+              this.hurtT = 0.4;
+              this.health = Math.max(0, this.health - ZAP_DAMAGE);
               this.shake = Math.min(6, this.shake + 2.6);
               const kx = Math.cos(desired) * 34, ky = Math.sin(desired) * 34;
               this._move(this.p, kx, ky);
-              this.texts.push({ x: this.p.x, y: this.p.y - 52, t: '⚡ OUCH!', c: '#ffb3c8', life: 0.8, maxLife: 0.8 });
+              this.texts.push({ x: this.p.x, y: this.p.y - 52, t: '⚡ OUCH! -' + ZAP_DAMAGE + ' ❤️', c: '#ffb3c8', life: 0.8, maxLife: 0.8 });
+              if (this.health <= 0) this._defeat();
             }
           } else {
             target.panicT = 1.6;
@@ -690,6 +1127,19 @@
       for (const c of this.civilians) {
         if (c.bubbleT > 0) c.bubbleT -= dt;
         if (c.panicT > 0) c.panicT -= dt;
+        // v2.7.55: step out of the road when traffic bears down
+        for (const car of this.cars) {
+          if (!this._carSolid(car) || Math.abs(car.cur) < 30) continue;
+          const rx = c.x - car.x, ry = c.y - car.y;
+          const lon = rx * Math.cos(car.ang) + ry * Math.sin(car.ang);
+          const lat = -rx * Math.sin(car.ang) + ry * Math.cos(car.ang);
+          if (lon > 40 && lon < 190 && Math.abs(lat) < 52) {
+            const side = lat >= 0 ? 1 : -1;
+            this._move(c, -Math.sin(car.ang) * side * 130 * dt,
+              Math.cos(car.ang) * side * 130 * dt);
+            if (c.bubbleT <= 0 && lon < 120) { c.bubble = '🚗 Watch out!'; c.bubbleT = 1.1; }
+          }
+        }
         let threat = null, threatD = 390;
         for (const a of this.aliens) {
           if (a.hp <= 0) continue;
@@ -746,8 +1196,12 @@
         }
       }
 
+      this._updateRescues(dt); // v2.7.55 trapped people at doors
+      this._updateAbduction(dt); // v2.7.55 UFO car theft + parachute
       this._updateCars(dt);
-      this._resolveCarOverlap(); // v2.7.51 corner sweep / restored save
+      // v2.7.55: nobody is ever left inside a car body
+      for (const e of [this.p, ...this.aliens, ...this.civilians, ...this.rescuees])
+        this._resolveCarOverlapEnt(e);
 
       // bullets
       for (const b of this.bullets) {
@@ -772,9 +1226,14 @@
             else if (this.audio && this.audio.sfxAlienHit) this.audio.sfxAlienHit();
             break;
           }
-          if (!this.free(b.x, b.y, 2)) {
+          const carHit = this._carHitAt(b.x, b.y, 2);
+          if (carHit || !this.free(b.x, b.y, 2)) {
             b.life = 0;
-            this._burst(b.x, b.y, '#ffe9a8', 4, 85);
+            this._burst(b.x, b.y, '#ffe9a8', 5, 95);
+            if (carHit && carHit.honkCd <= 0) {
+              carHit.honkCd = 2.6;
+              this.texts.push({ x: carHit.x, y: carHit.y - 44, t: '🚗 HEY! 📯', c: '#ffe680', life: 0.9, maxLife: 0.9 });
+            }
             break;
           }
         }
@@ -807,12 +1266,16 @@
     serialize() {
       return {
         started: this.started, completed: this.completed, rewarded: this.rewarded,
+        wins: this.wins, goal: this.goal, health: this.health, defeated: this.defeated,
         time: this.time, kills: this.kills, spawned: this.spawned, wave: this.wave,
         ufoTimer: this.ufoTimer, shotsFired: this.shotsFired, hits: this.hits,
         p: { x: this.p.x, y: this.p.y, facing: this.p.facing, aim: this.p.aim },
         aliens: this.aliens.map((a) => ({ x: a.x, y: a.y, typeIdx: a.typeIdx, hp: a.hp, ang: a.ang, descendT: 0 })),
         civilians: this.civilians.map((c) => ({ x: c.x, y: c.y, ang: c.ang, state: c.state })),
         cars: this.cars.map((c) => c.s),
+        parkedCars: this.parkedCars.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })),
+        rescues: this.rescues.map((r) => r.state), rescued: this.rescued,
+        abductions: this.abductions,
       };
     }
     restore(s) {
@@ -820,10 +1283,19 @@
       this.reset();
       this.started = !!s.started;
       this.completed = !!s.completed;
-      this.rewarded = !!s.rewarded;
+      // v2.7.54: goal follows the win count (old saves have no
+      // goal/wins here — game.js seeds this.wins from the save).
+      if (typeof s.wins === 'number') this.wins = Math.max(0, s.wins | 0);
+      this.goal = (typeof s.goal === 'number' && s.goal >= BASE_GOAL)
+        ? s.goal : this.goalForWins(this.wins);
+      this.totalToSpawn = this.goal + 20;
+      this.rewarded = !!s.rewarded || this.wins > 0;
+      this.defeated = !!s.defeated;
+      this.health = clamp(typeof s.health === 'number' ? s.health : MAX_HEALTH, 0, MAX_HEALTH);
+      if (this.defeated) this.health = 0;
       this.time = s.time || 0;
-      this.kills = clamp(s.kills || 0, 0, GOAL);
-      this.spawned = clamp(s.spawned || 0, 0, TOTAL_TO_SPAWN);
+      this.kills = clamp(s.kills || 0, 0, this.goal);
+      this.spawned = clamp(s.spawned || 0, 0, this.totalToSpawn);
       this.wave = s.wave || 0;
       this.ufoTimer = typeof s.ufoTimer === 'number' ? s.ufoTimer : 1;
       this.shotsFired = s.shotsFired || 0;
@@ -843,6 +1315,21 @@
       if (Array.isArray(s.cars)) s.cars.forEach((sv, i) => {
         if (this.cars[i] && typeof sv === 'number') { this.cars[i].s = sv; this._placeCar(this.cars[i]); }
       });
+      if (Array.isArray(s.parkedCars)) s.parkedCars.forEach((sv, i) => {
+        const c = this.parkedCars[i];
+        if (c && sv && typeof sv.x === 'number' && typeof sv.y === 'number' &&
+            this._parkedRectFree({ x: sv.x - c.w / 2, y: sv.y - c.h / 2, w: c.w, h: c.h }, c, null)) {
+          c.x = sv.x; c.y = sv.y;
+        }
+      });
+      if (Array.isArray(s.rescues)) s.rescues.forEach((st, i) => {
+        if (this.rescues[i] && st === 'rescued') {
+          this.rescues[i].state = 'rescued'; this.rescues[i].progress = 1;
+          this.rescues[i].guardSpawned = true;
+        }
+      });
+      this.rescued = this.rescues.filter((r) => r.state === 'rescued').length;
+      this.abductions = s.abductions || 0;
       this.active = false;
       return true;
     }
@@ -856,8 +1343,11 @@
       }
       return {
         active: this.active, started: this.started, completed: this.completed,
-        rewarded: this.rewarded, kills: this.kills, goal: GOAL, reward: REWARD,
-        spawned: this.spawned, totalToSpawn: TOTAL_TO_SPAWN, wave: this.wave,
+        defeated: this.defeated, health: this.health, maxHealth: this.maxHealth,
+        zapDamage: ZAP_DAMAGE, wins: this.wins, nextGoal: this.goalForWins(this.wins),
+        rewarded: this.rewarded, kills: this.kills, goal: this.goal,
+        reward: this.wins === 0 ? REWARD : 0,
+        spawned: this.spawned, totalToSpawn: this.totalToSpawn, wave: this.wave,
         aliensAlive: this.aliens.length, alienTypesAlive: types, alienDirs: dirs,
         alienTypeCount: ALIEN_TYPES.length,
         civilians: this.civilians.length,
@@ -911,6 +1401,34 @@
             centreWindow: false };
         })(),
         playerInCar: !!this._carHitAt(this.p.x, this.p.y, this.p.r),
+        // v2.7.55 QA: nobody under a car, no overlaps, new systems
+        aliensInCars: this.aliens.filter((a) => this._carHitAt(a.x, a.y, a.r)).length,
+        civiliansInCars: this.civilians.filter((c) => this._carHitAt(c.x, c.y, c.r)).length,
+        aliensInParked: this.aliens.filter((a) => this._parkedHitAt(a.x, a.y, a.r)).length,
+        carOverlaps: (() => {
+          let n = 0;
+          for (const car of this.cars) {
+            if (!this._carSolid(car)) continue;
+            const rect = this._carRect(car);
+            for (const e of [this.p, ...this.aliens, ...this.civilians, ...this.rescuees])
+              if (this._rectHit(e.x, e.y, Math.max(6, (e.r || 14) - 3), rect)) n++;
+            for (const c of this.parkedCars)
+              if (this._rectsOverlap(rect, { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h }, 2)) n++;
+            for (const o of this.cars)
+              if (o !== car && this._carSolid(o) && this._rectsOverlap(rect, this._carRect(o), 3)) n++;
+          }
+          return n;
+        })(),
+        parkedMoved: this.parkedCars.filter((c) => Math.hypot(c.x - c.homeX, c.y - c.homeY) > 4).length,
+        parkedCarsPos: this.parkedCars.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y),
+          homeX: c.homeX, homeY: c.homeY })),
+        pushes: this.pushes, abductions: this.abductions,
+        carStates: this.cars.map((c) => c.state),
+        rescues: this.rescues.map((r) => ({ id: r.id, state: r.state,
+          sx: Math.round(r.sx), sy: Math.round(r.sy),
+          progress: Number(r.progress.toFixed(2)) })),
+        rescued: this.rescued, rescueTotal: this.rescues.length,
+        rescuees: this.rescuees.length,
         playerCarPenetration: Number(this._carPenetration(this.p.x, this.p.y, this.p.r).toFixed(1)),
         celebrateT: Number((this.celebrateT || 0).toFixed(2)),
       };
@@ -950,11 +1468,18 @@
         ents.push({ y: tr.y + 10, f: () => this._drawTree(ctx, tr, now) });
       for (const l of t.lamps) if (l.x > vis.x0 && l.x < vis.x1 && l.y > vis.y0 && l.y < vis.y1)
         ents.push({ y: l.y + 8, f: () => this._drawLamp(ctx, l, now) });
-      for (const c of t.parkedCars) if (c.x > vis.x0 - 70 && c.x < vis.x1 + 70 && c.y > vis.y0 - 70 && c.y < vis.y1 + 70)
-        ents.push({ y: c.y + 26, f: () => this._drawCar(ctx, c.x, c.y, c.ang, c.col, false) });
-      for (const car of this.cars) if (car.x > vis.x0 - 90 && car.x < vis.x1 + 90 && car.y > vis.y0 - 90 && car.y < vis.y1 + 90)
-        ents.push({ y: car.y + 28, f: () => this._drawCar(ctx, car.x, car.y, car.ang, car.col, true, car.stopped) });
+      for (const c of this.parkedCars) if (c.x > vis.x0 - 70 && c.x < vis.x1 + 70 && c.y > vis.y0 - 70 && c.y < vis.y1 + 70)
+        ents.push({ y: c.y + 26, f: () => this._drawCar(ctx, c.x, c.y,
+          c.ang + (c.wobble > 0 ? Math.sin(now * 26 + c.x) * 0.045 * c.wobble : 0), c.col, false) });
+      for (const car of this.cars) {
+        if (car.state === 'gone') continue;
+        if (car.x > vis.x0 - 110 && car.x < vis.x1 + 110 && car.y > vis.y0 - 380 && car.y < vis.y1 + 110)
+          ents.push({ y: car.y + 28, f: () => this._drawMovingCar(ctx, car, now) });
+      }
+      for (const r of this.rescues) if (r.state === 'trapped')
+        ents.push({ y: r.y + 18, f: () => this._drawRescue(ctx, r, now) });
       for (const c of this.civilians) ents.push({ y: c.y + 14, f: () => this._drawCivilian(ctx, c, now) });
+      for (const c of this.rescuees) ents.push({ y: c.y + 14, f: () => this._drawCivilian(ctx, c, now) });
       for (const a of this.aliens) ents.push({ y: a.y + 14, f: () => this._drawAlien(ctx, a, now) });
       ents.push({ y: this.p.y + 16, f: () => this._drawPlayer(ctx, now) });
       ents.sort((a, b) => a.y - b.y);
@@ -977,9 +1502,15 @@
         else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill(); }
       }
       ctx.globalAlpha = 1;
-      for (const c of this.civilians) {
+      for (const c of [...this.civilians, ...this.rescuees]) {
         if (c.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble)
           global.Characters.drawSpeechBubble(ctx, c.bubble, c.x, c.y - (c.kid ? 52 : 66), 'normal');
+      }
+      for (const r of this.rescues) {
+        if (r.state !== 'trapped') continue;
+        if (Math.hypot(r.x - this.p.x, r.y - this.p.y) > 620) continue;
+        if (global.Characters && global.Characters.drawSpeechBubble)
+          global.Characters.drawSpeechBubble(ctx, 'Help! 🆘', r.x, r.y - 86, 'normal');
       }
       ctx.font = '900 16px Nunito, sans-serif'; ctx.textAlign = 'center';
       for (const t2 of this.texts) {
@@ -1009,8 +1540,20 @@
       g.addColorStop(1, 'rgba(10,18,40,0.34)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, view.w, view.h);
+      // v2.7.54: red pulse when a zap lands / health runs low
+      const hurtA = this.defeated ? 0.34
+        : Math.max(this.hurtT > 0 ? 0.30 * (this.hurtT / 0.4) : 0,
+            this.health <= 30 && !this.completed ? 0.13 + 0.07 * Math.sin(now * 6) : 0);
+      if (hurtA > 0.01) {
+        const hg = ctx.createRadialGradient(view.w / 2, view.h / 2, Math.min(view.w, view.h) * 0.34,
+          view.w / 2, view.h / 2, Math.max(view.w, view.h) * 0.72);
+        hg.addColorStop(0, 'rgba(217,4,41,0)');
+        hg.addColorStop(1, 'rgba(217,4,41,' + hurtA.toFixed(3) + ')');
+        ctx.fillStyle = hg;
+        ctx.fillRect(0, 0, view.w, view.h);
+      }
       // off-screen alien direction markers
-      if (this.viewCam && !this.completed) {
+      if (this.viewCam && !this.completed && !this.defeated) {
         const { x: camX, y: camY, zoom } = this.viewCam;
         const shown = [];
         for (const a of this.aliens) {
@@ -1034,12 +1577,32 @@
           ctx.fillText('👽', mx, my - 13);
           if (shown.length >= 6) break;
         }
+        // nearest trapped person gets a pink 🆘 marker
+        let bestR = null, bestRD = 1e18;
+        for (const r of this.rescues) {
+          if (r.state !== 'trapped') continue;
+          const d = Math.hypot(r.sx - this.p.x, r.sy - this.p.y);
+          if (d < bestRD) { bestRD = d; bestR = r; }
+        }
+        if (bestR) {
+          const sx = view.w / 2 + (bestR.sx - camX) * zoom;
+          const sy = view.h / 2 + (bestR.sy - camY) * zoom;
+          if (!(sx > 26 && sx < view.w - 26 && sy > 76 && sy < view.h - 26)) {
+            const mx = clamp(sx, 30, view.w - 30), my = clamp(sy, 92, view.h - 34);
+            ctx.fillStyle = 'rgba(255,77,141,0.92)';
+            ctx.beginPath(); ctx.arc(mx, my, 13, 0, TAU); ctx.fill();
+            ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('🆘', mx, my + 5);
+          }
+        }
       }
       if (this.bannerT > 0) {
         const a = clamp(this.bannerT, 0, 1);
         ctx.save();
         ctx.globalAlpha = a;
-        const label = this.completed ? '🎉 TOWN SAVED! +€20 💶' : '👽 Defeat 40 aliens! Reward €20 💶';
+        const label = this.defeated ? '💥 OH NO! The aliens got you!'
+          : this.completed ? (this.wins <= 1 ? '🎉 TOWN SAVED! +€20 💶' : '🎉 TOWN SAVED AGAIN! 👽')
+          : '👽 Defeat ' + this.goal + ' aliens!' + (this.wins === 0 ? ' Reward €20 💶' : ' Again!');
         ctx.font = '800 19px Fredoka, Nunito, sans-serif';
         const w = Math.min(view.w - 28, ctx.measureText(label).width + 38);
         const x = (view.w - w) / 2, y = 86;
@@ -1629,6 +2192,63 @@
       ctx.fillRect(-50, -7, 4, 14);
       ctx.restore();
     }
+    _drawMovingCar(ctx, car, now) {
+      if (car.state === 'lift' || car.state === 'parachute') {
+        // shadow stays on the street while the car floats
+        ctx.fillStyle = 'rgba(16,34,52,0.34)';
+        const sh = clamp(1 - car.liftH / 420, 0.35, 1);
+        ctx.beginPath(); ctx.ellipse(car.x + 8, car.y + 16, 54 * sh, 24 * sh, 0, 0, TAU); ctx.fill();
+        if (car.state === 'parachute') {
+          const cy = car.y - car.liftH;
+          ctx.strokeStyle = 'rgba(38,48,58,0.8)'; ctx.lineWidth = 2.4;
+          for (const ox of [-38, -14, 14, 38]) {
+            ctx.beginPath(); ctx.moveTo(car.x + ox, cy - 8);
+            ctx.lineTo(car.x + ox * 1.5, cy - 78); ctx.stroke();
+          }
+          ctx.fillStyle = '#ff4d8d';
+          ctx.beginPath(); ctx.ellipse(car.x, cy - 78, 72, 30, 0, Math.PI, TAU); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.ellipse(car.x, cy - 78, 38, 30, 0, Math.PI, TAU); ctx.fill();
+          ctx.fillStyle = '#ff4d8d';
+          ctx.beginPath(); ctx.ellipse(car.x, cy - 78, 15, 30, 0, Math.PI, TAU); ctx.fill();
+        }
+        const scale = car.state === 'lift' ? clamp(1 - car.liftH / 620, 0.55, 1) : 1;
+        ctx.save();
+        ctx.translate(car.x, car.y - car.liftH);
+        ctx.scale(scale, scale);
+        ctx.translate(-car.x, -car.y);
+        this._drawCar(ctx, car.x, car.y, car.ang + (car.spin || 0), car.col, true, true);
+        ctx.restore();
+        return;
+      }
+      const bounce = car.bounceT > 0 ? Math.abs(Math.sin(car.bounceT * 16)) * 5 * car.bounceT : 0;
+      this._drawCar(ctx, car.x, car.y - bounce, car.ang, car.col, true,
+        car.stopped || car.cur < car.speed * 0.45);
+    }
+    _drawRescue(ctx, r, now) {
+      // glowing stand-here ring + progress arc
+      const pulse = 0.72 + Math.sin(now * 4.4 + r.seed) * 0.28;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,77,141,' + (0.55 + 0.4 * pulse).toFixed(2) + ')';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([10, 8]); ctx.lineDashOffset = -now * 46;
+      ctx.beginPath(); ctx.ellipse(r.sx, r.sy + 8, 40, 17, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      if (r.progress > 0) {
+        ctx.strokeStyle = '#7dffbe'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(r.sx, r.sy - 34, 17, -Math.PI / 2, -Math.PI / 2 + r.progress * TAU);
+        ctx.stroke();
+      }
+      ctx.font = '22px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🆘', r.sx, r.sy - 22 + Math.sin(now * 3.4 + r.seed) * 4);
+      ctx.restore();
+      // the trapped person peeking out of the doorway, waving
+      this._drawCivilian(ctx, {
+        x: r.x, y: r.y + 8, kid: r.kid, pal: r.pal, ang: Math.PI / 2,
+        walk: now * 7 + r.seed, state: 'cheer', seed: r.seed,
+      }, now);
+    }
     _drawPlayer(ctx, now) {
       const p = this.p;
       const moving = Math.hypot(p.vx, p.vy) > 12;
@@ -2031,6 +2651,23 @@
       const gy = u.phase === 'arrive' ? u.y + 190 : u.ty;
       ctx.fillStyle = 'rgba(16,34,52,0.34)';
       ctx.beginPath(); ctx.ellipse(gx + 26, gy + 24, 86, 25, 0, 0, TAU); ctx.fill();
+      if (u.kind === 'abduct' && (u.phase === 'abduct-lift' || u.phase === 'abduct-arrive')) {
+        const car = u.car;
+        const gy = car.y - (car.liftH || 0);
+        const pulse = 0.75 + Math.sin(now * 7 + u.hue) * 0.2;
+        const beam = ctx.createLinearGradient(0, u.y + 26, 0, gy + 20);
+        beam.addColorStop(0, 'rgba(126,255,190,' + (0.5 * pulse) + ')');
+        beam.addColorStop(1, 'rgba(126,255,190,0.08)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(u.x - 34, u.y + 24); ctx.lineTo(u.x + 34, u.y + 24);
+        ctx.lineTo(car.x + 66, gy + 20); ctx.lineTo(car.x - 66, gy + 20);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(126,255,190,0.8)'; ctx.lineWidth = 3;
+        ctx.setLineDash([12, 9]); ctx.lineDashOffset = -now * 80;
+        ctx.beginPath(); ctx.ellipse(car.x, car.y + 16, 72, 20, 0, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       if (u.phase === 'drop') {
         const pulse = 0.75 + Math.sin(now * 6 + u.hue) * 0.16;
         const beam = ctx.createLinearGradient(0, u.y + 26, 0, gy + 16);
@@ -2097,7 +2734,9 @@
   }
 
   AlienTown.W = W; AlienTown.H = H;
-  AlienTown.GOAL = GOAL; AlienTown.REWARD = REWARD;
+  AlienTown.GOAL = BASE_GOAL; AlienTown.BASE_GOAL = BASE_GOAL;
+  AlienTown.GOAL_STEP = GOAL_STEP; AlienTown.REWARD = REWARD;
+  AlienTown.MAX_HEALTH = MAX_HEALTH; AlienTown.ZAP_DAMAGE = ZAP_DAMAGE;
   AlienTown.TYPES = ALIEN_TYPES;
   AlienTown.GUN_SCALE = GUN_SCALE;
   global.AlienTown = AlienTown;

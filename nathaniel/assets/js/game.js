@@ -69,6 +69,10 @@
   const alienHudEl = document.getElementById('alien-hud'); // v2.7.49 alien town
   const alienKillsEl = document.getElementById('alien-kills');
   const alienProgressEl = document.getElementById('alien-progress-fill');
+  const alienHealthFillEl = document.getElementById('alien-health-fill'); // v2.7.54
+  const alienHealthNumEl = document.getElementById('alien-health-num');
+  const alienHealthMeterEl = document.getElementById('alien-health-meter');
+  const alienGoalEl = document.getElementById('alien-goal');
   const btnAlienExit = document.getElementById('btn-alien-exit');
   const btnAlienFire = document.getElementById('btn-alien-fire');
   const leaderboardEl = document.getElementById('leaderboard'); // v2.7.51 sled-hill board window
@@ -206,9 +210,18 @@
     autoHide = null;
     resetInputState();
     yard.enter();
-    // v2.0.26: a Cioci visit interrupted by popping indoors resumes
-    // (she comes out again) instead of vanishing mid-visit.
-    if (ciociVisitActive && !yard.cioci && yard.startCiociVisit) yard.startCiociVisit();
+    // v2.7.55 (user test): leaving the house RESETS Cioci's
+    // seeking clock. She was indoors with Nathaniel, so she
+    // cannot already be waiting on the yard saying "There you
+    // are!" the second he steps out — the next visit is a full
+    // 2 minutes of outdoor time away. Any visit left over from
+    // before he popped indoors is cancelled the same way — she
+    // came back in with him, she is never waiting at the door.
+    ciociVisitTimer = 120;
+    if (ciociVisitActive) {
+      yard.cioci = null;
+      ciociVisitActive = false;
+    }
     resizeCanvas(); // v2.0.9: top world padding grows to hold the yard energy HUD
     updateHudUI();
     saveRun(); // v2.0.45: exact state saved at the door
@@ -283,9 +296,18 @@
   // loud. NO -> he waits for good on the open square in front of
   // the house; approach + pink button / tap repeats the short
   // question. YES -> a separate town world (alien.js): machine
-  // gun, joystick, EXIT, 40 aliens, €20. The Christmas round
-  // (and its timer) waits exactly as left.
+  // gun, joystick, EXIT, aliens, a health bar. v2.7.54: €20 only
+  // for the first victory (40 aliens); every next victory needs
+  // 20 more aliens (60, 80...) and pays nothing — Kamil says he
+  // defeated the aliens again. The lifetime beaten-alien total
+  // lives in the save and shows on the leaderboard. The
+  // Christmas round (and its timer) waits exactly as left.
   const alienTown = new global.AlienTown(audio);
+  alienTown.wins = Math.max(0, saveData.alienWins | 0);
+  // old saves: each past victory was 40 beaten aliens, minimum
+  if (typeof saveData.alienKillsTotal !== 'number')
+    saveData.alienKillsTotal = alienTown.wins * 40;
+  alienTown.reset(); // goal/health for the saved win count
   let adminPromptKind = null;
   let alienFireHeld = false;
   let alienAim = { active: false, x: 0, y: 0, pointerId: null };
@@ -354,11 +376,14 @@
       ['👩 Mummy', '€' + earningsByNpc.anika],
       ['🧣 Cioci', '€' + earningsByNpc.cioci],
       ['👵 Babci', '€' + earningsByNpc.babci],
+      // v2.7.54: lifetime beaten aliens, always on the board —
+      // 0 before the first game so it is visibly there waiting.
+      ['👽 Aliens beaten', String(saveData.alienKillsTotal || 0)],
     ];
     const extras = [];
     if (yard.boarSledDeliveries) extras.push('🐗🛷 x' + yard.boarSledDeliveries);
     if (yard.mushroomWins) extras.push('🍄 x' + yard.mushroomWins);
-    if (saveData.alienWins) extras.push('👽 x' + saveData.alienWins);
+    if (saveData.alienWins) extras.push('👽🏆 x' + saveData.alienWins);
     if (eggsCarried >= 20) extras.push('🥚20 👵');
     lbStatsEl.textContent = '';
     for (const [label, value] of rows) {
@@ -404,9 +429,22 @@
     if (e.target === leaderboardEl) closeLeaderboard(); // tap outside the card
   });
   function updateAlienHud() {
-    if (alienKillsEl) alienKillsEl.textContent = alienTown.kills + ' / ' + global.AlienTown.GOAL;
+    if (alienKillsEl) alienKillsEl.textContent = alienTown.kills + ' / ' + alienTown.goal;
     if (alienProgressEl) alienProgressEl.style.width =
-      Math.round(100 * alienTown.kills / global.AlienTown.GOAL) + '%';
+      Math.round(100 * alienTown.kills / alienTown.goal) + '%';
+    const hp = Math.max(0, Math.round(alienTown.health));
+    if (alienHealthFillEl) {
+      alienHealthFillEl.style.width = hp + '%';
+      alienHealthFillEl.classList.toggle('low', hp <= 30);
+    }
+    if (alienHealthNumEl) alienHealthNumEl.textContent = String(hp);
+    if (alienHealthMeterEl) alienHealthMeterEl.setAttribute('aria-valuenow', String(hp));
+    if (alienGoalEl) alienGoalEl.textContent = (alienTown.defeated
+      ? '💥 The aliens got you!'
+      : alienTown.wins === 0
+        ? 'Save the town • Reward €20'
+        : 'Save the town again • ' + alienTown.goal + ' aliens, no euros!') +
+      ' • 🆘 ' + alienTown.rescued + '/' + alienTown.rescues.length;
   }
   function enterAlienTown() {
     if (gameState !== 'playing' || alienTown.active || miniGameActive) return false;
@@ -445,24 +483,38 @@
     hudEl.classList.remove('hidden');
     touchEl.classList.toggle('hidden', gameState !== 'playing');
     updateHudUI();
-    if (reason === 'victory') showToast('🎉 Town saved! Kamil pays €20! 💶');
+    if (reason === 'victory') showToast(alienTown.wins <= 1
+      ? '🎉 Town saved! Kamil pays €20! 💶'
+      : '🎉 Town saved again! Next time: ' + alienTown.goalForWins(alienTown.wins) + ' aliens! 👽');
+    else if (reason === 'defeat') showToast('💥 Oh no! The aliens got you — try again, Nathaniel! 👽');
     else showToast('🕵️ Back with Kamil — the aliens will wait! 👽');
     saveRun();
     // no bonus mini-game ambush on the way out of Kamil's game:
     // an owed milestone opens at the next euro gain instead
     return true;
   }
-  alienTown.onReward = (amount) => {
-    euros += amount;
-    saveData.alienWins = (saveData.alienWins || 0) + 1;
+  alienTown.onKill = () => {
+    saveData.alienKillsTotal = (saveData.alienKillsTotal || 0) + 1;
     storeSave();
-    audio.sfxCoin(true);
-    audio.playVoice('kamil_ufo_reward', { priority: true });
+  };
+  alienTown.onVictory = (info) => {
+    // v2.7.54: euros only once, ever (until a brand-new game).
+    // Repeat victories: Kamil's "again" line, no money to farm.
+    saveData.alienWins = info.wins;
+    if (info.first && info.reward > 0) {
+      euros += info.reward;
+      audio.sfxCoin(true);
+      audio.playVoice('kamil_ufo_reward', { priority: true });
+    } else {
+      audio.playVoice('kamil_ufo_again', { priority: true });
+    }
+    storeSave();
     updateHudUI();
     updateAlienHud();
     saveRun();
   };
-  alienTown.onFinished = () => exitAlienTown('victory');
+  alienTown.onDefeat = () => { updateAlienHud(); saveRun(); };
+  alienTown.onFinished = (result) => exitAlienTown(result === 'defeat' ? 'defeat' : 'victory');
   if (btnAdminYes) btnAdminYes.addEventListener('click', () => { audio.unlock(); enterAlienTown(); });
   if (btnAdminNo) btnAdminNo.addEventListener('click', () => {
     audio.unlock();
@@ -1392,7 +1444,7 @@
   function hasProgressToErase() {
     return hasSavedRun() || kamilCountNow() > 0 || !!saveData.best ||
       !!saveData.lastResult || !!saveData.hasSword || !!saveData.kamilReward ||
-      !!saveData.alienWins; // v2.7.49
+      !!saveData.alienWins || !!saveData.alienKillsTotal; // v2.7.49/54
   }
   function refreshSaveUI() {
     const run = hasSavedRun() ? saveData.run : null;
@@ -1514,6 +1566,7 @@
       housePets.callCd = run.pets.callCd || {};
     }
     if (run.yard && yard.restoreState) yard.restoreState(run.yard);
+    alienTown.wins = Math.max(0, saveData.alienWins | 0); // v2.7.54
     if (run.alien) alienTown.restore(run.alien); else alienTown.reset();
     // v2.7.49: closed mid-invasion -> Continue lands back in the
     // town with the same kill count; closed during Kamil's
@@ -1522,7 +1575,7 @@
       setScreen('playing');
       resizeCanvas();
       enterAlienTown();
-      showToast('👽 Back to Kamil’s alien town! ' + alienTown.kills + '/40');
+      showToast('👽 Back to Kamil’s alien town! ' + alienTown.kills + '/' + alienTown.goal);
       saveRun();
       refreshSaveUI();
       return true;
@@ -1605,7 +1658,7 @@
     yard.lastKamil = null;
     yard.admin = { mode: 'hidden', x: 455, y: 762, bubble: '', bubbleT: 0, appearT: 0, promptDelayT: 0, promptKind: null, revealId: null };
     if (yard._syncAdminSolid) yard._syncAdminSolid();
-    alienTown.reset(); alienTown.exit(); // v2.7.49 invasion wiped too
+    alienTown.wins = 0; alienTown.reset(); alienTown.exit(); // v2.7.49/54 invasion + wins wiped too
     closeAdminPrompt();
     document.body.classList.remove('alien-mode');
     if (alienHudEl) alienHudEl.classList.add('hidden');
@@ -3311,7 +3364,9 @@
     // v2.0.26: Cioci visit clock — counts during play (not pause /
     // mini-game, handled by the early return above); she only comes
     // out while Nathaniel is outside, otherwise the visit waits.
-    if (gameState === 'playing' && !ciociVisitActive) {
+    // v2.7.55: the clock only runs while Nathaniel is actually
+    // outside — indoor time never brings the visit closer.
+    if (gameState === 'playing' && !ciociVisitActive && yard.active) {
       ciociVisitTimer -= dt;
       if (ciociVisitTimer <= 0 && yard.active && !yard.fleeing && yard.startCiociVisit()) {
         ciociVisitActive = true;
@@ -3975,6 +4030,23 @@
 
     const targetCamX = gameState === 'menu' ? 740 + Math.sin(elapsed * 0.25) * 180 : player.x;
     const targetCamY = gameState === 'menu' ? 520 + Math.cos(elapsed * 0.2) * 120 : player.y;
+    // v2.7.53: porch reveal — approaching the front door indoors
+    // eases the top overscroll from the base pad to porchPadTop, so
+    // the porch copied behind the door (deck, rails, lantern) sits
+    // fully below the HUD; walking away eases it back. Yard keeps
+    // its fixed 165 (set in resizeCanvas), alien town ignores padTop.
+    {
+      let targetPadTop = view.basePadTop != null ? view.basePadTop : view.padTop;
+      if (!yard.active && !alienTown.active && gameState !== 'menu') {
+        const fx = Math.max(0, Math.min(1, 1 - Math.max(0, Math.abs(player.x - HOUSE_DOOR.x) - 150) / 230));
+        const fy = Math.max(0, Math.min(1, 1 - Math.max(0, player.y - 190) / 230));
+        const f = fx * fy;
+        const eased = f * f * (3 - 2 * f);
+        targetPadTop += ((view.porchPadTop || targetPadTop) - targetPadTop) * eased;
+      }
+      view.padTop += (targetPadTop - view.padTop) * Math.min(1, dt * 5);
+      if (Math.abs(targetPadTop - view.padTop) < 0.4) view.padTop = targetPadTop;
+    }
     if (!cam.frozen) {
     cam.x += (targetCamX - cam.x) * Math.min(1, dt * 6);
     cam.y += (targetCamY - cam.y) * Math.min(1, dt * 6);
@@ -4038,7 +4110,14 @@
     // joystick and of the prank pill that pops up above the action buttons.
     // Left/right on phones: clear of the joystick / the whole button cluster,
     // so those controls sit on the snow outside the board at the side edges.
-    view.padTop = safe.top + (yard.active ? 165 : landscapeShort ? 70 : 92);
+    // v2.7.53: basePadTop is the normal indoor overscroll; near the
+    // front door the camera eases to porchPadTop (in update) so the
+    // whole porch behind the door clears the HUD instead of hiding
+    // under the timer/stealth pills. view.padTop itself is NOT reset
+    // here, so door transitions (yard 165 <-> house) never snap.
+    view.basePadTop = safe.top + (yard.active ? 165 : landscapeShort ? 70 : 92);
+    view.porchPadTop = safe.top + (landscapeShort ? 140 : 165);
+    if (yard.active || view.padTop == null) view.padTop = view.basePadTop;
     view.padBottom = bottomOffset + Math.max(joy, btnPounce + 48) + 10;
     if (w < 900) {
       view.padLeft = Math.min(170, safe.left + 20 + joy);
@@ -5449,6 +5528,11 @@
         return !!el && getComputedStyle(el).display !== 'none';
       })(),
       alienWins: saveData.alienWins || 0,
+      alienKillsTotal: saveData.alienKillsTotal || 0,
+      alienHealth: alienTown.health, alienGoal: alienTown.goal,
+      alienHudText: alienHudEl ? alienHudEl.textContent.replace(/\s+/g, ' ').trim() : null,
+      frontDoorInside: global.GameMap.FRONT_DOOR || null,
+      frontDoorOutside: yard.doorState ? yard.doorState().frontDoor : null,
       menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
     }),
     talkToKamilNow: () => yard.talkToAdmin ? yard.talkToAdmin() : false,
