@@ -329,7 +329,7 @@
     { kind: 'crate', x: 150, y: -362, r: 19, alive: true, play: true },
     { kind: 'barrel', x: 472, y: -352, r: 16, alive: true, play: true },
     { kind: 'hay', x: 315, y: -268, r: 21, alive: true, play: true },
-    { kind: 'crate', x: 522, y: -152, r: 19, alive: true, play: true },
+    { kind: 'crate', x: 545, y: -105, r: 19, alive: true, play: true }, // v2.7.63 moved SE, clear of the east snow wall (was overlapping it)
     { kind: 'sack', x: 112, y: -302, r: 17, alive: true, play: true },
     { kind: 'barrel', x: 422, y: -162, r: 16, alive: true, play: true },
   ];
@@ -523,12 +523,17 @@
   const ADMIN_HOME = { x: 455, y: 762 };
   const ADMIN_SOLID = { x: ADMIN_HOME.x, y: ADMIN_HOME.y, r: 17, active: false };
   // Snow forts: low solid walls (3 sword hits each, then rubble).
+  // v2.7.62: every fort is a DIFFERENT size now — long and low,
+  // short and chunky, a slim side wall, a thick side wall, a low
+  // middle one — different lengths, thicknesses and heights
+  // (rise = how high the wall stands above its footprint), not
+  // five copies of the same slab.
   const FORTS = [
-    { x: 118, y: -438, w: 132, h: 26, hp: 3 },
-    { x: 378, y: -438, w: 132, h: 26, hp: 3 },
-    { x: 118, y: -258, w: 26, h: 118, hp: 3 },
-    { x: 484, y: -258, w: 26, h: 118, hp: 3 },
-    { x: 250, y: -336, w: 132, h: 26, hp: 3 },
+    { x: 104, y: -440, w: 158, h: 24, rise: 18, hp: 3 }, // long, low, north-west
+    { x: 388, y: -446, w: 112, h: 32, rise: 14, hp: 3 }, // short, chunky, north-east
+    { x: 116, y: -248, w: 22, h: 98,  rise: 16, hp: 3 }, // slim west side wall
+    { x: 472, y: -268, w: 36, h: 134, rise: 12, hp: 3 }, // thick east side wall
+    { x: 252, y: -338, w: 116, h: 22, rise: 14, hp: 3 }, // low middle wall
   ];
   const PLAY_PINES = [];
   for (let py = -742; py <= -84; py += 74) PLAY_PINES.push({ x: 66 + ((py * 7) % 13), y: py });
@@ -1866,8 +1871,9 @@
       for (const km of this.kamils || []) {
         if (km.found) continue;
         if (Math.hypot(km.x - wx, km.y - 18 - wy) < 64) {
-          if (Math.hypot(km.x - this.p.x, km.y - this.p.y) < 205) this.discoverKamil(km);
-          else this.say('Something sparkles, get closer! 👀');
+          // v2.7.64: tapping Kamil discovers him, exactly like
+          // the pink PEEK button — no extra distance gate.
+          this.discoverKamil(km);
           return true;
         }
       }
@@ -1895,12 +1901,42 @@
       if (!this.p || this.fleeing || this._isPlayerDown() || !this.adminVisible()) return false;
       if (this.admin.promptDelayT > 0) return false;
       if (Math.hypot(this.admin.x - wx, this.admin.y - 24 - wy) >= 68) return false;
-      if (Math.hypot(this.admin.x - this.p.x, this.admin.y - this.p.y) < 225) {
-        if (this.onAdminTalk) this.onAdminTalk('short');
-      } else {
-        this.say('Kamil! Get closer! 🕵️');
-      }
+      // v2.7.64: tapping Kamil talks to him, exactly like the
+      // pink TALK TO KAMIL button.
+      if (this.onAdminTalk) this.onAdminTalk('short');
       return true;
+    }
+    // v2.7.64: a sword hit on Kamil does exactly what the pink
+    // button does — hidden Kamil is discovered (PEEK), Kamil in
+    // person opens his alien-game question (TALK TO KAMIL).
+    _slashKamil() {
+      const p = this.p;
+      if (!p) return false;
+      const hit = (x, y) => {
+        const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
+        if (d > 104) return false;
+        let da = Math.atan2(dy, dx) - p.facing;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        return Math.abs(da) < 1.2 || d < 42;
+      };
+      if (this.adminVisible() && hit(this.admin.x, this.admin.y)) {
+        if (this.admin.promptDelayT > 0) return true; // long invite already on its way
+        this.lastSwordKamil = { kind: 'admin', at: this.time || 0 };
+        if (this.onAdminTalk) this.onAdminTalk('short');
+        return true;
+      }
+      let best = null, bd = 1e9;
+      for (const km of this.kamils || []) {
+        if (km.found || !hit(km.x, km.y)) continue;
+        const d = Math.hypot(km.x - p.x, km.y - p.y);
+        if (d < bd) { bd = d; best = km; }
+      }
+      if (best) {
+        this.lastSwordKamil = { kind: 'hidden', id: best.id, at: this.time || 0 };
+        this.discoverKamil(best);
+        return true;
+      }
+      return false;
     }
     // ---------- v2.7.51: LEADERBOARD board by the sled hill ----------
     // Near = within reach of the drawn board rect (any side), so
@@ -1980,6 +2016,7 @@
         promptDelayT: Number((a.promptDelayT || 0).toFixed(2)),
         bubble: a.bubble || '', bubbleT: Number((a.bubbleT || 0).toFixed(2)),
         solid: ADMIN_SOLID.active,
+        lastSwordKamil: this.lastSwordKamil || null, // v2.7.64 sword = pink button
         // the home square can be circled: open floor on every side
         aroundFree: [0, 1, 2, 3].every((i) => {
           const ang = i * Math.PI / 2;
@@ -2288,8 +2325,51 @@
         }
       }
       this._separateSledFromPlayer(loaded);
+      this._sledKnockIceKids(); // v2.7.61 sled vs skating kids
       const b = this._loadedBoar();
       if (b) { b.x = sl.x; b.y = sl.y - 4; b.ang = sl.ang; b.dir = dirOf(sl.ang); b.moving = false; }
+    }
+    // v2.7.61: a moving sled on the ice rink KNOCKS a skating
+    // kid over. The whole sled body counts (oriented footprint,
+    // not just its centre): empty or boar-loaded, once it is
+    // actually sliding it bowls the kid flat, he slides off on
+    // the ice with stars round his head and gives up chasing
+    // for a while. A parked/slow sled just nudges nobody — the
+    // speed gate keeps standing next to a kid harmless, and a
+    // per-kid cooldown stops chain knock-downs while he gets up.
+    _sledKnockIceKids() {
+      const sl = this.yardSled;
+      if (!sl || (sl.state !== 'carried' && sl.state !== 'loaded')) return 0;
+      const sp = Math.hypot(sl.vx || 0, sl.vy || 0);
+      if (sp < 52) return 0;
+      const fx = Math.cos(sl.ang), fy = Math.sin(sl.ang);
+      let knocked = 0;
+      for (const k of this.iceKids || []) {
+        if (k.state === 'fallen' || (k.sledHitCd || 0) > 0) continue;
+        if (!onIceField(k.x, k.y)) continue; // rink only, as asked
+        const dx = k.x - sl.x, dy = k.y - sl.y;
+        const along = dx * fx + dy * fy;
+        const across = -dx * fy + dy * fx;
+        if (Math.abs(along) > 48 || Math.abs(across) > 31) continue;
+        const d = Math.hypot(dx, dy) || 1;
+        k.state = 'fallen';
+        k.fallT = 1.5;
+        k.giveUpT = Math.max(k.giveUpT || 0, 7);
+        k.attackCd = Math.max(k.attackCd || 0, 7);
+        k.sledHitCd = 3;
+        k.afterFall = null;
+        k.vx = (sl.vx || 0) * 1.12 + (dx / d) * 95;
+        k.vy = (sl.vy || 0) * 1.12 + (dy / d) * 95;
+        k.curSp = 0;
+        this.sledKidKnockdowns = (this.sledKidKnockdowns || 0) + 1;
+        knocked++;
+        this.float(k.x, k.y - 42, '💫🛷', '#dff6ff');
+        this.stars(k.x, k.y + 6, '#ffffff', 12);
+        this._iceSound(k);
+        if (this.audio && this.audio.sfxCrash) this.audio.sfxCrash();
+        sl.vx *= 0.74; sl.vy *= 0.74; // the sled feels the bump too
+      }
+      return knocked;
     }
     // v2.0.41: park the boar sled in its safe playground spot
     // after delivery (game.js boar scene calls this instead of
@@ -3437,9 +3517,12 @@
         const st = this.yardSled ? this.yardSled.state : 'gone';
         if (st === 'loaded') return { icon: '🐗', text: 'PARK THE BOAR FIRST!' };
         if (st !== 'carried') return { icon: '🛷', text: 'NEED SLED!' };
-        return { icon: '🛷', text: this.sledCd > 0 ? 'SLED RESTING ' + Math.ceil(this.sledCd) + 's' : 'RIDE THE SLED!' };
+        return { icon: '🛷', text: this.sledCd > 0 ? 'SLED RESTING ' + Math.ceil(this.sledCd) + 's' : 'SLED RACE!' };
       }
-      if (this.nearLeaderboard()) return { icon: '🏆', text: 'LEADERBOARD' }; // v2.7.51 sled-hill board
+      if (this.nearLeaderboard()) // v2.7.61 waiting bonuses lead the label
+        return (this.pendingBonusCount || 0) > 0
+          ? { icon: '🎁', text: 'BONUSES (' + this.pendingBonusCount + ') + BOARD 🏆' }
+          : { icon: '🏆', text: 'LEADERBOARD + BONUSES 🎁' };
       if (this.nearAdmin()) return { icon: '🛸', text: 'TALK TO KAMIL!' }; // v2.7.49 pink button
       const peekKamil = this.nearKamil(); // v2.0.43 hidden Kamil up close
       if (peekKamil) return { icon: '👀', text: 'PEEK!' };
@@ -3763,6 +3846,7 @@
       }
       this.swing = 0.32;
       this._whoosh();
+      if (this._slashKamil()) return true; // v2.7.64 sword on Kamil = pink button
       for (const b of this.boars) {
         if (!b.alive || b.trapped) continue;
         const dx = b.x - this.p.x, dy = b.y - this.p.y, d = Math.hypot(dx, dy);
@@ -4364,6 +4448,18 @@
         forts: FORTS.map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h, hp: f.hp,
           fallT: Number((f.fallT || 0).toFixed(2)), rubble: f.hp <= 0, rubbleShadow: false, rubbleGroundLayer: true })), // v2.0.27 pile = floor
         fortSolid: !free(FORTS[0].x + FORTS[0].w / 2, FORTS[0].y + FORTS[0].h / 2, 15),
+        // v2.7.61 QA: sled-entrance pines foreground, fort style
+        playPines: PLAY_PINES.map((pn) => ({ x: pn.x, y: pn.y })),
+        playPinesForeground: true, fortStyle: 'standing-varied-no-ovals-v2.7.63', // v2.7.63 no oval eggs under walls
+        fortGroundOvals: false, // v2.7.63 shadow/mound/foot ovals all gone
+        fortSizes: FORTS.map((f) => f.w + 'x' + f.h + 'r' + f.rise),
+        // v2.7.63: playground crate by the east wall moved clear —
+        // no prop overlaps any fort footprint any more
+        playProps: PROPS.filter((pr) => pr.play).map((pr) => ({ kind: pr.kind, x: pr.x, y: pr.y, r: pr.r })),
+        playPropFortOverlaps: PROPS.filter((pr) => pr.play).reduce((n, pr) =>
+          n + FORTS.filter((f) => pr.x + pr.r > f.x && pr.x - pr.r < f.x + f.w &&
+            pr.y + pr.r > f.y && pr.y - pr.r < f.y + f.h).length, 0),
+        sledKidKnockdowns: this.sledKidKnockdowns || 0,
         tables: YARD_TABLES.map((tb) => ({ ...tb })), benches: YARD_BENCHES.map((bn) => ({ ...bn })),
         tableSolidForDog: !free(YARD_TABLES[0].x, YARD_TABLES[0].y, 15),
         tableWalkOver: free(YARD_TABLES[0].x, YARD_TABLES[0].y, 15, true),
@@ -4635,6 +4731,7 @@
     _updateIceKids(dt) {
       const p = this.p;
       for (const k of this.iceKids || []) {
+        if (k.sledHitCd > 0) k.sledHitCd -= dt; // v2.7.61
         if (k.attackCd > 0) k.attackCd -= dt;
         if (k.giveUpT > 0) k.giveUpT -= dt; // v2.0.25: whacked/snowballed kids stay given up
         k.walk += dt * 9;
@@ -5658,7 +5755,13 @@
       // yard snowmen's piles completely — smashed figure vanished
       // until Mr Fix-It rebuilt it (user report). Playground piles
       // (y < 0) survived, which hid the bug.
-      for (const pn of PLAY_PINES) this._pine(ctx, pn.x, pn.y);
+      // v2.7.61: playground pines are NOT painted here any more.
+      // The north row behind the sled hill used to be drawn in
+      // this ground layer and the playground fence (painted
+      // later) cut straight through the trees — the choinki at
+      // the sled-run entrance looked stuck IN the fence. They
+      // now draw in the depth-sorted entity layer below, in
+      // front of the fence, like every other standing thing.
       // snow ground (yard)
       ctx.fillStyle = '#eef4fb'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(180,200,225,0.35)';
@@ -5998,6 +6101,9 @@
       for (const sf of SNOW_FIGURES) if (sf.alive) ents.push({ y: sf.y, f: () => this._snowFigure(ctx, sf) }); // v2.0.19; v2.0.27 dead = ground layer
       // v2.0.25: playground forts + demolition props, yard tables/benches
       for (const f of FORTS) if (f.hp > 0) ents.push({ y: f.y + f.h, f: () => this._fort(ctx, f) }); // v2.0.27 rubble = ground layer
+      // v2.7.61: playground pines in the foreground layer (over
+      // the fence), depth-sorted by trunk base like characters.
+      for (const pn of PLAY_PINES) ents.push({ y: pn.y + 12, f: () => this._pine(ctx, pn.x, pn.y) });
       for (const pr of PROPS) if (pr.play) ents.push({ y: pr.y, f: () => this._prop(ctx, pr) });
       for (const tb of YARD_TABLES) ents.push({ y: tb.y + 10, f: () => this._yardTable(ctx, tb) });
       for (const bn of YARD_BENCHES) ents.push({ y: bn.y + bn.h, f: () => this._yardBench(ctx, bn) });
@@ -6074,33 +6180,92 @@
       for (const f of this.flakes) { ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
       ctx.restore();
 
-      // HUD: energy bar + traps + boars, under the main HUD. The top world
-      // padding (view.padTop) is sized so this never covers Nathaniel.
+      // v2.7.56 HUD: ONLY the energy pill on screen — a slim glass
+      // pill in the same style as the DOM HUD pills, parked at the
+      // top centre (landscape HUD keeps the centre free: timer and
+      // stealth moved to the right cluster in style.css). All the
+      // achievement stats that used to sprawl under it are gone
+      // from the screen; they live on the LEADERBOARD board now.
+      // Live status that is not a stat stays as tiny chips under
+      // the pill: boost timers and the RUN HOME warning.
       const padTop = view ? view.padTop : 165;
-      const bw = Math.min(200, vw - 60), bx = (vw - bw) / 2, by = Math.max(88, padTop - 72);
-      ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.fillRect(bx - 5, by - 4, bw + 10, 26);
-      const e = this.energy / 100;
-      ctx.fillStyle = this.energy <= 30 ? '#ff5a5a' : this.energy <= 55 ? '#ffc83d' : '#5be37d';
-      ctx.globalAlpha = 0.9; ctx.fillRect(bx, by, bw * e, 18); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#fff'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('⚡ ENERGY ' + Math.round(this.energy) + '%', vw / 2, by + 14);
-      if (this.fleeing) { ctx.fillStyle = '#ffe866'; ctx.font = '900 17px sans-serif'; ctx.fillText('🏃 RUN HOME!', vw / 2, by + 40); }
-      else { ctx.font = '900 13px sans-serif';
-        const achLine = (this.hasSword ? '⚔️ ' : '') + '🪤 x' + this.trapsCarried + '   🐗 ' + this.kills +
-          (this.laundryCut ? '   🧺✂️ ' + this.laundryCut : '') +
-          (this.propsSmashed ? '   🌾 ' + this.propsSmashed : '') +
-          (this.snowSmashed ? '   ☃️ ' + this.snowSmashed : '') +
-          (this.speedBoostT > 0 ? '   🍬💨 ' + Math.ceil(this.speedBoostT) + 's' : '') +
-          (this.warmT > 0 ? '   ☕🧣 ' + Math.ceil(this.warmT) + 's' : '') +
-          (this.mushroomActive ? '   🍄 ' + this.mushroomPicked + '/3' : '') +
-          (this.eggsCarried >= 20 ? '   🥚20 👵' : '') +
-          (this.snowHits ? '   🎯 ' + this.snowHits : '') +
-          '   🕵️ Kamil ' + this.kamilCount() + '/10';
-        // v2.0.49: the achievements line always fits the bar —
-        // shrink the font instead of spilling off both edges
-        const achW = ctx.measureText(achLine).width;
-        if (achW > vw - 16) ctx.font = '900 ' + Math.max(9, Math.floor(13 * (vw - 16) / achW)) + 'px sans-serif';
-        ctx.fillText(achLine, vw / 2, by + 40); }
+      const landscape = vw > vh;
+      // v2.7.57: the pill scales with the UI (--ui-scale twin in
+      // view.uiScale), so it matches the DOM HUD on big screens.
+      const ui = (view && view.uiScale) || 1;
+      const bw = landscape ? Math.min(190 * ui, vw * 0.23) : Math.min(212 * ui, vw - 72);
+      const bh = 24 * ui, bx = (vw - bw) / 2 - (landscape && vw < 1100 ? 36 * ui : 0);
+      const by = landscape ? (vw < 760 ? 50 : 9 * ui) : Math.max(88 * ui, padTop - 72 * ui);
+      const rr = (x, y, w, h, r) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      };
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+      rr(bx, by, bw, bh, bh / 2);
+      ctx.fillStyle = 'rgba(12,29,23,0.82)'; ctx.fill();
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = this.energy <= 30
+        ? 'rgba(255,110,110,' + (0.65 + 0.35 * Math.sin(this.time * 6)) + ')'
+        : 'rgba(255,222,130,0.45)';
+      ctx.lineWidth = 1.5; ctx.stroke();
+      // track + gradient fill, clipped inside the pill
+      rr(bx + 3 * ui, by + 3 * ui, bw - 6 * ui, bh - 6 * ui, (bh - 6 * ui) / 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+      const e = Math.max(0, Math.min(1, this.energy / 100));
+      if (e > 0.01) {
+        ctx.save();
+        rr(bx + 3 * ui, by + 3 * ui, bw - 6 * ui, bh - 6 * ui, (bh - 6 * ui) / 2); ctx.clip();
+        const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+        if (this.energy <= 30) { grad.addColorStop(0, '#d9383a'); grad.addColorStop(1, '#ff7a5c'); }
+        else if (this.energy <= 55) { grad.addColorStop(0, '#f2991f'); grad.addColorStop(1, '#ffcf4a'); }
+        else { grad.addColorStop(0, '#2e9e5b'); grad.addColorStop(1, '#7be382'); }
+        ctx.fillStyle = grad;
+        ctx.fillRect(bx + 3 * ui, by + 3 * ui, (bw - 6 * ui) * e, bh - 6 * ui);
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(bx + 3 * ui, by + 3 * ui, (bw - 6 * ui) * e, (bh - 6 * ui) / 2);
+        ctx.restore();
+      }
+      // gold bolt medallion, echoing the euro coin in the HUD
+      ctx.beginPath(); ctx.arc(bx + 15 * ui, by + bh / 2, 8.5 * ui, 0, 7);
+      ctx.fillStyle = '#ffcf4a'; ctx.fill();
+      ctx.strokeStyle = '#9e5d00'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = '#4d2c00'; ctx.font = '900 ' + (10 * ui) + 'px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⚡', bx + 15 * ui, by + bh / 2 + 0.5);
+      ctx.fillStyle = '#fff8eb';
+      ctx.font = '700 ' + (12.5 * ui) + 'px Fredoka, Nunito, sans-serif';
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 3;
+      ctx.fillText('ENERGY ' + Math.round(this.energy) + '%', bx + bw / 2 + 8 * ui, by + bh / 2 + 0.5);
+      ctx.restore();
+      ctx.textBaseline = 'alphabetic';
+      // live-status chips (not stats): flee warning / boost timers
+      const chips = [];
+      if (this.fleeing) chips.push('🏃 RUN HOME!');
+      if (this.speedBoostT > 0) chips.push('🍬💨 ' + Math.ceil(this.speedBoostT) + 's');
+      if (this.warmT > 0) chips.push('☕🧣 ' + Math.ceil(this.warmT) + 's');
+      if (chips.length) {
+        ctx.font = '800 ' + (12 * ui) + 'px Fredoka, Nunito, sans-serif';
+        const label = chips.join('   ');
+        const cw = ctx.measureText(label).width + 22 * ui;
+        const cx0 = bx + (bw - cw) / 2, cy0 = by + bh + 5 * ui;
+        ctx.save();
+        rr(cx0, cy0, cw, 20 * ui, 10 * ui);
+        ctx.fillStyle = this.fleeing ? 'rgba(120,20,20,0.88)' : 'rgba(12,29,23,0.78)';
+        ctx.fill();
+        ctx.strokeStyle = this.fleeing ? 'rgba(255,150,130,0.8)' : 'rgba(255,222,130,0.4)';
+        ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = this.fleeing ? '#ffe866' : '#fff8eb';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx + bw / 2, cy0 + 10.5 * ui);
+        ctx.restore();
+        ctx.textBaseline = 'alphabetic';
+      }
       // v2.0.44: discovery pixelation — only AFTER Kamil appeared
       // and waved; brief (~1.15 s, peak mid-way), then melts back.
       if (this.kamilPixelT > 0 && ctx.canvas) {
@@ -6325,6 +6490,18 @@
     // hanging at the pillar's centre — the old rubble only drew a
     // small blob mid-pillar with the shadow still at its foot.
     _fort(ctx, f) {
+      // v2.7.61: the forts are proper Christmas snow-brick walls
+      // now — rounded snow blocks, a bumpy snowball crest, little
+      // end towers, a green garland with coloured bulbs and
+      // icicles — not bare white rectangles/pillars. Everything
+      // decorative is derived ONLY from the fort's own x/y (seed
+      // below), never from Math.random or the clock, so when Mr
+      // Fix-It rebuilds a demolished fort (hp back to 3, same
+      // footprint) it comes back EXACTLY the same fort: same
+      // bulb colours, same sparkles, same flag. Footprint,
+      // collision and 3-hit rule are untouched.
+      const seed = ((Math.round(f.x) * 7 + Math.round(f.y) * 13) % 5 + 5) % 5;
+      const BULBS = ['#ff5252', '#ffd23e', '#3ec6ff', '#7be382', '#ff8fd0'];
       if (f.hp <= 0) {
         const horiz = f.w >= f.h;
         const len = horiz ? f.w : f.h, thick = horiz ? f.h : f.w;
@@ -6342,46 +6519,181 @@
           ctx.beginPath(); ctx.ellipse(bx, by, rx, ry, 0, 0, 7); ctx.fill();
           ctx.fillStyle = 'rgba(160,190,225,0.35)'; // faint trampled flecks in the pile
           ctx.beginPath(); ctx.ellipse(bx + rx * 0.3, by + ry * 0.25, rx * 0.32, ry * 0.3, 0, 0, 7); ctx.fill();
+          // v2.7.61: the garland bulbs lie in the rubble where the
+          // wall stood — same colours the rebuilt fort will wear.
+          if (i % 2 === 0) {
+            ctx.fillStyle = BULBS[(i + seed) % BULBS.length];
+            ctx.beginPath(); ctx.arc(bx - rx * 0.35, by - ry * 0.2, 3, 0, 7); ctx.fill();
+          }
         }
         return;
       }
-      ctx.fillStyle = 'rgba(90,120,160,0.3)';
-      ctx.beginPath(); ctx.ellipse(f.x + f.w / 2 + 3, f.y + f.h + 5, f.w / 2, 8, 0, 0, 7); ctx.fill();
+      // v2.7.62: drawn as a STANDING wall in world orientation —
+      // no more rotating a horizontal wall 90 degrees for the
+      // side forts (that made crest, garland and icicles lie
+      // sideways, like the wall had fallen over). The wall is
+      // built from an axis (along its length) and a normal
+      // (toward the middle of the snowball field): a pale top
+      // face, a shaded front face standing up from the ground,
+      // snowball crest along the top, garland draped down the
+      // front face, little end towers and an upright flag.
+      // Heights are lower than v2.7.61 and differ per fort.
       const horiz = f.w >= f.h;
-      ctx.fillStyle = '#f7fbff';
-      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(f.x, f.y - 10, f.w, f.h + 10, 7); ctx.fill(); }
-      else ctx.fillRect(f.x, f.y - 10, f.w, f.h + 10);
-      ctx.strokeStyle = 'rgba(150,180,215,0.9)'; ctx.lineWidth = 2;
-      ctx.strokeRect(f.x + 1, f.y - 9, f.w - 2, f.h + 8);
-      ctx.strokeStyle = 'rgba(170,200,232,0.85)'; ctx.lineWidth = 1.8; // block seams
-      if (horiz) {
-        for (let bx = f.x + 26; bx < f.x + f.w - 6; bx += 26) {
-          ctx.beginPath(); ctx.moveTo(bx, f.y - 8); ctx.lineTo(bx, f.y + f.h - 2); ctx.stroke();
-        }
-        ctx.beginPath(); ctx.moveTo(f.x + 3, f.y + 4); ctx.lineTo(f.x + f.w - 3, f.y + 4); ctx.stroke();
-      } else {
-        for (let by = f.y + 24; by < f.y + f.h - 6; by += 24) {
-          ctx.beginPath(); ctx.moveTo(f.x + 3, by); ctx.lineTo(f.x + f.w - 3, by); ctx.stroke();
-        }
-        ctx.beginPath(); ctx.moveTo(f.x + f.w / 2, f.y - 6); ctx.lineTo(f.x + f.w / 2, f.y + f.h - 2); ctx.stroke();
-      }
-      ctx.fillStyle = '#ffffff'; // snowy top edge
-      ctx.fillRect(f.x, f.y - 13, f.w, 6);
-      if (f.hp < 3) { // cracks from sword hits
-        ctx.strokeStyle = 'rgba(110,150,195,0.9)'; ctx.lineWidth = 2;
-        const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+      const L = horiz ? f.w : f.h;          // wall length
+      const T = horiz ? f.h : f.w;          // wall thickness
+      const rise = f.rise || 16;            // how high it stands
+      const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+      const ax = horiz ? 1 : 0, ay = horiz ? 0 : 1;              // along the wall
+      const nx = horiz ? 0 : (cx < 314 ? 1 : -1), ny = horiz ? 1 : 0; // front faces the field centre
+      const hl = L / 2, ht = T / 2;
+      // u: along length, v: across thickness (front is +), up: height
+      const pt = (u, v, up) => [cx + ax * u + nx * v, cy + ay * u + ny * v - up];
+      const quad = (pts, fill, stroke) => {
         ctx.beginPath();
-        ctx.moveTo(cx - 16, cy - 12); ctx.lineTo(cx - 4, cy); ctx.lineTo(cx - 14, cy + 12);
-        if (f.hp < 2) { ctx.moveTo(cx + 18, cy - 10); ctx.lineTo(cx + 6, cy + 2); ctx.lineTo(cx + 16, cy + 13); }
+        pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.closePath();
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.8; ctx.stroke(); }
+      };
+      // v2.7.63: NO oval shadow/mound under the wall — those big
+      // pale ellipses read as eggs lying under the forts. The wall
+      // stands straight on the snow.
+      // end caps (the short sides of the wall), slightly shaded
+      for (const sd of [-1, 1]) {
+        quad([pt(sd * hl, -ht, rise), pt(sd * hl, ht * 0.1, rise),
+              pt(sd * hl, ht, 0), pt(sd * hl, -ht, 0)],
+          '#dbeaf9', 'rgba(130,170,215,0.8)');
+      }
+      // front face: stands up from the ground to the crest line
+      const faceTop = (u) => pt(u, ht * 0.1, rise);
+      const faceBase = (u) => pt(u, ht, 0);
+      const faceG = ctx.createLinearGradient(0, cy - rise - ht, 0, cy + ht + 4);
+      faceG.addColorStop(0, '#ffffff'); faceG.addColorStop(0.55, '#eef6ff');
+      faceG.addColorStop(1, '#c4dcf2');
+      quad([faceTop(-hl), faceTop(hl), faceBase(hl), faceBase(-hl)],
+        faceG, 'rgba(130,170,215,0.9)');
+      // snow-brick seams on the front face, clipped inside it.
+      // s runs 0 at the crest line to 1 at the ground.
+      const facePt = (u, s2) => pt(u, ht * 0.1 + s2 * ht * 0.9, rise * (1 - s2));
+      ctx.save();
+      ctx.beginPath();
+      [faceTop(-hl), faceTop(hl), faceBase(hl), faceBase(-hl)]
+        .forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath(); ctx.clip();
+      ctx.strokeStyle = 'rgba(150,190,230,0.8)'; ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      let [mx0, my0] = facePt(-hl, 0.52), [mx1, my1] = facePt(hl, 0.52);
+      ctx.moveTo(mx0, my0); ctx.lineTo(mx1, my1); ctx.stroke();
+      const bw = 26;
+      for (let bu = -hl + bw; bu < hl - 3; bu += bw) {
+        let [x0, y0] = facePt(bu, 0), [x1, y1] = facePt(bu, 0.52);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        [x0, y0] = facePt(bu - bw / 2, 0.52); [x1, y1] = facePt(bu - bw / 2, 1);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+      ctx.restore(); // v2.7.63 foot-shade oval removed with the mound
+      // top face: pale packed snow the crest sits on
+      quad([pt(-hl, -ht, rise), pt(hl, -ht, rise),
+            pt(hl, ht * 0.1, rise), pt(-hl, ht * 0.1, rise)],
+        '#ffffff', 'rgba(150,190,230,0.85)');
+      // Christmas garland draped down the front face, coloured
+      // bulbs — colours fixed by the fort seed (rebuild-proof)
+      const swags = Math.max(2, Math.round(L / 42));
+      ctx.strokeStyle = '#1f7a44'; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
+      for (let i = 0; i < swags; i++) {
+        const u0 = -hl + 10 + (L - 20) * (i / swags);
+        const u1 = -hl + 10 + (L - 20) * ((i + 1) / swags);
+        ctx.beginPath();
+        for (let j = 0; j <= 8; j++) {
+          const fr = j / 8;
+          const [gx, gy] = facePt(u0 + (u1 - u0) * fr, 0.24 + Math.sin(fr * Math.PI) * 0.3);
+          j ? ctx.lineTo(gx, gy) : ctx.moveTo(gx, gy);
+        }
+        ctx.stroke();
+        for (let j = 0; j <= 3; j++) {
+          const fr = j / 3;
+          const [bx2, by2] = facePt(u0 + (u1 - u0) * fr, 0.24 + Math.sin(fr * Math.PI) * 0.3);
+          ctx.fillStyle = BULBS[(i * 4 + j + seed) % BULBS.length];
+          ctx.beginPath(); ctx.arc(bx2, by2 + 2.2, 3.2, 0, 7); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.beginPath(); ctx.arc(bx2 - 1, by2 + 1.2, 1, 0, 7); ctx.fill();
+        }
+      }
+      // icicles under the crest (front-facing walls only — on a
+      // side wall they would point along the wall, not down)
+      if (horiz) {
+        ctx.fillStyle = 'rgba(190,230,255,0.9)';
+        const icN = Math.max(3, Math.round(L / 30));
+        for (let i = 0; i < icN; i++) {
+          const u = -hl + 14 + (L - 28) * (icN === 1 ? 0.5 : i / (icN - 1)) +
+            ((i * 17 + seed * 3) % 7) - 3;
+          const [ix, iy] = facePt(u, 0.06);
+          const il = 6 + ((i * 23 + seed) % 5);
+          ctx.beginPath();
+          ctx.moveTo(ix - 2.4, iy); ctx.lineTo(ix + 2.4, iy); ctx.lineTo(ix, iy + il);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      // bumpy snowball crest along the top — no straight edge
+      const crestN = Math.max(4, Math.round(L / 22));
+      for (let i = 0; i <= crestN; i++) {
+        const u = -hl + 7 + (L - 14) * (i / crestN);
+        const pr = 6.5 + ((i * 31 + seed * 7) % 4);
+        const [px, py] = pt(u, -ht * 0.35, rise + 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(150,190,230,0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = 'rgba(190,220,248,0.8)';
+        ctx.beginPath(); ctx.arc(px + pr * 0.35, py + pr * 0.4, pr * 0.38, 0, 7); ctx.fill();
+      }
+      // little end towers: stacked snowballs with a bulb on top
+      for (const sd of [-1, 1]) {
+        const u = sd * (hl - 4);
+        for (const [up, tr] of [[rise - 3, T * 0.42], [rise + 5, T * 0.31]]) {
+          const [tx, ty] = pt(u, -ht * 0.2, up);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(tx, ty, tr, 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(150,190,230,0.7)'; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.fillStyle = 'rgba(190,220,248,0.75)';
+          ctx.beginPath(); ctx.arc(tx + tr * 0.35, ty + tr * 0.42, tr * 0.4, 0, 7); ctx.fill();
+        }
+        const [bx3, by3] = pt(u, -ht * 0.2, rise + 5 + T * 0.31 + 3);
+        ctx.fillStyle = BULBS[(seed + (sd > 0 ? 2 : 0)) % BULBS.length];
+        ctx.beginPath(); ctx.arc(bx3, by3, 3.8, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.beginPath(); ctx.arc(bx3 - 1.2, by3 - 1.2, 1.2, 0, 7); ctx.fill();
+      }
+      // deterministic snow sparkles on the top face
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      for (let i = 0; i < 6; i++) {
+        const u = -hl + 9 + ((i * 41 + seed * 19) % Math.max(18, L - 18));
+        const [sx, sy] = pt(u, -ht * 0.5 + ((i * 29 + seed * 11) % Math.max(6, T * 0.5)), rise + 1);
+        ctx.beginPath(); ctx.arc(sx, sy, 1.5, 0, 7); ctx.fill();
+      }
+      if (f.hp < 3) { // cracks from sword hits, down the front face
+        ctx.strokeStyle = 'rgba(100,145,195,0.95)'; ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        let [c0x, c0y] = facePt(-14, 0.05), [c1x, c1y] = facePt(-5, 0.5),
+            [c2x, c2y] = facePt(-13, 0.95);
+        ctx.moveTo(c0x, c0y); ctx.lineTo(c1x, c1y); ctx.lineTo(c2x, c2y);
+        if (f.hp < 2) {
+          [c0x, c0y] = facePt(16, 0.05); [c1x, c1y] = facePt(7, 0.5);
+          [c2x, c2y] = facePt(15, 0.95);
+          ctx.moveTo(c0x, c0y); ctx.lineTo(c1x, c1y); ctx.lineTo(c2x, c2y);
+        }
         ctx.stroke();
       }
-      // little flag on top
-      const fx = f.x + f.w / 2;
-      ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(fx, f.y - 12); ctx.lineTo(fx, f.y - 34); ctx.stroke();
-      ctx.fillStyle = '#d9383a';
-      ctx.beginPath(); ctx.moveTo(fx, f.y - 34); ctx.lineTo(fx + 17, f.y - 28); ctx.lineTo(fx, f.y - 22);
+      // little flag on top, always upright — red or blue by the
+      // fort seed, so a rebuild flies the same flag
+      const [flx, fly] = pt(0, -ht * 0.3, rise + 3);
+      ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(flx, fly + 3); ctx.lineTo(flx, fly - 19); ctx.stroke();
+      ctx.fillStyle = seed % 2 ? '#2e5fa3' : '#d9383a';
+      ctx.beginPath();
+      ctx.moveTo(flx, fly - 19); ctx.lineTo(flx + 16, fly - 14); ctx.lineTo(flx, fly - 9);
       ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(flx + 5.5, fly - 14, 2, 0, 7); ctx.fill();
     }
     // v2.0.25: round picnic table Nathaniel can climb over
     _yardTable(ctx, tb) {
@@ -6747,9 +7059,26 @@
       }
       ctx.fillStyle = '#fff8e6';
       ctx.fillText(label, x, b.y + 41);
-      ctx.fillStyle = '#ffd866'; // ranking dots under the name
-      for (const dx of [-16, 0, 16]) {
-        ctx.beginPath(); ctx.arc(x + dx, b.y + 51, 2, 0, 7); ctx.fill();
+      // v2.7.61: the board itself advertises the waiting
+      // bonuses — gift line under the name, pulsing badge with
+      // the count when bonuses are actually waiting there.
+      const waiting = this.pendingBonusCount || 0;
+      ctx.font = '900 10.5px Fredoka, Nunito, sans-serif';
+      ctx.fillStyle = waiting > 0 ? '#ffe866' : 'rgba(255,248,230,0.85)';
+      ctx.fillText(waiting > 0 ? '🎁 ' + waiting + ' BONUS' + (waiting === 1 ? '' : 'ES') + ' WAITING!'
+        : '🎁 BONUSES + STATS', x, b.y + 52);
+      if (waiting > 0) {
+        const pulse = 1 + Math.sin(t * 5) * 0.12;
+        ctx.save();
+        ctx.translate(b.x + b.w - 4, b.y - 2);
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = '#e91e8c';
+        ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 13px Fredoka, Nunito, sans-serif';
+        ctx.fillText(String(waiting), 0, 1);
+        ctx.restore();
       }
       ctx.textBaseline = 'alphabetic';
     }
@@ -8102,6 +8431,9 @@
     }
   }
   WinterYard.W = W; WinterYard.H = H; WinterYard.WORLD_EAST = WORLD_EAST; WinterYard.COOP = COOP;
+  // v2.7.64: the real Kamil sprite, shared with the sled race
+  // and its rival-select portrait (feet-at-origin, ~62 px tall).
+  WinterYard.drawKamilMan = (ctx, t) => WinterYard.prototype._kamilMan.call(null, ctx, t || 0);
   global.WinterYard = WinterYard;
 })(window);
 

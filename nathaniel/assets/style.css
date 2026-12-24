@@ -1935,3 +1935,660 @@ body.leaderboard-open #touch-controls { visibility: hidden; }
   .leaderboard-close { margin-top: 8px; padding: 7px 14px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .leaderboard-card { animation: none; } }
+
+/* ===== v2.7.56: AAA thumb ergonomics (user S25 landscape shot) =====
+   The joystick sat too far right and too high in landscape. Root
+   causes: #touch-controls was a max-width:680px strip centred with
+   margin:auto, so on an ~890px-wide phone landscape (and far worse
+   on tablets, ~1180px) the "left" control started 100-250px from
+   the left edge, and fullscreen lifted the whole cluster +56px.
+   How the AAA mobile games do it (CoD Mobile, PUBG Mobile, Genshin,
+   Brawl Stars): movement stick anchored in the bottom-left thumb
+   arc, actions in the bottom-right arc, nothing drifting toward
+   screen centre, targets well above the 44pt/48dp platform floors,
+   edge insets big enough to stay out of system gesture zones but
+   small enough for a child's thumb (16-36px here, scaling with
+   width), and a floating stick origin (game.js) so the stick
+   centres under the thumb wherever it lands in the activation
+   zone instead of forcing the thumb to find a fixed spot. */
+#touch-controls {
+  max-width: none;
+  margin: 0;
+  bottom: max(14px, env(safe-area-inset-bottom), var(--bottom-padding, 0px));
+  padding-left: max(clamp(14px, 3.4vw, 36px), min(env(safe-area-inset-left, 0px), 36px));
+  padding-right: max(clamp(14px, 3.4vw, 36px), min(env(safe-area-inset-right, 0px), 36px));
+}
+/* Fullscreen lift (user, v2.7.56): portrait gets a real extra
+   padding — in fullscreen portrait the buttons otherwise sit on
+   the very bottom edge and cover the game/thumbs. Landscape only
+   a gentle lift clear of the gesture edge, not the old +56px
+   that parked the stick mid-screen. */
+body.fs-mode #touch-controls {
+  bottom: calc(max(14px, env(safe-area-inset-bottom), var(--bottom-padding, 0px)) + 8px);
+}
+@media (orientation: portrait) {
+  body.fs-mode #touch-controls {
+    bottom: calc(max(14px, env(safe-area-inset-bottom), var(--bottom-padding, 0px)) + 40px);
+  }
+}
+
+/* Landscape HUD (user, v2.7.56): nothing in the middle of the
+   screen. Euros + goal top-left; timer + stealth join mute/pause
+   in the top-right cluster; the centre top stays free for the
+   slim energy pill (yard.js) and, mostly, for the game. */
+@media (orientation: landscape) {
+  #hud { justify-content: flex-start; }
+  .hud-left { flex-direction: row; align-items: center; gap: 8px; }
+  .hud-center { flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #hud { top: max(6px, env(safe-area-inset-top)); }
+  #hud .pill { padding: 4px 10px; font-size: 14px; }
+  #hud .euro-pill { font-size: 17px; }
+  #hud .timer-pill { font-size: 15px; }
+  #hud .icon-btn { width: 36px; height: 36px; font-size: 15px; }
+  .goal-wrap { min-width: 118px; }
+}
+
+/* Activation zone is bigger than the drawn stick (floating origin
+   in game.js): +64px toward screen centre, +48px up, so a small
+   thumb landing near the stick still grabs it. It rides on a
+   pseudo-element so the wider grab area never takes layout width
+   and shoves the action buttons off the right edge on narrow
+   portrait phones. The drawn base stays home at the zone's
+   bottom-left, MOVE hint under it. */
+.joystick-zone {
+  width: var(--joy);
+  height: calc(var(--joy) + 18px);
+  display: block;
+  transition: transform 0.18s ease;
+}
+.joystick-zone::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(var(--joy) + 64px);
+  height: calc(var(--joy) + 66px);
+}
+.joystick-zone.joy-live { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .joystick-zone { transition: none; }
+}
+.joystick-base {
+  position: absolute;
+  left: 0;
+  bottom: 18px;
+  width: calc(var(--joy) - 14px);
+  height: calc(var(--joy) - 14px);
+}
+.joystick-knob {
+  width: calc(var(--joy) * 0.4);
+  height: calc(var(--joy) * 0.4);
+  margin-left: calc(var(--joy) * -0.2);
+  margin-top: calc(var(--joy) * -0.2);
+}
+.control-hint {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--joy);
+  margin-top: 0;
+  text-align: center;
+}
+
+/* Action cluster as a thumb arc (AAA layout): the big primary
+   button rests lowest at the corner, secondaries step up-left
+   along the right thumb's sweep instead of a flat row. */
+.action-buttons { gap: clamp(6px, 1.6vw, 14px); }
+.sneak-btn { margin-bottom: 10px; }
+.tiptoe-btn { margin-bottom: 20px; min-width: 48px; min-height: 48px; }
+
+/* Phone landscape (short height): size from height so the cluster
+   fits the thumb arc without eating the view; everything stays
+   above the 48dp floor, stick base ~92-108px across. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --joy: clamp(106px, 26vh, 122px);
+    --btn-pounce: clamp(80px, 20.5vh, 90px);
+    --btn-hide: clamp(62px, 16vh, 70px);
+    --btn-tiptoe: clamp(52px, 13.5vh, 58px);
+  }
+  .alien-fire-btn { width: clamp(86px, 21vh, 96px); height: clamp(86px, 21vh, 96px); }
+}
+
+/* Tablets (and desktop): controls grow for small hands and stay
+   glued to the corners — no centred strip, so a 1180px-wide
+   tablet landscape no longer strands the stick 250px from the
+   edge where no child thumb reaches. */
+@media (min-width: 700px) and (min-height: 501px) {
+  :root {
+    --joy: clamp(134px, 16.5vw, 158px);
+    --btn-pounce: clamp(96px, 11.5vw, 114px);
+    --btn-hide: clamp(74px, 9vw, 88px);
+    --btn-tiptoe: clamp(60px, 7.2vw, 72px);
+  }
+  .alien-fire-btn { width: clamp(104px, 12.5vw, 126px); height: clamp(104px, 12.5vw, 126px); }
+  .sneak-btn { margin-bottom: 14px; }
+  .tiptoe-btn { margin-bottom: 28px; }
+}
+
+/* Very narrow portrait phones: keep joystick + 3 buttons + insets
+   inside the screen width. */
+@media (max-width: 340px) {
+  :root {
+    --joy: 96px;
+    --btn-pounce: 74px;
+    --btn-hide: 54px;
+    --btn-tiptoe: 48px;
+  }
+}
+
+/* v2.7.56: leaderboard carries the yard stats now (17 rows) —
+   in short landscape it goes three columns and compact so the
+   title and BACK button stay on screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .leaderboard-card { max-width: 580px; padding: 8px 12px 9px; }
+  .leaderboard-card .festive-ribbon { display: none; }
+  .leaderboard-title { font-size: 18px; margin: 0 0 6px; }
+  .lb-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .lb-row { padding: 3px 7px; font-size: 10.5px; border-radius: 8px; }
+  .lb-row b { font-size: 12.5px; }
+  .lb-row.lb-wide { grid-column: span 3; }
+  .lb-credits { margin-top: 6px; font-size: 10.5px; line-height: 1.35; }
+  .leaderboard-close { margin-top: 7px; padding: 6px 14px; font-size: 14px; }
+}
+
+/* ===== v2.7.56 easter egg: admin password + money editor =====
+   7 taps on the NATHANIEL title. The title gives a tiny pulse per
+   tap so the admin knows the taps register; nothing else shows. */
+.game-title { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.game-title.admin-tap { animation: adminTapPulse 0.18s ease; }
+@keyframes adminTapPulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-title.admin-tap { animation: none; }
+}
+.admin-pass { z-index: 90; }
+.admin-pass-card { max-width: 340px; padding: 16px 18px 14px; animation: creditsPop 0.24s ease-out; }
+@media (prefers-reduced-motion: reduce) { .admin-pass-card { animation: none; } }
+.admin-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 211, 102, 0.55);
+  background: rgba(7, 20, 15, 0.72);
+  color: #fff8eb;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+.admin-input:focus { border-color: var(--gold-bright); }
+.admin-error {
+  margin: 8px 0 0;
+  color: #ff9a8a;
+  font-weight: 800;
+  font-size: 14px;
+}
+.admin-note {
+  margin: 9px 2px 0;
+  color: rgba(226, 240, 232, 0.78);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.admin-pass .admin-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 13px;
+}
+.admin-pass .admin-actions .primary-btn,
+.admin-pass .admin-actions .secondary-btn { width: 100%; }
+.admin-pending {
+  margin: 7px 0 0;
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .admin-pass-card { padding: 10px 14px 9px; }
+  .admin-pass-card .modal-title { font-size: 20px; }
+  .admin-input { padding: 9px 12px; font-size: 17px; margin-top: 6px; }
+  .admin-pass .admin-actions { flex-direction: row; margin-top: 9px; }
+}
+
+/* ===== v2.7.57: fixed proportions + OPTIONS zoom =====
+   The world camera now frames the same slice of world on every
+   screen (game.js VIEW_SHORT), and the UI grows with the screen
+   instead of staying phone-sized on a tablet/desktop: HUD pills,
+   toast, alien HUD and the prank pill read --ui-scale (width-
+   capped so the top clusters never collide), menu/pause/end/
+   mini-game cards read the bolder --card-scale. Both are set by
+   resizeCanvas; phones stay at 1. Thumb controls keep their
+   physical caps — small hands do not grow with the screen. */
+:root { --ui-scale: 1; --card-scale: 1; }
+.card { zoom: var(--card-scale); }
+.hud-left { transform: scale(var(--ui-scale)); transform-origin: top left; }
+.hud-center { transform: scale(var(--ui-scale)); transform-origin: top center; }
+.hud-right { transform: scale(var(--ui-scale)); transform-origin: top right; }
+@media (orientation: landscape) {
+  .hud-center { transform-origin: top right; }
+}
+#hud .egg-pill {
+  top: calc(46px * var(--ui-scale));
+  transform: scale(var(--ui-scale));
+  transform-origin: top right;
+}
+@keyframes eggBasketPulse {
+  0%, 100% { transform: scale(var(--ui-scale)); }
+  50% { transform: scale(calc(var(--ui-scale) * 1.07)); }
+}
+.toast-banner {
+  top: calc(max(8px, env(safe-area-inset-top)) + 84px * var(--ui-scale));
+  transform: translateX(-50%) scale(var(--ui-scale));
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(calc(var(--ui-scale) * 0.92)); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(var(--ui-scale)); }
+}
+.alien-hud-left { transform: scale(var(--ui-scale)); transform-origin: top left; }
+.alien-exit-btn { transform: scale(var(--ui-scale)); transform-origin: top right; }
+.alien-exit-btn:active { transform: scale(calc(var(--ui-scale) * 0.94)); }
+.prank-btn { transform: scale(var(--ui-scale)); transform-origin: bottom right; }
+.prank-btn:active { transform: scale(calc(var(--ui-scale) * 0.95)); }
+.fs-corner-btn {
+  width: calc(46px * var(--ui-scale));
+  height: calc(46px * var(--ui-scale));
+  font-size: calc(20px * var(--ui-scale));
+}
+.options-corner-btn { left: max(12px, env(safe-area-inset-left, 0px)); right: auto; }
+.pre-start-btn, .pre-load-box { zoom: var(--ui-scale); }
+
+/* OPTIONS card: big slider + steppers + presets, thumb-first */
+.options-screen { z-index: 80; }
+.options-card { max-width: 380px; animation: creditsPop 0.24s ease-out; }
+@media (prefers-reduced-motion: reduce) { .options-card { animation: none; } }
+.zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.zoom-step-btn {
+  flex: 0 0 auto;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 218, 128, 0.6);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zoom-step-btn:active { transform: scale(0.92); background: rgba(255, 207, 74, 0.3); }
+.zoom-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 50px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.zoom-slider::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2e9e5b, var(--gold) 65%, #ff7a5c);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.zoom-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  margin-top: -13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff4d2, #f5b942 58%, #b87410);
+  border: 2.5px solid #fff8eb;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.zoom-slider::-moz-range-track {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2e9e5b, var(--gold) 65%, #ff7a5c);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.zoom-slider::-moz-range-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff4d2, #f5b942 58%, #b87410);
+  border: 2.5px solid #fff8eb;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.zoom-value {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  line-height: 1.1;
+  margin-top: 2px;
+}
+.zoom-presets {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin-top: 10px;
+}
+.zoom-preset-btn {
+  padding: 8px 2px 7px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 218, 128, 0.4);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zoom-preset-btn span {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  color: rgba(226, 240, 232, 0.72);
+}
+.zoom-preset-btn.active {
+  background: var(--gold);
+  border-color: #fff3c4;
+  color: #3d2100;
+}
+.zoom-preset-btn.active span { color: rgba(61, 33, 0, 0.75); }
+.options-back { margin-top: 14px; }
+#pause-zoom-value { color: var(--gold-bright); }
+.prank-btn.hidden-prank { transform: translateY(8px) scale(calc(var(--ui-scale) * 0.92)); }
+
+/* v2.7.57 fix round (screenshot audit): HUD clusters scale with
+   zoom, not transform — zoom takes layout space, so the scaled
+   timer/stealth cluster can never slide under mute/pause on a
+   desktop (transform overlapped them). Same for toast/alien/
+   prank/egg pill. */
+.hud-left, .hud-center, .hud-right { transform: none; zoom: var(--ui-scale); }
+#hud .egg-pill { transform: none; zoom: var(--ui-scale); top: 46px; }
+@keyframes eggBasketPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+.toast-banner { zoom: var(--ui-scale); transform: translateX(-50%); }
+@keyframes toastIn {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.alien-hud-left, .alien-exit-btn { transform: none; zoom: var(--ui-scale); }
+.alien-exit-btn:active { transform: scale(0.94); }
+.prank-btn { transform: none; zoom: var(--ui-scale); }
+.prank-btn:active { transform: scale(0.94); }
+.prank-btn.hidden-prank { transform: translateY(8px) scale(0.92); }
+
+/* Gear + fullscreen corners must clear the version ribbon on a
+   narrow portrait phone. */
+@media (max-width: 480px) {
+  #start-screen .festive-ribbon {
+    font-size: 10.5px;
+    padding: 5px 10px;
+    max-width: calc(100vw - 126px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Short landscape: pause gained the OPTIONS button, so the whole
+   pause card compacts to fit one screen (no scroll to RELOAD);
+   options card likewise. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #pause-screen .card { padding: 10px 16px; }
+  #pause-screen .modal-title { font-size: 21px; margin-bottom: 2px; }
+  #pause-screen .modal-desc { display: none; }
+  #pause-screen .pause-progress { margin: 2px 0 8px; font-size: 13.5px; }
+  #pause-screen .modal-actions { gap: 6px; }
+  #pause-screen .primary-btn { padding: 8px 16px; font-size: 17px; }
+  #pause-screen .secondary-btn { padding: 7px 14px; font-size: 14.5px; }
+  #pause-screen .ghost-btn { padding: 6px 12px; font-size: 13px; }
+  .options-card { padding: 10px 16px; }
+  .options-card .modal-title { font-size: 22px; margin-bottom: 2px; }
+  .options-card .festive-ribbon { margin-bottom: 2px; }
+  .zoom-row { margin-top: 2px; }
+  .zoom-step-btn { width: 42px; height: 42px; font-size: 23px; }
+  .zoom-slider { height: 42px; }
+  .zoom-value { font-size: 26px; }
+  .zoom-presets { margin-top: 6px; }
+  .zoom-preset-btn { padding: 5px 2px 4px; font-size: 14px; }
+  .options-card .admin-note { margin-top: 6px; font-size: 11.5px; }
+  .options-back { margin-top: 8px; padding: 9px 16px; font-size: 17px; }
+}
+@media (max-width: 480px) {
+  #start-screen .festive-ribbon { letter-spacing: 0.2px; padding: 5px 9px; max-width: calc(100vw - 118px); }
+}
+
+/* ===== v2.7.58: pinch zoom readout + five presets ===== */
+.zoom-preset-btn { font-size: 15px; }
+.zoom-preset-btn span { font-size: 9.5px; }
+.zoom-pill {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(10, 31, 24, 0.88);
+  border: 2px solid var(--gold);
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 19px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  z-index: 26;
+  white-space: nowrap;
+  pointer-events: none;
+  zoom: var(--ui-scale);
+}
+.zoom-pill.hidden { display: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .zoom-preset-btn { font-size: 13.5px; }
+  .zoom-pill { top: calc(max(8px, env(safe-area-inset-top)) + 52px); font-size: 16px; padding: 5px 14px; }
+}
+
+/* ===== v2.7.59: skipped bonuses on the leaderboard =====
+   Chosen by hand, never reminded by popup. Compact gold buttons
+   under the stats; they wrap, so even all five fit a phone. */
+.lb-bonuses { margin-top: 10px; }
+.lb-bonuses.hidden { display: none; }
+.lb-bonuses-head {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  margin-bottom: 6px;
+}
+.lb-bonuses-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.lb-bonus-btn {
+  border: 2px solid var(--gold);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe680, #ffb52e);
+  color: #4d2c00;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 7px 13px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  -webkit-tap-highlight-color: transparent;
+}
+.lb-bonus-btn:active { transform: translateY(1px); }
+@media (max-height: 500px) and (orientation: landscape) {
+  .lb-bonuses { margin-top: 6px; }
+  .lb-bonuses-head { font-size: 12px; margin-bottom: 4px; }
+  .lb-bonus-btn { font-size: 12px; padding: 5px 10px; }
+}
+
+/* ===== v2.7.59: SLED RACE opponent select + item button ===== */
+#mg-sled-select.hidden { display: none !important; }
+.sled-racers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+.sled-racer-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 7px 4px 6px;
+  border-radius: 14px;
+  border: 2.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+  color: #eef6f0;
+  font-family: var(--font-display);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.sled-racer-btn canvas { width: 46px; height: 46px; pointer-events: none; }
+.sled-racer-btn .sled-racer-name { font-weight: 700; font-size: 12.5px; line-height: 1.1; }
+.sled-racer-btn .sled-racer-trait { font-size: 9.5px; font-weight: 800; opacity: 0.75; line-height: 1.15; }
+.sled-racer-btn .sled-racer-diff { font-size: 8.5px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.2; }
+.sled-racer-btn .diff-1, .sled-racer-btn .diff-2 { color: #7be382; }
+.sled-racer-btn .diff-3 { color: #ffd23e; }
+.sled-racer-btn .diff-4 { color: #ff9f43; }
+.sled-racer-btn .diff-5 { color: #ff6b81; }
+.sled-racer-btn .diff-6 { color: #c084fc; text-shadow: 0 0 6px rgba(192, 132, 252, 0.8); }
+.sled-racer-btn.selected {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(255, 207, 74, 0.34), rgba(255, 149, 0, 0.22));
+  box-shadow: 0 0 0 2px rgba(255, 207, 74, 0.45), 0 5px 14px rgba(0, 0, 0, 0.4);
+}
+.sled-racer-btn.locked { opacity: 0.55; filter: grayscale(0.7); cursor: not-allowed; }
+.sled-select-hint {
+  margin: 9px 0 2px;
+  font-weight: 800; font-size: 13px; color: var(--gold-bright);
+  min-height: 18px;
+}
+.mg-sled-controls {
+  display: flex; align-items: flex-end; justify-content: center; gap: 18px;
+}
+.sled-item-btn {
+  width: 104px; height: 104px; flex: 0 0 auto;
+  margin-bottom: 22px;
+  border-radius: 50%;
+  border: 3px solid var(--gold);
+  background: radial-gradient(circle at 38% 30%, #ff9d5c, #e8431f 68%, #b02a10);
+  color: #fff;
+  font-family: var(--font-display);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.sled-item-btn:active { transform: scale(0.94); }
+.sled-item-btn.hidden { display: none !important; }
+.sled-item-btn.empty { filter: grayscale(0.75) brightness(0.75); }
+.sled-item-icon { font-size: 38px; line-height: 1.05; }
+.sled-item-label { font-size: 12px; font-weight: 700; letter-spacing: 0.4px; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .sled-racers { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .sled-racer-btn canvas { width: 36px; height: 36px; }
+  .sled-item-btn { width: 88px; height: 88px; }
+  .sled-item-icon { font-size: 30px; }
+}
+
+/* ===== v2.7.61: BONUSES button + popup on the leaderboard =====
+   Waiting bonuses first, in plain English: a big colourful
+   BONUSES button at the top of the board, then a popup where
+   ready bonuses are colourful and tappable and the rest are
+   grey with the reason written on them. */
+.lb-subtitle {
+  margin: 0 0 8px; text-align: center;
+  font-size: 13.5px; font-weight: 800; color: #ffe9a8;
+}
+.lb-bonuses-btn {
+  display: block; width: 100%; margin: 2px 0 6px;
+  padding: 12px 16px; border: 3px solid #fff3d6; border-radius: 16px;
+  background: linear-gradient(180deg, #ff8fd0, #e91e8c);
+  color: #fff; font-family: inherit; font-size: 19px; font-weight: 900;
+  letter-spacing: 0.4px; cursor: pointer;
+  box-shadow: 0 4px 0 rgba(120, 10, 70, 0.55);
+}
+.lb-bonuses-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(120,10,70,.55); }
+.lb-bonuses-btn.has-waiting { animation: lbBonusesPulse 0.8s infinite alternate ease-in-out; }
+@keyframes lbBonusesPulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.18); }
+}
+.lb-bonuses-hint {
+  text-align: center; font-size: 12.5px; font-weight: 700;
+  color: rgba(255, 248, 230, 0.85); margin: 0 0 8px;
+}
+.bonus-popup { z-index: 90; }
+.bonus-popup-card { max-width: 460px; }
+.bonus-popup-list { display: flex; flex-direction: column; gap: 9px; margin: 4px 0 6px; }
+.bonus-popup-btn {
+  width: 100%; padding: 13px 14px; border-radius: 15px;
+  font-family: inherit; font-size: 16.5px; font-weight: 900;
+  text-align: left; border: 3px solid rgba(255,255,255,0.85);
+  color: #fff; cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0,0,0,0.35);
+}
+.bonus-popup-btn.available:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.bonus-popup-btn.bonus-c-gold  { background: linear-gradient(180deg, #ffcf4a, #e8930c); color: #4d2c00; }
+.bonus-popup-btn.bonus-c-pink  { background: linear-gradient(180deg, #ff8fd0, #d63384); }
+.bonus-popup-btn.bonus-c-green { background: linear-gradient(180deg, #3ecf6e, #1f8a44); }
+.bonus-popup-btn.bonus-c-blue  { background: linear-gradient(180deg, #54c8ff, #1668c9); }
+.bonus-popup-btn.bonus-c-red   { background: linear-gradient(180deg, #ff6b5e, #c62828); }
+.bonus-popup-btn.unavailable {
+  background: linear-gradient(180deg, #6b7280, #4b5563);
+  border-color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.72);
+  cursor: not-allowed; box-shadow: none;
+  filter: grayscale(0.85);
+}
+@media (max-height: 520px) {
+  .lb-subtitle { font-size: 11.5px; margin-bottom: 5px; }
+  .lb-bonuses-btn { padding: 8px 12px; font-size: 16px; }
+  .bonus-popup-btn { padding: 9px 11px; font-size: 14px; }
+  .bonus-popup-list { gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-bonuses-btn.has-waiting { animation: none; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* v2.7.61: leaderboard + bonus popup fit a short phone screen */
+  .leaderboard-card .lb-subtitle,
+  .leaderboard-card .lb-bonuses-hint { display: none; }
+  .leaderboard-card .leaderboard-title { font-size: 20px; margin: 0 0 5px; }
+  .lb-bonuses-btn { padding: 7px 12px; font-size: 16px; margin-bottom: 6px; }
+  .leaderboard-card .lb-credits { font-size: 10px; line-height: 1.3; margin-top: 5px; }
+  .bonus-popup-card { padding: 8px 14px 10px; }
+  .bonus-popup-card .festive-ribbon { display: none; }
+  .bonus-popup-card .modal-title { font-size: 21px; margin: 0 0 3px; }
+  .bonus-popup-card .lb-subtitle { font-size: 11.5px; margin-bottom: 6px; }
+  .bonus-popup-list { gap: 5px; margin-bottom: 7px; }
+  .bonus-popup-btn { padding: 7px 11px; font-size: 14px; border-radius: 11px; }
+}

@@ -1,7 +1,11 @@
 // Unlockable Christmas Bonus Mini-Games (v2.0.20 thresholds):
-// Euro Rain €10, Gift Rush €30, Light the Tree €50, Snowball Fight €70.
-// Every bonus game pays at most €10, so a bonus can never chain straight
-// into the next threshold 20 euros later.
+// Euro Rain €10, Gift Rush €30, Light the Tree €50, Snowball Fight €70,
+// and the v2.7.56 grand finale: Santa's Golden Sleigh at €150.
+// Every threshold bonus game pays at most €10 (Santa €20 — he is last,
+// there is no next threshold to chain into), so a bonus can never chain
+// straight into the next threshold 20 euros later. The playground sled
+// race is not a threshold bonus; since v2.7.61 it pays at
+// most €3 total: winner €3, 2nd €1, last place €0.
 (function (global) {
   'use strict';
 
@@ -38,17 +42,44 @@
       duration: 15,
       maxBonus: 10,
     },
-    // v2.0.25: sled run from the playground hill — about two minutes
-    // downhill, randomly generated but with fair spacing logic
-    // (see _genSledTrack). Coins on the track are the reward, and
-    // there are never more than €10 of them, like every mini-game.
+    // v2.7.56: the €150 grand finale. Santa's sleigh crosses the
+    // sky dropping presents; Nathaniel catches them in the big
+    // sack. 🎁 €1, 🌟 €2, the rare golden present €5, coal 🪨 -€1.
+    // 25 seconds, max €20 — the biggest bonus in the game.
+    santa_sleigh: {
+      id: 'santa_sleigh',
+      title: "🎅 SANTA'S GOLDEN SLEIGH!",
+      ribbon: '👑 €150 GRAND BONUS UNLOCKED!',
+      desc: "Santa is flying over the house dropping presents! Slide Nathaniel's big sack to catch 🎁 €1, 🌟 €2 and the rare golden present €5! Dodge the coal 🪨!",
+      duration: 25,
+      maxBonus: 20,
+    },
+    // v2.0.25: sled run from the playground hill.
+    // v2.7.59: rebuilt as a proper SLED RACE, Crash-Team-Racing
+    // style — Nathaniel picks TWO rivals (family, Mr Fix-It, and
+    // Kamil once unlocked), countdown with a rocket start, drift
+    // boosts, ❓ item crates, banana/ice traps, homing snowballs,
+    // turbos and shields. Reward cap was €10: 7 track coins +
+    // podium prize €3/€2/€1.
+    // v2.7.60: tuned for a 7-year-old (Castiel: too hard even for
+    // him) — far fewer obstacles, 12 coins, ❓ crates in pairs,
+    // ⚡ boost pads, slower top speed, rivals who genuinely crash
+    // into things, and a pulled-back camera so much more of the
+    // track ahead is visible.
+    // v2.7.61: STILL too hard, so: Nathaniel is now plainly the
+    // fastest sled, rivals stumble on their own, dodge worse and
+    // hesitate with items, and his snowballs AUTO-AIM (lock-on
+    // reticle, homing forward or backward) so a throw actually
+    // hits something. Track stars ⭐ are just for fun + a tiny
+    // boost — euros come only from the podium: winner €3,
+    // 2nd €1, LAST PLACE €0. Max €3 for the whole race.
     sled_run: {
       id: 'sled_run',
-      title: '🛷 SLED RUN!',
-      ribbon: '🛷 THE BIG SLED HILL!',
-      desc: 'Steer with the joystick (or drag on the snow), flick it up / swipe up to hop, and fly off the ramps! Dodge trees, rocks and snowmen, grab the € coins — max €10!',
-      duration: 120,
-      maxBonus: 10,
+      title: '🛷 SLED RACE!',
+      ribbon: '🏁 THE BIG SLED RACE!',
+      desc: 'Pick 2 rivals and race them down the hill! Grab ⭐ stars, ❓ crates and ⚡ boost pads, drop traps and fire auto-aim snowballs 🎯☃️! Winner €3, 2nd €1, last place €0.',
+      duration: 150,
+      maxBonus: 3,
       isSled: true,
     },
     // v2.0.29: Nu Pogodi-style egg catch in the coop. Hens roll
@@ -112,6 +143,59 @@
     },
   };
 
+  // v2.7.59 sled race roster. speed = top-speed factor, skill =
+  // obstacle avoidance, aggro = how keen they are with items/traps.
+  // v2.7.60: skill lowered across the board — rivals must visibly
+  // bonk into trees and rocks too, not glide through perfectly.
+  const SLED_RACERS = [
+    // v2.7.62: REAL difficulty tiers (diff shown as stars on the
+    // select screen). Cioci is weak and wobbly, Daddy is properly
+    // good, and the girls (Oliwia, Lenka) are genuinely hard.
+    // v2.7.63: the girls are harder still, and Kamil the game
+    // admin is the HARDEST of all (diff 6): speedF 1.12 makes his
+    // top speed EXACTLY Nathaniel's (rival base 302+168p x 1.12 =
+    // 338+188p, the player's own curve — never slower), skill
+    // 0.98 means he almost never stumbles and steers round
+    // obstacles instead of hitting them (see _updateSledRival).
+    { id: 'cioci',  name: 'Cioci',      icon: '🧣', color: '#156b59', trait: 'Wobbly sled',     diff: 1, speedF: 0.90, skill: 0.30, aggro: 0.30 },
+    { id: 'babci',  name: 'Babci',      icon: '👵', color: '#6c3b7a', trait: 'Trap queen',      diff: 2, speedF: 0.93, skill: 0.45, aggro: 0.60 },
+    { id: 'remek',  name: 'Remek',      icon: '🪵', color: '#7a4a1f', trait: 'Strong & heavy',  diff: 2, speedF: 0.96, skill: 0.40, aggro: 0.32 },
+    { id: 'fixit',  name: 'Mr Fix-It',  icon: '🔧', color: '#b45309', trait: 'Fixes & boosts',  diff: 3, speedF: 0.99, skill: 0.56, aggro: 0.48 },
+    { id: 'anika',  name: 'Mummy',      icon: '👩', color: '#9e2b58', trait: 'Smooth steering', diff: 3, speedF: 1.00, skill: 0.64, aggro: 0.38 },
+    { id: 'daddy',  name: 'Daddy',      icon: '👨', color: '#a62629', trait: 'Fast & brave',    diff: 4, speedF: 1.03, skill: 0.68, aggro: 0.50 },
+    { id: 'oliwia', name: 'Oliwia',     icon: '🎀', color: '#c2185b', trait: 'Light & nimble',  diff: 5, speedF: 1.08, skill: 0.88, aggro: 0.65 },
+    { id: 'lena',   name: 'Lenka',      icon: '🌼', color: '#0f766e', trait: 'Careful lines',   diff: 5, speedF: 1.09, skill: 0.92, aggro: 0.60 },
+    { id: 'kamil',  name: 'Kamil',      icon: '🕵️', color: '#1d7a46', trait: 'Game admin!',     diff: 6, speedF: 1.12, skill: 0.98, aggro: 0.85, locked: true },
+  ];
+  const SLED_ITEMS = {
+    banana:   { icon: '🍌', label: 'BANANA!' },
+    ice:      { icon: '🧊', label: 'ICE TRAP!' },
+    snowball: { icon: '☃️', label: '🎯 FIRE!' }, // v2.7.61 auto-aim
+    turbo:    { icon: '⚡', label: 'TURBO!' },
+    shield:   { icon: '🛡️', label: 'SHIELD!' },
+  };
+
+  // v2.7.64: the REAL character faces from the game itself —
+  // no generic emoji / hand-drawn heads. Draws the character's
+  // own front sprite (head + torso, portrait style) centred on
+  // (x, y) where y is the sprite origin; Kamil uses his own
+  // game-admin sprite from yard.js, clipped to the upper body.
+  function drawGameFace(c, id, x, y, scale) {
+    c.save();
+    c.translate(x, y);
+    c.scale(scale || 1, scale || 1);
+    if (id === 'kamil') {
+      if (global.WinterYard && global.WinterYard.drawKamilMan) {
+        c.beginPath(); c.rect(-26, -44, 52, 52); c.clip();
+        c.translate(0, 35); // head centre lands at y-19, like the others
+        global.WinterYard.drawKamilMan(c, performance.now() / 1000);
+      }
+    } else if (global.Characters && global.Characters.drawCharacterSprite) {
+      global.Characters.drawCharacterSprite(c, id, 0, 0, { portrait: true });
+    }
+    c.restore();
+  }
+
   class MiniGameManager {
     constructor(audio, onComplete) {
       this.audio = audio;
@@ -137,6 +221,17 @@
       this.doneScoreEl = document.getElementById('mg-done-score');
       this.doneMsgEl = document.getElementById('mg-done-msg');
       this.btnBack = document.getElementById('mg-btn-back');
+      this.sledSelectBox = document.getElementById('mg-sled-select'); // v2.7.59
+      this.sledRacersEl = document.getElementById('mg-sled-racers');
+      this.sledHintEl = document.getElementById('mg-sled-hint');
+      this.btnSledStart = document.getElementById('mg-sled-start');
+      this.btnSledRandom = document.getElementById('mg-sled-random');
+      this.btnSledBack = document.getElementById('mg-sled-back');
+      this.btnSledItem = document.getElementById('mg-sled-item');
+      this.sledItemIconEl = document.getElementById('mg-sled-item-icon');
+      this.sledItemLabelEl = document.getElementById('mg-sled-item-label');
+      this.sledChosen = ['daddy', 'cioci']; // last picked rivals
+      this.sledKamilUnlocked = false; // game.js sets this (10 Kamils)
       this.tvMenuBox = document.getElementById('mg-tv-menu');
       this.btnTvExit = document.getElementById('mg-tv-exit');
       this.tvBar = document.getElementById('mg-tv-bar');
@@ -216,6 +311,28 @@
       this.btnSkip.addEventListener('click', () => {
         this.close(0, false);
       });
+
+      // v2.7.59 sled race: opponent select + item button
+      if (this.btnSledStart) safeTap(this.btnSledStart, () => {
+        if (this.sledChosen.length !== 2) return;
+        this.audio.unlock();
+        this.startPlay();
+      });
+      if (this.btnSledRandom) safeTap(this.btnSledRandom, () => {
+        const pool = SLED_RACERS.filter((r) => !r.locked || this.sledKamilUnlocked);
+        const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+        this.sledChosen = [shuffled[0].id, shuffled[1].id];
+        this.audio.unlock();
+        this._renderSledSelect();
+      });
+      if (this.btnSledBack) safeTap(this.btnSledBack, () => this.exitSled());
+      if (this.btnSledItem) {
+        this.btnSledItem.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          this.audio.unlock();
+          this.sledInput('action');
+        });
+      }
 
       safeTap(this.btnBack, () => {
         const finalBonus = Math.max(0, Math.min(this.cfg ? this.cfg.maxBonus : 5, this.score));
@@ -307,7 +424,7 @@
         } else if (this.currentId === 'sled_run') {
           if (dy < -0.68 && this.joyHopArmed) {
             this.joyHopArmed = false;
-            this.sledInput('action'); // flick up = hop
+            this.sledInput('hop'); // flick up = hop (v2.7.59: action = item)
           } else if (dy > -0.3) this.joyHopArmed = true;
         }
       };
@@ -354,7 +471,7 @@
         e.preventDefault();
         this.pointerDown = true;
         const pos = getCanvasPos(e);
-        if (this.currentId === 'euro_rain') {
+        if (this.currentId === 'euro_rain' || this.currentId === 'santa_sleigh') {
           this.jarX = Math.max(38, Math.min(this.canvas.width - 38, pos.x));
         } else if (this.currentId === 'gift_rush') {
           this._tapGiftAt(pos.x, pos.y);
@@ -390,13 +507,13 @@
         if (this.currentId === 'sled_run' && this.pointerDown) {
           const pos = getCanvasPos(e);
           if (this.sledDragY != null && this.sledDragY - pos.y > 42) {
-            this.sledInput('action'); // swipe up = hop
+            this.sledInput('hop'); // swipe up = hop
             this.sledDragY = pos.y;
           }
           this.sledDragX = pos.x;
           return;
         }
-        if (this.currentId !== 'euro_rain') return;
+        if (this.currentId !== 'euro_rain' && this.currentId !== 'santa_sleigh') return;
         if (e.pointerType === 'mouse' || this.pointerDown) {
           const pos = getCanvasPos(e);
           this.jarX = Math.max(38, Math.min(this.canvas.width - 38, pos.x));
@@ -423,13 +540,14 @@
     }
 
     // v2.0.26: bail out of the sled run right now — from the intro
-    // or mid-ride — instead of waiting out the ~2-minute descent
-    // after an accidental entry. Coins already collected are kept.
+    // or mid-ride — instead of waiting out the descent after an
+    // accidental entry. v2.7.61: quitting pays €0 — euros come
+    // only from the podium (winner €3, 2nd €1, last €0), and
+    // track stars are never euros.
     exitSled() {
       if (!this.cfg || !this.cfg.isSled) return false;
-      if (this.phase !== 'playing' && this.phase !== 'intro') return false;
-      const bonus = this.phase === 'playing'
-        ? Math.max(0, Math.min(this.cfg.maxBonus, this.score)) : 0;
+      if (this.phase !== 'playing' && this.phase !== 'intro' && this.phase !== 'select') return false;
+      const bonus = 0;
       this.sledExitedEarly = true;
       this.close(bonus, false);
       return true;
@@ -482,6 +600,8 @@
       this.overlay.classList.add('hidden');
       if (this.btnCloseX) this.btnCloseX.classList.add('hidden');
       if (this.tvMenuBox) this.tvMenuBox.classList.add('hidden');
+      if (this.sledSelectBox) this.sledSelectBox.classList.add('hidden'); // v2.7.59
+      if (this.btnSledItem) this.btnSledItem.classList.add('hidden');
       this.introBox.classList.add('hidden');
       this.playBox.classList.add('hidden');
       this.doneBox.classList.add('hidden');
@@ -508,15 +628,106 @@
         : cfg.isEggs ? '🥚 CATCH THE EGGS!' : 'PLAY BONUS! 🎄';
       if (this.btnSkip) this.btnSkip.textContent = cfg.isSled
         ? '✖ NOT NOW — BACK TO PLAYGROUND'
-        : cfg.isEggs ? '✖ NOT NOW — BACK TO COOP' : 'Skip for now';
+        : cfg.isEggs ? '✖ NOT NOW — BACK TO COOP'
+        : '⏭️ Skip — Leaderboard later 🏆'; // v2.7.59 skipped bonus waits on the board
       if (this.btnCloseX) this.btnCloseX.classList.add('hidden');
 
       if (this.tvMenuBox) this.tvMenuBox.classList.add('hidden');
-      this.introBox.classList.remove('hidden');
       this.playBox.classList.add('hidden');
       this.doneBox.classList.add('hidden');
+      if (cfg.isSled) {
+        // v2.7.59: pick two rivals first — no intro card
+        this.phase = 'select';
+        this.introBox.classList.add('hidden');
+        if (this.sledSelectBox) this.sledSelectBox.classList.remove('hidden');
+        this._renderSledSelect();
+      } else {
+        if (this.sledSelectBox) this.sledSelectBox.classList.add('hidden');
+        this.introBox.classList.remove('hidden');
+      }
       this.overlay.classList.remove('hidden');
       this.audio.sfxFanfare();
+    }
+
+    // v2.7.59: opponent select grid with real portraits; Kamil is
+    // locked until all ten hidden Kamils are found.
+    _renderSledSelect() {
+      if (!this.sledRacersEl) return;
+      // a locked Kamil can never stay chosen
+      this.sledChosen = this.sledChosen.filter((id) => {
+        const r = SLED_RACERS.find((x) => x.id === id);
+        return r && (!r.locked || this.sledKamilUnlocked);
+      });
+      this.sledRacersEl.textContent = '';
+      for (const r of SLED_RACERS) {
+        const locked = r.locked && !this.sledKamilUnlocked;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sled-racer-btn' + (locked ? ' locked' : '') +
+          (this.sledChosen.includes(r.id) ? ' selected' : '');
+        btn.dataset.racerId = r.id;
+        btn.setAttribute('aria-pressed', String(this.sledChosen.includes(r.id)));
+        const cv = document.createElement('canvas');
+        cv.width = 64; cv.height = 64;
+        const c = cv.getContext('2d');
+        if (r.id === 'kamil' && locked) {
+          c.font = '40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText('🔒', 32, 34);
+        } else if (r.id === 'kamil') {
+          drawGameFace(c, 'kamil', 32, 46, 1.05); // v2.7.64 real Kamil face
+        } else if (global.Characters && global.Characters.drawCharacterSprite) {
+          global.Characters.drawCharacterSprite(c, r.id, 32, 48, { portrait: true });
+        } else {
+          c.font = '36px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText(r.icon, 32, 34);
+        }
+        const name = document.createElement('span');
+        name.className = 'sled-racer-name';
+        name.textContent = (locked ? '🔒 ' : '') + r.name;
+        const trait = document.createElement('span');
+        trait.className = 'sled-racer-trait';
+        trait.textContent = locked ? 'Find 10 Kamils!' : r.trait;
+        // v2.7.62: difficulty stars so the kid can pick an easy
+        // race (Cioci ⭐) or a hard one (the girls ⭐⭐⭐⭐⭐);
+        // v2.7.63 Kamil alone gets six — the game admin is hardest
+        const diff = document.createElement('span');
+        diff.className = 'sled-racer-diff diff-' + (r.diff || 3);
+        diff.textContent = locked ? '⭐'.repeat(r.diff || 5) :
+          '⭐'.repeat(r.diff || 3) + ' ' +
+          ['', 'EASY', 'EASY+', 'MEDIUM', 'HARD', 'VERY HARD', 'ADMIN!'][r.diff || 3];
+        btn.appendChild(cv); btn.appendChild(name); btn.appendChild(trait);
+        btn.appendChild(diff);
+        btn.addEventListener('click', () => {
+          this.audio.unlock();
+          if (locked) {
+            if (this.sledHintEl) this.sledHintEl.textContent =
+              '🔒 Kamil races only after you find all 10 hidden Kamils! 🕵️';
+            if (this.audio.sfxCaught) this.audio.sfxCaught();
+            return;
+          }
+          const at = this.sledChosen.indexOf(r.id);
+          if (at >= 0) this.sledChosen.splice(at, 1);
+          else {
+            if (this.sledChosen.length >= 2) this.sledChosen.shift(); // oldest swaps out
+            this.sledChosen.push(r.id);
+          }
+          if (this.audio.sfxStep) this.audio.sfxStep(true);
+          this._renderSledSelect();
+        });
+        this.sledRacersEl.appendChild(btn);
+      }
+      const n = this.sledChosen.length;
+      if (this.sledHintEl) {
+        const names = this.sledChosen.map((id) =>
+          (SLED_RACERS.find((x) => x.id === id) || {}).name).join(' + ');
+        this.sledHintEl.textContent = n === 2
+          ? '🏁 Nathaniel vs ' + names + ' — ready!'
+          : 'Tap ' + (2 - n) + ' more racer' + (2 - n === 1 ? '' : 's') + ' to challenge.';
+      }
+      if (this.btnSledStart) {
+        this.btnSledStart.disabled = n !== 2;
+        this.btnSledStart.textContent = n === 2 ? '🏁 START RACE!' : '🏁 PICK 2 RACERS (' + n + '/2)';
+      }
     }
 
     startPlay() {
@@ -533,6 +744,7 @@
       else this.hudScoreEl.textContent = '€0 / €' + this.cfg.maxBonus;
 
       if (this.tvMenuBox) this.tvMenuBox.classList.add('hidden');
+      if (this.sledSelectBox) this.sledSelectBox.classList.add('hidden'); // v2.7.59
       if (this.tvDoneActions) this.tvDoneActions.classList.add('hidden');
       this._armTvGuard(400);
       this.introBox.classList.add('hidden');
@@ -546,6 +758,7 @@
       if (this.brickControls) this.brickControls.classList.toggle('hidden', !isTv);
       if (this.joyBox) this.joyBox.classList.toggle('hidden', !isSled && !isEggs);
       if (this.joyLabel) this.joyLabel.textContent = isEggs ? 'MOVE BASKET' : 'STEER • FLICK ⬆ HOP';
+      if (this.btnSledItem) this.btnSledItem.classList.toggle('hidden', !isSled); // v2.7.59
       if (this._joyReset) this._joyReset();
       if (this.tvBar) this.tvBar.classList.toggle('hidden', !isTv);
       // v2.0.29: X close at the TOP of the window for sled + eggs,
@@ -561,13 +774,21 @@
         else if (this.currentId === 'space_shooter') this.btnAction.textContent = '🔥';
       }
 
-      if (this.currentId === 'euro_rain') {
+      if (this.currentId === 'euro_rain' || this.currentId === 'santa_sleigh') {
         this.jarX = this.canvas.width / 2;
-        this.drops = [
-          { x: 95,  y: 70,  vy: 140, kind: 'euro1' },
-          { x: 235, y: 150, vy: 155, kind: 'euro2' },
-          { x: 165, y: 30,  vy: 145, kind: 'coal' },
-        ];
+        this.sleighX = this.canvas.width / 2;
+        this.sleighDir = 1;
+        this.drops = this.currentId === 'santa_sleigh'
+          ? [
+            { x: 95,  y: 90,  vy: 150, kind: 'gift1' },
+            { x: 235, y: 170, vy: 165, kind: 'star2' },
+            { x: 165, y: 50,  vy: 155, kind: 'coal' },
+          ]
+          : [
+            { x: 95,  y: 70,  vy: 140, kind: 'euro1' },
+            { x: 235, y: 150, vy: 155, kind: 'euro2' },
+            { x: 165, y: 30,  vy: 145, kind: 'coal' },
+          ];
         this.spawnTimer = 0.25;
       } else if (this.currentId === 'gift_rush') {
         this.cells = Array.from({ length: 9 }, (_, i) => ({
@@ -609,21 +830,7 @@
         this._spawnSnowTarget('snow2');
         this._spawnSnowTarget('puddle');
       } else if (this.currentId === 'sled_run') {
-        this._genSledTrack(); // v2.0.25
-        this.sledDist = 0;
-        this.sledLane = 0;      // -1..1 across the track
-        this.sledVx = 0;
-        this.sledZ = 0;         // jump height
-        this.sledVz = 0;
-        this.sledSpeed = 300;
-        this.sledCrashT = 0;
-        this.sledInvuln = 0;
-        this.sledCrashes = 0;
-        this.sledJumps = 0;
-        this.sledDragX = null;
-        this.sledDragY = null;
-        this.sledHeld = { left: false, right: false };
-        this.sledFinished = false;
+        this._initSledRace(); // v2.7.59 CTR-style race vs 2 rivals
       } else if (this.currentId === 'egg_catch') {
         this.eggPos = { side: -1, row: 0 }; // basket: left/right x up/down
         this.eggBasket = null; // v2.0.31 smoothed basket position
@@ -718,8 +925,7 @@
         : this.currentId === 'gift_rush'
         ? '🎄 Bonus Champion unlocked! Added to Nathaniel\'s Euro Jar!'
         : this.currentId === 'sled_run'
-          ? (this.sledFinished ? '🏁 You made it down the big hill! Coins added to the Euro Jar!'
-                                : '🛷 Great sledding! Coins added to the Euro Jar!')
+          ? (this.sledPodiumText || '🛷 Great racing!') // v2.7.59
           : '✨ Awesome catching! Added straight to Nathaniel\'s Euro Jar!';
 
       this.playBox.classList.add('hidden');
@@ -747,6 +953,8 @@
       if (this.rafId) cancelAnimationFrame(this.rafId);
       const gid = this.currentId;
       this.overlay.classList.add('hidden');
+      if (this.sledSelectBox) this.sledSelectBox.classList.add('hidden'); // v2.7.59
+      if (this.btnSledItem) this.btnSledItem.classList.add('hidden');
       if (this.btnCloseX) this.btnCloseX.classList.add('hidden'); // v2.0.26
       if (this.joyBox) this.joyBox.classList.add('hidden');
       if (this._joyReset) this._joyReset();
@@ -794,7 +1002,7 @@
           } else {
             const pts = cell.kind === 'gift2' ? 2 : 1;
             this.score = Math.min(this.cfg.maxBonus, this.score + pts);
-            this.audio.sfxCoin(pts === 2);
+            this.audio.sfxCoin(pts >= 2);
             this._addPopup(cx, cy, '+€' + pts + '!', '#ffe866');
           }
           this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
@@ -902,18 +1110,37 @@
       }
     }
 
-    // v2.0.25: sled input — hold ◀ ▶ to steer, ⬆/Space/swipe to hop
+    // v2.0.25: sled input — hold ◀ ▶ to steer.
+    // v2.7.59 race: ⬆/flick/swipe = hop, ACTION (🔥 button / Space)
+    // = rocket start during the countdown, then use the item.
     sledInput(cmd) {
       if (this.phase !== 'playing' || this.currentId !== 'sled_run') return;
       if (!this.sledHeld) this.sledHeld = { left: false, right: false };
       if (cmd === 'left') { this.sledHeld.left = true; this.sledVx -= 0.9; }
       else if (cmd === 'right') { this.sledHeld.right = true; this.sledVx += 0.9; }
-      else if (cmd === 'action' || cmd === 'up') {
-        if (this.sledZ <= 0.5 && this.sledCrashT <= 0) {
+      else if (cmd === 'hop' || cmd === 'up') {
+        if ((this.sledCountdown || 0) > 0) return;
+        if (this.sledZ <= 0.5 && this.sledCrashT <= 0 && (this.sledSpinT || 0) <= 0) {
           this.sledVz = 440;
           this.sledJumps = (this.sledJumps || 0) + 1;
           this.audio.sfxStep && this.audio.sfxStep(true);
         }
+      } else if (cmd === 'action') {
+        if ((this.sledCountdown || 0) > 0) {
+          // CTR rocket start: tap in the green window just before GO
+          if (this.sledCountdown <= 0.45 && !this.sledRocketArmed && !this.sledWheelspin) {
+            this.sledRocketArmed = true;
+            this._addPopup(165, 150, '🚀 ROCKET START!', '#ffe866');
+            if (this.audio.sfxCoin) this.audio.sfxCoin(true);
+          } else if (!this.sledRocketArmed && !this.sledWheelspin) {
+            this.sledWheelspin = true; // too early: wheels spin in the snow
+            this._addPopup(165, 150, '💨 Too early!', '#ffb3b3');
+            if (this.audio.sfxCaught) this.audio.sfxCaught();
+          }
+          return;
+        }
+        if (this.sledItem) this._sledUseItem(this._sledPlayer());
+        else this.sledInput('hop');
       }
     }
 
@@ -942,6 +1169,7 @@
         joyVisible: !!(this.joyBox && !this.joyBox.classList.contains('hidden')),
         arrowsVisible: !!(this.brickControls && !this.brickControls.classList.contains('hidden')),
         exitVisible: !!(this.btnCloseX && !this.btnCloseX.classList.contains('hidden')),
+        face: 'game-sprite', // v2.7.64 Nathaniel's real face, no emoji
         tempo: Number((1 + (this.eggCaught || 0) * 0.055).toFixed(2)) };
     }
     tvInput(cmd) {
@@ -1062,16 +1290,16 @@
     _genSledTrack() {
       const LANES = [-0.76, -0.38, 0, 0.38, 0.76];
       const KINDS = ['tree', 'rock', 'snowman', 'log'];
-      this.sledLength = 42000;
+      this.sledLength = 26000; // v2.7.60 shorter race (~1 min at the gentler speed)
       this.sledObstacles = [];
       this.sledRamps = [];
       this.sledCoins = [];
       const coinDists = [];
-      for (let i = 1; i <= 10; i++) coinDists.push((this.sledLength / 11) * i);
+      for (let i = 1; i <= 12; i++) coinDists.push((this.sledLength / 13) * i); // v2.7.60: 12 coins + podium
       let coinIdx = 0;
-      let d = 1100;
+      let d = 1400; // v2.7.60 clear run-up before the first row
       let gapLane = 2; // index of the left lane of the 2-lane gap
-      let nextRamp = 3200 + Math.random() * 900;
+      let nextRamp = 2700 + Math.random() * 700;
       let lastRowD = 0;
       this.sledMinRowGap = 1e9;
       while (d < this.sledLength - 1400) {
@@ -1082,21 +1310,21 @@
             this.sledCoins.push({ d: d + 330, lane: this.sledRamps[this.sledRamps.length - 1].lane, air: true, taken: false });
             coinIdx++;
           }
-          d += 980; // clear landing zone after the ramp
-          nextRamp = d + 2300 + Math.random() * 1500;
-          lastRowD = d - 640;
+          d += 1150; // v2.7.60 long clear landing zone after the ramp
+          nextRamp = d + 1900 + Math.random() * 1100;
+          lastRowD = d - 1150;
           continue;
         }
         // obstacle row with a guaranteed, reachable gap
-        gapLane = Math.max(0, Math.min(3, gapLane + Math.floor(Math.random() * 5) - 2));
+        gapLane = Math.max(0, Math.min(3, gapLane + Math.floor(Math.random() * 3) - 1)); // v2.7.60 gap moves at most 1 lane
         const progress = d / this.sledLength;
-        const maxObs = progress < 0.25 ? 2 : 3;
+        const maxObs = progress < 0.55 ? 1 : 2; // v2.7.61 at most 2 a row, 1 for most of the race
         let placed = 0;
         const order = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5);
         for (const li of order) {
           if (li === gapLane || li === gapLane + 1) continue;
           if (placed >= maxObs) break;
-          if (Math.random() < 0.82) {
+          if (Math.random() < 0.62) { // v2.7.61 sparser rows
             this.sledObstacles.push({ d, lane: LANES[li], kind: KINDS[Math.floor(Math.random() * KINDS.length)], hit: false });
             placed++;
           }
@@ -1107,17 +1335,35 @@
           this.sledCoins.push({ d: d + 60, lane: (LANES[gapLane] + LANES[gapLane + 1]) / 2, air: false, taken: false });
           coinIdx++;
         }
-        const spacing = 560 - progress * 190 + Math.random() * 130; // 370..690 early -> 330..500 late
-        d += Math.max(335, spacing);
+        const spacing = 780 - progress * 180 + Math.random() * 170; // v2.7.61 780..950 early -> 600..770 late
+        d += Math.max(590, spacing);
       }
       // top up coins in clear spots if the ramps/rows missed any
       let guard = 0;
-      while (this.sledCoins.length < 10 && guard++ < 40) {
-        const cd = 2000 + (this.sledLength - 4000) * (this.sledCoins.length / 10);
+      while (this.sledCoins.length < 12 && guard++ < 40) {
+        const cd = 2000 + (this.sledLength - 4000) * (this.sledCoins.length / 12);
         const clash = this.sledObstacles.some((o) => Math.abs(o.d - cd) < 260 && Math.abs(o.lane) < 0.3);
         this.sledCoins.push({ d: cd + guard * 37, lane: clash ? 0.57 : 0, air: false, taken: false });
       }
-      this.sledCoins = this.sledCoins.slice(0, 10);
+      this.sledCoins = this.sledCoins.slice(0, 12);
+      // v2.7.60: ❓ item crates in PAIRS every ~1.8k (CTR style) —
+      // two lanes covered, so a small driver actually grabs one
+      this.sledCrates = [];
+      for (let cd = 1900; cd < this.sledLength - 1500; cd += 1550 + Math.random() * 500) { // v2.7.61 crates more often
+        const i = Math.floor(Math.random() * LANES.length);
+        for (const li of [i, (i + 2) % LANES.length]) {
+          this.sledCrates.push({ d: cd, lane: LANES[li], active: true, respawnT: 0 });
+        }
+      }
+      // v2.7.60: ⚡ boost pads — ride over one for a free turbo.
+      // Pure fun, no aiming needed; rivals can use them too.
+      this.sledBoostPads = [];
+      for (let bd = 2700; bd < this.sledLength - 1400; bd += 2150 + Math.random() * 600) { // v2.7.61 pads more often
+        let lane = [-0.38, 0, 0.38][Math.floor(Math.random() * 3)];
+        const clash = (ln) => this.sledObstacles.some((o) => Math.abs(o.d - bd) < 220 && Math.abs(o.lane - ln) < 0.42);
+        if (clash(lane)) lane = clash(0) ? -lane || 0.38 : 0;
+        this.sledBoostPads.push({ d: bd, lane, active: true, usedBy: {} }); // each racer may use a pad once
+      }
     }
     sledState() {
       return { id: this.currentId, phase: this.phase, score: this.score,
@@ -1137,25 +1383,490 @@
         joy: this.joy ? { x: Number(this.joy.x.toFixed(2)), y: Number(this.joy.y.toFixed(2)), active: this.joy.active } : null,
         joyVisible: !!(this.joyBox && !this.joyBox.classList.contains('hidden')),
         arrowsVisible: !!(this.brickControls && !this.brickControls.classList.contains('hidden')),
-        exitedEarly: !!this.sledExitedEarly };
+        exitedEarly: !!this.sledExitedEarly,
+        // v2.7.59 race state
+        chosen: (this.sledChosen || []).slice(),
+        kamilUnlocked: !!this.sledKamilUnlocked,
+        countdown: Number((this.sledCountdown || 0).toFixed(2)),
+        place: this.sledPlace || null,
+        item: this.sledItem || null,
+        boostT: Number((this.sledBoostT || 0).toFixed(2)),
+        shieldT: Number((this.sledShieldT || 0).toFixed(2)),
+        spinT: Number((this.sledSpinT || 0).toFixed(2)),
+        driftCharge: Number((this.sledDriftCharge || 0).toFixed(2)),
+        raceTime: Number((this.sledRaceTime || 0).toFixed(1)),
+        podium: this.sledPodium || null,
+        faces: 'game-sprites', // v2.7.64 real character faces on the sleds
+        rivals: (this.sledRivals || []).map((r) => ({ id: r.id, name: r.name,
+          dist: Math.round(r.dist), lane: Number(r.lane.toFixed(2)),
+          speed: Math.round(r.speed), item: r.item || null,
+          spinT: Number((r.spinT || 0).toFixed(2)), crashes: r.crashes || 0, stumbles: r.stumbles || 0,
+          finished: !!r.finished, finishTime: r.finishTime || null,
+          diff: r.diff || null, speedF: r.speedF, skill: r.skill, aggro: r.aggro })), // v2.7.62 tiers
+        traps: (this.sledTraps || []).length,
+        crates: (this.sledCrates || []).length,
+        boostPads: (this.sledBoostPads || []).length,
+        boostPadsUsed: (this.sledBoostPads || []).filter((b) => b.usedBy && b.usedBy.nathaniel).length,
+        camScale: this.sledCamScale || null,
+        viewAhead: Math.round(306 / (this.sledCamScale || 0.68)),
+        projectiles: (this.sledProjectiles || []).length,
+        // v2.7.61 QA: auto-aim, stumbles, podium-only euros
+        autoAimTarget: (() => { const t = this._sledAutoAimTarget ? this._sledAutoAimTarget() : null;
+          return t ? t.id : null; })(),
+        prizes: [3, 1, 0], maxBonus: this.cfg ? this.cfg.maxBonus : null,
+        stars: this.sledCoinsTaken || 0,
+        rivalStumbles: (this.sledRivals || []).reduce((n, r) => n + (r.stumbles || 0), 0),
+        // v2.7.63 QA: full tier table + top speeds. Player curve
+        // is 338 -> 526; Kamil (speedF 1.12) matches it exactly.
+        playerTopSpeed: [338, 526],
+        racerTiers: SLED_RACERS.map((r) => ({ id: r.id, diff: r.diff,
+          speedF: r.speedF, skill: r.skill, aggro: r.aggro,
+          topSpeed: [Math.round(302 * r.speedF), Math.round(470 * r.speedF)] })) };
+    }
+    // ==================== v2.7.59 SLED RACE ====================
+    _initSledRace() {
+      this._genSledTrack();
+      // exactly two rivals; defaults keep QA/direct starts working
+      let chosen = (this.sledChosen || []).filter((id) => {
+        const r = SLED_RACERS.find((x) => x.id === id);
+        return r && (!r.locked || this.sledKamilUnlocked);
+      });
+      if (chosen.length !== 2) chosen = ['daddy', 'cioci'];
+      this.sledChosen = chosen.slice();
+      this.sledCamScale = 0.68; // v2.7.60 pulled-back camera: ~450 units of track ahead visible
+      this.sledDist = 0;
+      this.sledLane = 0;
+      this.sledVx = 0;
+      this.sledZ = 0;
+      this.sledVz = 0;
+      this.sledSpeed = 0;
+      this.sledCrashT = 0;
+      this.sledInvuln = 0;
+      this.sledCrashes = 0;
+      this.sledJumps = 0;
+      this.sledDragX = null;
+      this.sledDragY = null;
+      this.sledHeld = { left: false, right: false };
+      this.sledFinished = false;
+      this.sledCountdown = 3.4;
+      this.sledCountBeep = 4;
+      this.sledRocketArmed = false;
+      this.sledWheelspin = false;
+      this.sledRaceTime = 0;
+      this.sledPlace = 2;
+      this.sledItem = null;
+      this.sledBoostT = 0;
+      this.sledShieldT = 0;
+      this.sledSpinT = 0;
+      this.sledDriftT = 0;
+      this.sledDriftCharge = 0;
+      this.sledDriftDir = 0;
+      this.sledCoinsTaken = 0;
+      this.sledPodium = null;
+      this.sledPodiumText = null;
+      this.sledTraps = [];
+      this.sledProjectiles = [];
+      const lanes = [-0.56, 0.56];
+      this.sledRivals = chosen.map((id, i) => {
+        const base = SLED_RACERS.find((x) => x.id === id);
+        return { ...base, dist: -25, lane: lanes[i], vx: 0, z: 0, vz: 0,
+          speed: 0, crashT: 0, invuln: 0, spinT: 0, boostT: 0, shieldT: 0,
+          item: null, itemT: 0, thinkT: Math.random() * 0.3, targetLane: lanes[i],
+          finished: false, finishTime: null, bubble: '', bubbleT: 0, crashes: 0,
+          stumbles: 0, // v2.7.62 weak rivals trip often, the girls almost never
+          stumbleT: this._sledStumbleEvery(base.skill) + i * 2, // v2.7.63 Kamil: longer than the race
+          rocket: Math.random() < 0.04 + base.skill * base.skill * 0.85 }; // v2.7.63 Kamil rockets ~86% of starts
+      });
+      this._sledSyncItemButton();
+      this.hudScoreEl.textContent = '⭐0 • 2nd'; // v2.7.61 stars, not euros
+    }
+    // Player as a racer-shaped object so items/traps share one path.
+    _sledPlayer() {
+      return { id: 'nathaniel', name: 'Nathaniel', isPlayer: true,
+        get dist() { return this._mg.sledDist; }, set dist(v) { this._mg.sledDist = v; },
+        get lane() { return this._mg.sledLane; }, set lane(v) { this._mg.sledLane = v; },
+        get z() { return this._mg.sledZ; },
+        get item() { return this._mg.sledItem; }, set item(v) { this._mg.sledItem = v; },
+        get shieldT() { return this._mg.sledShieldT; }, set shieldT(v) { this._mg.sledShieldT = v; },
+        get boostT() { return this._mg.sledBoostT; }, set boostT(v) { this._mg.sledBoostT = v; },
+        _mg: this };
+    }
+    _sledRacers() { return [this._sledPlayer(), ...(this.sledRivals || [])]; }
+    _sledPlaceOf(id) {
+      const all = this._sledRacers().slice().sort((a, b) => b.dist - a.dist);
+      return all.findIndex((r) => r.id === id) + 1;
+    }
+    _sledSyncItemButton() {
+      if (!this.btnSledItem) return;
+      const counting = (this.sledCountdown || 0) > 0;
+      const item = this.sledItem ? SLED_ITEMS[this.sledItem] : null;
+      this.btnSledItem.classList.toggle('empty', !counting && !item);
+      if (this.sledItemIconEl) this.sledItemIconEl.textContent =
+        counting ? '🔥' : item ? item.icon : '❓';
+      if (this.sledItemLabelEl) this.sledItemLabelEl.textContent =
+        counting ? 'ROCKET!' : item ? item.label : 'NO ITEM';
+    }
+    _sledGiveItem(racer) {
+      if (racer.item) return false;
+      const place = this._sledPlaceOf(racer.id);
+      // CTR catch-up: leaders get defence, last place gets speed
+      let pool;
+      // v2.7.61: Nathaniel's crates are generous — auto-aim
+      // snowballs and turbos come up often so he always has a
+      // way back into the race. Rivals keep the old mix.
+      if (racer.isPlayer) {
+        pool = place === 1
+          ? ['snowball', 'snowball', 'banana', 'ice', 'shield', 'turbo']
+          : ['snowball', 'snowball', 'turbo', 'turbo', 'shield', 'banana'];
+      } else if (place === 1) pool = ['banana', 'banana', 'ice', 'shield', 'snowball'];
+      else if (place === 2) pool = ['banana', 'ice', 'snowball', 'turbo', 'shield'];
+      else pool = ['turbo', 'turbo', 'snowball', 'snowball', 'shield'];
+      if (racer.id === 'fixit') pool = pool.concat(['turbo', 'shield']);
+      if (racer.id === 'babci') pool = pool.concat(['banana', 'ice']);
+      racer.item = pool[Math.floor(Math.random() * pool.length)];
+      if (!racer.isPlayer) racer.itemT = (2.6 - (racer.aggro || 0.5) * 1.8) +
+          Math.random() * (3.2 - (racer.aggro || 0.5) * 2.4); // v2.7.62 keen rivals fire sooner
+      if (racer.isPlayer) {
+        this._addPopup(165, 205, SLED_ITEMS[racer.item].icon + ' ' + SLED_ITEMS[racer.item].label, '#ffe866');
+        this._sledSyncItemButton();
+        if (this.audio.sfxCoin) this.audio.sfxCoin(false);
+      }
+      return true;
+    }
+    // v2.7.61 AUTO-AIM target for Nathaniel's snowball: the
+    // nearest rival, ahead OR behind (leading the race? throw it
+    // backwards over your shoulder). The reticle in the render
+    // and the homing in the update use this same pick, so what
+    // the kid sees locked on is what the snowball chases.
+    _sledAutoAimTarget() {
+      const rivals = (this.sledRivals || []).filter((r) => !r.finished);
+      if (!rivals.length) return null;
+      return rivals.slice().sort((a, b) =>
+        Math.abs(a.dist - this.sledDist) - Math.abs(b.dist - this.sledDist))[0];
+    }
+    _sledUseItem(racer) {
+      const item = racer.item;
+      if (!item) return false;
+      racer.item = null;
+      if (racer.isPlayer) this._sledSyncItemButton();
+      if (item === 'banana' || item === 'ice') {
+        // v2.7.61: Nathaniel's trap slides into the lane of the
+        // nearest rival behind him (auto-aimed drop), so it
+        // actually threatens somebody instead of sitting alone.
+        let trapLane = racer.lane;
+        if (racer.isPlayer) {
+          const behind = (this.sledRivals || [])
+            .filter((r) => r.dist < racer.dist - 40)
+            .sort((a, b) => b.dist - a.dist)[0];
+          if (behind) trapLane = behind.lane;
+        }
+        this.sledTraps.push({ d: racer.dist - 90, lane: trapLane, kind: item,
+          owner: racer.id, armT: 0.7, ownerImmuneT: 2.5 });
+        if (racer.isPlayer) this._addPopup(165, 230, SLED_ITEMS[item].icon + ' Trap dropped!', '#ffe866');
+      } else if (item === 'turbo') {
+        racer.boostT = Math.max(racer.boostT || 0, 1.7);
+        if (racer.isPlayer) { this._addPopup(165, 205, '⚡ TURBO!', '#8be9ff'); if (this.audio.sfxPounce) this.audio.sfxPounce(); }
+      } else if (item === 'shield') {
+        racer.shieldT = 7;
+        if (racer.isPlayer) this._addPopup(165, 205, '🛡️ SHIELD!', '#a8ffc9');
+      } else if (item === 'snowball') {
+        // v2.7.61 AUTO-AIM: Nathaniel's snowball locks onto the
+        // nearest rival either way and homes hard (see update);
+        // rivals still only throw forwards, weakly.
+        const target = racer.isPlayer ? this._sledAutoAimTarget()
+          : this._sledRacers()
+            .filter((r) => r.id !== racer.id && r.dist > racer.dist + 30)
+            .sort((a, b) => a.dist - b.dist)[0];
+        const dir = target && target.dist < racer.dist ? -1 : 1;
+        this.sledProjectiles.push({ d: racer.dist + dir * 60, lane: racer.lane,
+          owner: racer.id, targetId: target ? target.id : null,
+          dir, autoAim: !!racer.isPlayer, life: racer.isPlayer ? 3.2 : 2.2 });
+        if (racer.isPlayer) this._addPopup(165, 205,
+          target ? '🎯☃️ Locked on ' + target.name + '!' : '☃️ Snowball away!', '#dff2ff');
+        if (this.audio.sfxStep) this.audio.sfxStep(true);
+      }
+      return true;
+    }
+    _sledSpin(racer, cause) {
+      if ((racer.shieldT || 0) > 0) {
+        racer.shieldT = 0;
+        if (racer.isPlayer) { this._addPopup(165, 205, '🛡️ Shield saved you!', '#a8ffc9'); this._sledSyncItemButton(); }
+        return false;
+      }
+      if (racer.isPlayer) {
+        this.sledSpinT = 0.65; // v2.7.61 gentler still for the kid
+        this.sledCrashT = Math.max(this.sledCrashT, 0.55);
+        this.sledInvuln = 2.2;
+        this._addPopup(165, 190, cause === 'banana' ? '🍌 SLIPPED!' : cause === 'ice' ? '🧊 ICE SPIN!' : '☃️ SNOWBALLED!', '#ff9f9f');
+      } else {
+        racer.spinT = 1.65 - (racer.skill || 0.5) * 0.75; // v2.7.63 Kamil shakes it off in ~0.9 s, Cioci ~1.4 s
+        racer.crashT = Math.max(racer.crashT, 0.7);
+        racer.invuln = 2.2;
+        racer.bubble = cause === 'banana' ? '🍌 Whoa!' : cause === 'ice' ? '🧊 Slippery!' : '☃️ Hey!';
+        racer.bubbleT = 1.6;
+      }
+      if (this.audio.sfxCrash) this.audio.sfxCrash();
+      return true;
+    }
+    _sledFinishRace(timedOut) {
+      if (this.sledFinished) return;
+      this.sledFinished = true;
+      const order = this._sledRacers().slice().sort((a, b) => {
+        const af = a.isPlayer ? this.sledRaceTime : a.finishTime;
+        const bf = b.isPlayer ? this.sledRaceTime : b.finishTime;
+        if (af != null && bf != null) return af - bf;
+        if (af != null) return -1;
+        if (bf != null) return 1;
+        return b.dist - a.dist;
+      });
+      const place = order.findIndex((r) => r.isPlayer) + 1;
+      this.sledPlace = place;
+      // v2.7.61: euros ONLY from the podium — winner €3, 2nd
+      // €1, last place €0, timeout €0. Stars never pay.
+      const prize = timedOut ? 0 : [3, 1, 0][place - 1] || 0;
+      const coins = this.sledCoinsTaken || 0;
+      this.score = Math.min(this.cfg.maxBonus, prize);
+      const medal = ['🥇', '🥈', '🥉'][place - 1] || '🏁';
+      const lines = order.map((r, i) => {
+        const t = r.isPlayer ? this.sledRaceTime : r.finishTime;
+        const time = t != null ? t.toFixed(1) + 's'
+          : Math.round(Math.min(100, (r.dist / this.sledLength) * 100)) + '%';
+        return ['🥇', '🥈', '🥉'][i] + ' ' + r.name + ' ' + time;
+      });
+      this.sledPodium = { place, prize, coins, order: order.map((r) => r.id) };
+      this.sledPodiumText = medal + ' ' + ['1st', '2nd', '3rd'][place - 1] + ' place! ' +
+        lines.join(' • ') + ' — ⭐' + coins + ' stars, prize €' + prize +
+        (place === 3 ? ' (last place: no euros — race again!)' : '!');
+      this._finishPlay();
+    }
+    // v2.7.63: seconds between self-stumbles. Weak rivals trip
+    // every ~9-15 s as before; above skill 0.8 the interval
+    // stretches hard — Oliwia ~40 s, Lenka ~55 s, and Kamil
+    // (0.98) ~85 s, longer than the whole ~60 s race, so the
+    // game admin practically never falls over on his own.
+    _sledStumbleEvery(skill) {
+      const base = (5.5 + skill * 12) + Math.random() * (4 + skill * 7);
+      return base * (1 + Math.max(0, skill - 0.8) * 14);
+    }
+    _updateSledRival(r, dt) {
+      if (r.finished) { r.speed = Math.max(0, r.speed - 300 * dt); r.dist += r.speed * dt; return; }
+      if (r.crashT > 0) r.crashT -= dt;
+      if (r.invuln > 0) r.invuln -= dt;
+      if (r.spinT > 0) r.spinT -= dt;
+      if (r.boostT > 0) r.boostT -= dt;
+      if (r.shieldT > 0) r.shieldT -= dt;
+      if (r.bubbleT > 0) r.bubbleT -= dt;
+      const progress = Math.min(1, Math.max(0, r.dist / this.sledLength));
+      // mild rubber-banding keeps the race close and fun
+      const gap = r.dist - this.sledDist;
+      const rubber = gap < -1500 ? 1.02 + r.skill * 0.05
+        : gap > 450 ? Math.min(1, 0.84 + r.skill * 0.16) : 1; // v2.7.63 Cioci eases off, Kamil never does
+      let target = (302 + progress * 168) * (r.speedF || 1) * rubber; // v2.7.63 Kamil 1.12 = Nathaniel's own speed
+      if (r.boostT > 0) target *= 1.45;
+      if (r.spinT > 0) target *= 0.32;
+      else if (r.crashT > 0) target *= 0.45;
+      r.speed += (target - r.speed) * Math.min(1, dt * (r.boostT > 0 ? 2.6 : 1.5));
+      // v2.7.61: rivals STUMBLE on their own — a wobble, a spin,
+      // stars round the head — more often when they are ahead of
+      // Nathaniel, so the lead keeps coming back to the kid.
+      if (r.spinT <= 0 && r.z <= 0.5 && this.sledRaceTime > 3) {
+        r.stumbleT = (r.stumbleT || 6) - dt * (gap > 250 ? 1.9 - r.skill * 0.9 : 1);
+        if (r.stumbleT <= 0) {
+          r.stumbleT = this._sledStumbleEvery(r.skill); // v2.7.63 top tier almost never trips
+          r.stumbles = (r.stumbles || 0) + 1;
+          r.spinT = 1.0 - r.skill * 0.45;
+          r.crashT = Math.max(r.crashT, 0.75 - r.skill * 0.3);
+          r.vx = (Math.random() < 0.5 ? -1 : 1) * 1.25;
+          r.bubble = ['💫 Oops! I tripped!', '💫 Whoa, wobbly!', '❄️ Slipped!'][Math.floor(Math.random() * 3)];
+          r.bubbleT = 1.7;
+          if (Math.abs(r.dist - this.sledDist) < 750) {
+            this._addPopup(165, 150, '💫 ' + r.name + ' stumbled!', '#ffd9a8');
+            if (this.audio.sfxCrash) this.audio.sfxCrash();
+          }
+        }
+      }
+      // steering brain: pick a lane avoiding what is just ahead,
+      // chase crates sometimes, wander a little like a person
+      r.thinkT -= dt;
+      if (r.thinkT <= 0) {
+        r.thinkT = (0.62 - r.skill * 0.48) + Math.random() * (0.42 - r.skill * 0.3); // v2.7.63 Kamil re-plans ~3x a second
+        const LANES = [-0.76, -0.38, 0, 0.38, 0.76];
+        // v2.7.63: obstacle fear grows steeply at the top — Kamil
+        // and the girls treat a blocked lane as poison and pick
+        // the clean line almost every time, Cioci still daydreams
+        const fear = 4.2 * r.skill + Math.max(0, r.skill - 0.8) * 20;
+        let best = r.lane, bestScore = -1e9;
+        for (const lane of LANES) {
+          let sc = -Math.abs(lane - r.lane) * 1.4 + Math.random() * (2.0 - r.skill * 1.8); // v2.7.63 Kamil barely wobbles
+          for (const o of this.sledObstacles) {
+            const ahead = o.d - r.dist;
+            const sight = 260 + r.skill * 460; // v2.7.63 Kamil sees trouble ~710 ahead
+            if (ahead > 0 && ahead < sight && Math.abs(o.lane - lane) < 0.32) {
+              sc -= (0.35 + 0.65 * (sight - ahead) / sight) * fear;
+            }
+          }
+          for (const t of this.sledTraps) {
+            const ahead = t.d - r.dist;
+            if (ahead > 0 && ahead < 380 && Math.abs(t.lane - lane) < 0.32) sc -= 2.6 * r.skill + Math.max(0, r.skill - 0.8) * 8;
+          }
+          if (!r.item) for (const cr of this.sledCrates) {
+            const ahead = cr.d - r.dist;
+            if (cr.active && ahead > 0 && ahead < 700 && Math.abs(cr.lane - lane) < 0.3) sc += 2.4 * r.aggro; // v2.7.62
+          }
+          // do not sit exactly on another racer
+          for (const other of this._sledRacers()) {
+            if (other.id !== r.id && Math.abs(other.dist - r.dist) < 130 &&
+                Math.abs(other.lane - lane) < 0.3) sc -= 1.2;
+          }
+          if (sc > bestScore) { bestScore = sc; best = lane; }
+        }
+        r.targetLane = best;
+      }
+      const steer = Math.max(-1, Math.min(1, (r.targetLane - r.lane) * 2.4));
+      r.vx += steer * (r.z > 4 ? 1.4 + r.skill * 1.4 : 2.1 + r.skill * 2.2) * dt; // v2.7.63 top tier darts between lanes
+      r.vx *= Math.exp(-3.4 * dt);
+      r.lane = Math.max(-1, Math.min(1, r.lane + r.vx * dt));
+      const prev = r.dist;
+      r.dist += r.speed * dt;
+      // ramps
+      for (const ramp of this.sledRamps) {
+        if (prev < ramp.d && r.dist >= ramp.d && r.z <= 0.5 && Math.abs(r.lane - ramp.lane) < 0.42) {
+          r.vz = 560;
+          if (Math.abs(r.dist - this.sledDist) < 700) r.bubble = 'Wheee! 🛷', r.bubbleT = 1.2;
+        }
+      }
+      if (r.vz !== 0 || r.z > 0) {
+        r.z += r.vz * dt; r.vz -= 1180 * dt;
+        if (r.z <= 0) { r.z = 0; r.vz = 0; }
+      }
+      // obstacles: rivals REALLY hit them (v2.7.60) — spin, bounce
+      // off, lose speed, exactly like Nathaniel does
+      if (r.invuln <= 0 && r.z < 24 && r.spinT <= 0) {
+        for (const o of this.sledObstacles) {
+          if (Math.abs(o.d - r.dist) > 30 || Math.abs(o.lane - r.lane) >= 0.3) continue;
+          // v2.7.63: last-second swerve — Kamil slips past ~69%
+          // of the obstacles he still clips, the girls ~53-59%,
+          // weak rivals never do. Combined with the steering
+          // brain above, the admin almost never crashes at all.
+          if (Math.random() < Math.max(0, r.skill - 0.55) * 1.6) { r.invuln = 0.8; break; }
+          r.crashT = 1.05 - r.skill * 0.5; r.spinT = 1.05 - r.skill * 0.5; r.invuln = 2.2; // v2.7.62 weak rivals stay down longer
+          r.crashes = (r.crashes || 0) + 1;
+          r.vx = (r.lane < o.lane ? -1 : 1) * 1.3;
+          r.bubble = ['💫 Ouch!', '💥 Crash!', '🌲 Bonk!'][Math.floor(Math.random() * 3)];
+          r.bubbleT = 1.6;
+          if (Math.abs(r.dist - this.sledDist) < 650) {
+            this._addPopup(165, 150, '💫 ' + r.name + ' crashed!', '#ffd9a8');
+            if (this.audio.sfxCrash) this.audio.sfxCrash();
+          }
+          break;
+        }
+      }
+      // ⚡ boost pads work for rivals too (v2.7.60)
+      for (const pad of this.sledBoostPads || []) {
+        if (pad.usedBy[r.id] || Math.abs(pad.d - r.dist) > 44 || Math.abs(pad.lane - r.lane) > 0.42 || r.z > 30) continue;
+        pad.usedBy[r.id] = true;
+        r.boostT = Math.max(r.boostT || 0, 1.25);
+        r.bubble = '⚡ Wheee!'; r.bubbleT = 1.1;
+      }
+      // item crates
+      for (const cr of this.sledCrates) {
+        if (!cr.active || Math.abs(cr.d - r.dist) > 42 || Math.abs(cr.lane - r.lane) > 0.36) continue;
+        if (this._sledGiveItem(r)) { cr.active = false; cr.respawnT = 7; }
+      }
+      // use items with intent
+      if (r.item) {
+        r.itemT -= dt;
+        const someoneBehind = this._sledRacers().some((o) => o.id !== r.id &&
+          r.dist - o.dist > 60 && r.dist - o.dist < 800);
+        const someoneAhead = this._sledRacers().some((o) => o.id !== r.id &&
+          o.dist - r.dist > 60 && o.dist - r.dist < 1300);
+        const want = r.item === 'turbo' || r.item === 'shield' ? r.itemT <= 0
+          : r.item === 'snowball' ? (someoneAhead && r.itemT <= 0.4)
+          : (someoneBehind || r.itemT <= -2.5);
+        if (want) this._sledUseItem(r);
+      }
+      if (r.dist >= this.sledLength && !r.finished) {
+        r.finished = true;
+        r.finishTime = this.sledRaceTime;
+        r.bubble = '🏁 Finished!'; r.bubbleT = 2.5;
+        this._addPopup(165, 120, '🏁 ' + r.name + ' finished!', '#dff2ff');
+        if (this.audio.sfxFanfare) this.audio.sfxFanfare();
+      }
     }
     _updateSled(dt) {
+      // countdown: revving on the start line, rocket-start window
+      if ((this.sledCountdown || 0) > 0) {
+        this.sledCountdown -= dt;
+        const beep = Math.ceil(this.sledCountdown);
+        if (beep !== this.sledCountBeep && beep >= 0) {
+          this.sledCountBeep = beep;
+          if (this.audio.sfxCoin) this.audio.sfxCoin(beep === 0);
+        }
+        if (this.sledCountdown <= 0) {
+          this.sledCountdown = 0;
+          if (this.sledRocketArmed) {
+            this.sledBoostT = 1.5;
+            this.sledSpeed = 430;
+          } else if (this.sledWheelspin) {
+            this.sledSpinT = 0.45; // v2.7.61 wheelspin barely punishes
+            this.sledSpeed = 60;
+          } else {
+            this.sledSpeed = 262; // v2.7.61 snappier launch for the kid
+          }
+          for (const r of this.sledRivals) r.speed = r.rocket ? 300 + r.skill * 40 : 190 + r.skill * 45; // v2.7.62 launch by skill
+          this._addPopup(165, 150, '🟢 GO!', '#5be37d');
+          this._sledSyncItemButton();
+        }
+        return;
+      }
+      this.sledRaceTime += dt;
       const progress = Math.min(1, this.sledDist / this.sledLength);
       if (this.sledCrashT > 0) this.sledCrashT -= dt;
       if (this.sledInvuln > 0) this.sledInvuln -= dt;
-      const targetSpeed = (330 + progress * 235) * (this.sledCrashT > 0 ? 0.45 : 1);
-      this.sledSpeed += (targetSpeed - this.sledSpeed) * Math.min(1, dt * 1.6);
-      // steering: held keys/buttons accelerate, drag pulls to a lane
-      const steerPower = this.sledZ > 4 ? 2.4 : 4.6; // less grip mid-air
-      if (this.keys['ArrowLeft'] || this.keys['KeyA'] || (this.sledHeld && this.sledHeld.left)) this.sledVx -= steerPower * dt;
-      if (this.keys['ArrowRight'] || this.keys['KeyD'] || (this.sledHeld && this.sledHeld.right)) this.sledVx += steerPower * dt;
-      // v2.0.31: analog joystick — push amount = steering amount
-      if (this.joy && this.joy.active && Math.abs(this.joy.x) > 0.08) {
-        this.sledVx += this.joy.x * steerPower * 1.9 * dt;
-      }
+      if (this.sledSpinT > 0) this.sledSpinT -= dt;
+      if (this.sledBoostT > 0) this.sledBoostT -= dt;
+      if (this.sledShieldT > 0) this.sledShieldT -= dt;
+      let targetSpeed = 338 + progress * 188; // v2.7.61 top speed 526 — fastest sled on the hill
+      if (this.sledBoostT > 0) targetSpeed *= 1.45;
+      if (this.sledSpinT > 0) targetSpeed *= 0.55; // v2.7.61 crash/spin slow you less
+      else if (this.sledCrashT > 0) targetSpeed *= 0.58;
+      this.sledSpeed += (targetSpeed - this.sledSpeed) *
+        Math.min(1, dt * (this.sledBoostT > 0 ? 2.6 : 1.6));
+      // steering + CTR drift: hold a hard steer to charge, release
+      // it for a mini-turbo (blue, then orange)
+      const steerPower = this.sledZ > 4 ? 3.1 : 5.7; // v2.7.61 stronger steering for small hands
+      let steerIn = 0;
+      if (this.keys['ArrowLeft'] || this.keys['KeyA'] || (this.sledHeld && this.sledHeld.left)) steerIn -= 1;
+      if (this.keys['ArrowRight'] || this.keys['KeyD'] || (this.sledHeld && this.sledHeld.right)) steerIn += 1;
+      if (this.joy && this.joy.active && Math.abs(this.joy.x) > 0.08) steerIn += this.joy.x * 1.9;
       if (this.pointerDown && this.sledDragX != null) {
-        const wantLane = Math.max(-1, Math.min(1, (this.sledDragX - this.canvas.width / 2) / 118));
-        this.sledVx += (wantLane - this.sledLane) * 14 * dt;
+        const wantLane = Math.max(-1, Math.min(1, (this.sledDragX - this.canvas.width / 2) / 104));
+        steerIn += (wantLane - this.sledLane) * 3.2;
+      }
+      steerIn = Math.max(-2, Math.min(2, steerIn));
+      this.sledVx += steerIn * steerPower * dt;
+      const drifting = Math.abs(steerIn) > 0.75 && this.sledZ <= 0.5 &&
+        this.sledSpeed > 320 && this.sledSpinT <= 0; // v2.7.61 drift works at kid speed
+      if (drifting) {
+        if (this.sledDriftDir !== Math.sign(steerIn)) {
+          this.sledDriftDir = Math.sign(steerIn);
+          this.sledDriftT = 0;
+        }
+        this.sledDriftT += dt;
+        this.sledDriftCharge = this.sledDriftT >= 1.15 ? 2 : this.sledDriftT >= 0.55 ? 1 : 0; // v2.7.60 quicker charge
+        if (Math.random() < dt * 30) this.mgParticles.push({
+          x: 165 + this.sledLane * 104 - Math.sign(steerIn) * 20, y: 336,
+          life: 0.4, maxLife: 0.4, text: '✦',
+          color: this.sledDriftCharge >= 2 ? '#ff9f43' : '#54c8ff' });
+      } else {
+        if (this.sledDriftCharge > 0 && this.sledSpinT <= 0) {
+          this.sledBoostT = Math.max(this.sledBoostT, this.sledDriftCharge >= 2 ? 1.35 : 0.8);
+          this._addPopup(165, 205, this.sledDriftCharge >= 2 ? '🔥 DRIFT BOOST!' : '💨 Drift boost!', '#8be9ff');
+          if (this.audio.sfxPounce) this.audio.sfxPounce();
+        }
+        this.sledDriftT = 0;
+        this.sledDriftCharge = 0;
+        this.sledDriftDir = 0;
       }
       this.sledVx *= Math.exp(-3.2 * dt);
       this.sledLane += this.sledVx * dt;
@@ -1163,7 +1874,6 @@
       if (this.sledLane > 1) { this.sledLane = 1; this.sledVx = Math.min(0, this.sledVx); }
       const prevDist = this.sledDist;
       this.sledDist += this.sledSpeed * dt;
-      // ramps launch him if he rides over one on the ground
       for (const r of this.sledRamps) {
         if (prevDist < r.d && this.sledDist >= r.d && this.sledZ <= 0.5 &&
             Math.abs(this.sledLane - r.lane) < 0.42) {
@@ -1173,26 +1883,24 @@
           this.audio.sfxStep && this.audio.sfxStep(true);
         }
       }
-      // jump physics
       if (this.sledVz !== 0 || this.sledZ > 0) {
         this.sledZ += this.sledVz * dt;
         this.sledVz -= 1180 * dt;
         if (this.sledZ <= 0) {
           this.sledZ = 0; this.sledVz = 0;
           for (let i = 0; i < 8; i++) this.mgParticles.push({
-            x: 165 + this.sledLane * 118 + (Math.random() - 0.5) * 36, y: 330,
+            x: 165 + this.sledLane * 104 + (Math.random() - 0.5) * 36, y: 330,
             life: 0.5, maxLife: 0.5, text: '❄', color: '#ffffff' });
           this.audio.sfxStep && this.audio.sfxStep(false);
         }
       }
-      // obstacles: crash only when low — flying over them is the point
-      if (this.sledInvuln <= 0 && this.sledZ < 24) {
+      if (this.sledInvuln <= 0 && this.sledZ < 24 && this.sledSpinT <= 0) {
         for (const o of this.sledObstacles) {
           if (o.hit || Math.abs(o.d - this.sledDist) > 30) continue;
-          if (Math.abs(o.lane - this.sledLane) < 0.3) {
+          if (Math.abs(o.lane - this.sledLane) < 0.20) { // v2.7.61 very forgiving hitbox, near-misses pass
             o.hit = true;
             this.sledCrashes++;
-            this.sledCrashT = 0.9;
+            this.sledCrashT = 0.65;
             this.sledInvuln = 2.2;
             this.sledVx = (this.sledLane < o.lane ? -1 : 1) * 1.4;
             this._addPopup(165, 190, 'CRASH! 💫', '#ff9f9f');
@@ -1201,27 +1909,130 @@
           }
         }
       }
-      // coins (air coins need height, ground coins need the lane)
       for (const c of this.sledCoins) {
-        if (c.taken || Math.abs(c.d - this.sledDist) > 38) continue;
-        if (Math.abs(c.lane - this.sledLane) > 0.36) continue;
+        if (c.taken || Math.abs(c.d - this.sledDist) > 46) continue;
+        if (Math.abs(c.lane - this.sledLane) > 0.44) continue; // v2.7.60 generous coin grab
         if (c.air && this.sledZ < 26) continue;
         if (!c.air && this.sledZ > 64) continue;
         c.taken = true;
-        this.score = Math.min(this.cfg.maxBonus, this.score + 1);
-        this.hudScoreEl.textContent = '€' + this.score + ' / €' + this.cfg.maxBonus;
-        this._addPopup(165 + this.sledLane * 118, 268, '+€1 🪙', '#ffe866');
+        this.sledCoinsTaken = (this.sledCoinsTaken || 0) + 1;
+        // v2.7.61: stars are fun + a tiny boost, never euros —
+        // only the podium pays (winner €3, 2nd €1, last €0).
+        this.sledBoostT = Math.max(this.sledBoostT, 0.22);
+        this._addPopup(165 + this.sledLane * 104, 268, '+⭐', '#ffe866');
         this.audio.sfxCoin(false);
       }
-      // snow spray while carving
+      // item crates for Nathaniel
+      for (const cr of this.sledCrates || []) {
+        if (!cr.active) {
+          cr.respawnT -= dt;
+          if (cr.respawnT <= 0) cr.active = true;
+          continue;
+        }
+        if (Math.abs(cr.d - this.sledDist) <= 52 && Math.abs(cr.lane - this.sledLane) <= 0.46 &&
+            this.sledZ < 40) { // v2.7.60 generous crate grab
+          if (this._sledGiveItem(this._sledPlayer())) { cr.active = false; cr.respawnT = 7; }
+        }
+      }
+      // ⚡ boost pads (v2.7.60): free turbo just for riding over one
+      for (const pad of this.sledBoostPads || []) {
+        if (pad.usedBy.nathaniel || Math.abs(pad.d - this.sledDist) > 46 ||
+            Math.abs(pad.lane - this.sledLane) > 0.44 || this.sledZ > 30) continue;
+        pad.usedBy.nathaniel = true;
+        pad.active = false; // dims on screen once Nathaniel used it
+        this.sledBoostT = Math.max(this.sledBoostT, 1.25);
+        this._addPopup(165, 205, '⚡ BOOST!', '#8be9ff');
+        if (this.audio.sfxPounce) this.audio.sfxPounce();
+      }
+      // rivals race
+      for (const r of this.sledRivals || []) this._updateSledRival(r, dt);
+      // traps arm, then bite whoever rides over them (not the owner
+      // right after dropping, never through a shield or a jump)
+      for (let i = this.sledTraps.length - 1; i >= 0; i--) {
+        const t = this.sledTraps[i];
+        if (t.armT > 0) t.armT -= dt;
+        if (t.ownerImmuneT > 0) t.ownerImmuneT -= dt;
+        if (t.d < this.sledDist - 1400 && this.sledRivals.every((r) => t.d < r.dist - 400)) {
+          this.sledTraps.splice(i, 1);
+          continue;
+        }
+        if (t.armT > 0) continue;
+        for (const racer of this._sledRacers()) {
+          if (racer.id === t.owner && t.ownerImmuneT > 0) continue;
+          const z = racer.isPlayer ? this.sledZ : racer.z;
+          const invuln = racer.isPlayer ? this.sledInvuln : racer.invuln;
+          if (Math.abs(t.d - racer.dist) <= 34 && Math.abs(t.lane - racer.lane) <= (t.kind === 'ice' ? 0.4 : 0.3) &&
+              z < 24 && invuln <= 0) {
+            this._sledSpin(racer, t.kind);
+            this.sledTraps.splice(i, 1);
+            break;
+          }
+        }
+      }
+      // homing snowballs — v2.7.61 AUTO-AIM: Nathaniel's locks
+      // on and homes hard in either direction, curving onto the
+      // target's lane and catching him even mid-hop; rivals'
+      // snowballs track Nathaniel weakly and often miss.
+      for (let i = this.sledProjectiles.length - 1; i >= 0; i--) {
+        const pr = this.sledProjectiles[i];
+        pr.life -= dt;
+        const target = this._sledRacers().find((r) => r.id === pr.targetId);
+        const dir = pr.dir || 1;
+        pr.d += dir * (pr.autoAim ? 1020 : 820) * dt;
+        if (target) {
+          const trk = pr.autoAim ? 3.4 : target.isPlayer ? 0.75 : 1.4;
+          const pull = pr.autoAim ? 7.5 : 3.2;
+          pr.lane += Math.max(-trk * dt, Math.min(trk * dt, (target.lane - pr.lane) * pull * dt));
+          // auto-aim also bends the flight onto the target, so a
+          // rival who speeds up or brakes still gets caught
+          if (pr.autoAim) pr.d += (target.dist - pr.d) * Math.min(1, dt * 1.15);
+        }
+        let dead = pr.life <= 0;
+        const reached = target && (dir > 0 ? pr.d >= target.dist - 12 : pr.d <= target.dist + 12);
+        if (reached) {
+          const z = target.isPlayer ? this.sledZ : target.z;
+          const tol = pr.autoAim ? 0.62 : target.isPlayer ? 0.24 : 0.38;
+          if (Math.abs(pr.lane - target.lane) <= tol && z < (pr.autoAim ? 90 : 34)) {
+            if (pr.autoAim) this._addPopup(165, 190, '🎯☃️ Got ' + target.name + '!', '#ffe866');
+            this._sledSpin(target, 'snowball');
+          } else if (target.isPlayer) {
+            this._addPopup(165, 190, '☃️ Missed you!', '#dff2ff');
+          }
+          dead = true;
+        }
+        if (dead) this.sledProjectiles.splice(i, 1);
+      }
+      // bumping: sleds shove each other, nobody ghosts through
+      const racers = this._sledRacers();
+      for (let i = 0; i < racers.length; i++) for (let j = i + 1; j < racers.length; j++) {
+        const a = racers[i], b = racers[j];
+        if (Math.abs(a.dist - b.dist) < 46 && Math.abs(a.lane - b.lane) < 0.3) {
+          const dir = a.lane <= b.lane ? -1 : 1;
+          a.lane = Math.max(-1, Math.min(1, a.lane + dir * 0.55 * dt));
+          b.lane = Math.max(-1, Math.min(1, b.lane - dir * 0.55 * dt));
+          if (a.isPlayer || b.isPlayer) {
+            if (Math.random() < dt * 2) this._addPopup(165, 215, '💥 BUMP!', '#ffd9a8');
+          }
+        }
+      }
+      // live position + HUD
+      const newPlace = this._sledPlaceOf('nathaniel');
+      if (newPlace !== this.sledPlace && this.sledRaceTime > 1) {
+        this._addPopup(165, 120, newPlace === 1 ? '🥇 1st!' : newPlace === 2 ? '🥈 2nd' : '🥉 3rd',
+          newPlace === 1 ? '#ffe866' : '#dff2ff');
+      }
+      this.sledPlace = newPlace;
+      this.hudScoreEl.textContent = '⭐' + (this.sledCoinsTaken || 0) + ' • ' +
+        ['1st', '2nd', '3rd'][newPlace - 1];
       if (this.sledZ <= 0 && Math.abs(this.sledVx) > 0.7 && Math.random() < dt * 26) {
-        this.mgParticles.push({ x: 165 + this.sledLane * 118 - Math.sign(this.sledVx) * 18,
+        this.mgParticles.push({ x: 165 + this.sledLane * 104 - Math.sign(this.sledVx) * 18,
           y: 334, life: 0.45, maxLife: 0.45, text: '❄', color: '#eaf6ff' });
       }
-      if (this.sledDist >= this.sledLength) {
-        this.sledFinished = true;
-        this._finishPlay();
+      if (this.sledBoostT > 0 && Math.random() < dt * 40) {
+        this.mgParticles.push({ x: 165 + this.sledLane * 104 + (Math.random() - 0.5) * 44,
+          y: 348, life: 0.35, maxLife: 0.35, text: '🔥', color: '#ffb52e' });
       }
+      if (this.sledDist >= this.sledLength) this._sledFinishRace(false);
     }
 
     // ---------- v2.0.29 egg catch (Nu Pogodi in the coop) ----------
@@ -1362,10 +2173,11 @@
         c.fillText(sp.pink ? '💗' : '🍳', sp.x, sp.y);
         c.globalAlpha = 1;
       }
-      // Nathaniel in the middle, basket sliding to the chosen chute
+      // Nathaniel in the middle — v2.7.64 his REAL face from the
+      // game (poster haircut + zigzag), not a boy emoji — basket
+      // sliding to the chosen chute in front of him.
       const bc = this.eggBasket || this._eggChute(this.eggPos.side, this.eggPos.row);
-      c.font = '44px sans-serif';
-      c.fillText('🧒', w / 2, bc.cy + 6);
+      drawGameFace(c, 'nathaniel', w / 2, bc.cy + 26, 1.45);
       c.font = '40px sans-serif';
       c.fillText('🧺', bc.cx, bc.cy + 14);
       if (this.eggCaught > 0) {
@@ -1388,7 +2200,8 @@
       if (this.timeLeft <= 0) {
         this.timeLeft = 0;
         this.hudTimerEl.textContent = '0s';
-        this._finishPlay();
+        if (this.currentId === 'sled_run') this._sledFinishRace(true); // v2.7.59 podium by position
+        else this._finishPlay();
         return;
       }
       this.hudTimerEl.textContent = String(Math.ceil(this.timeLeft)) + 's';
@@ -1407,21 +2220,32 @@
 
       if (this.currentId === 'sled_run') {
         this._updateSled(dt); // v2.0.25
-      } else if (this.currentId === 'euro_rain') {
-        const spd = 280;
+      } else if (this.currentId === 'euro_rain' || this.currentId === 'santa_sleigh') {
+        const santa = this.currentId === 'santa_sleigh';
+        const spd = 300;
         if (this.keys['ArrowLeft'] || this.keys['KeyA']) this.jarX -= spd * dt;
         if (this.keys['ArrowRight'] || this.keys['KeyD']) this.jarX += spd * dt;
         this.jarX = Math.max(38, Math.min(this.canvas.width - 38, this.jarX));
-
+        if (santa) {
+          // the sleigh crosses the sky and turns at the edges;
+          // presents fall from wherever Santa happens to be
+          this.sleighX += this.sleighDir * 105 * dt;
+          if (this.sleighX > this.canvas.width - 46) { this.sleighX = this.canvas.width - 46; this.sleighDir = -1; }
+          if (this.sleighX < 46) { this.sleighX = 46; this.sleighDir = 1; }
+        }
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
-          this.spawnTimer = 0.42;
+          this.spawnTimer = santa ? 0.34 : 0.42;
           const r = Math.random();
-          const kind = r < 0.52 ? 'euro1' : r < 0.78 ? 'euro2' : 'coal';
+          const kind = santa
+            ? (r < 0.44 ? 'gift1' : r < 0.70 ? 'star2' : r < 0.80 ? 'gold5' : 'coal')
+            : (r < 0.52 ? 'euro1' : r < 0.78 ? 'euro2' : 'coal');
           this.drops.push({
-            x: 28 + Math.random() * (this.canvas.width - 56),
-            y: -18,
-            vy: 145 + Math.random() * 75,
+            x: santa
+              ? Math.max(24, Math.min(this.canvas.width - 24, this.sleighX + (Math.random() * 64 - 32)))
+              : 28 + Math.random() * (this.canvas.width - 56),
+            y: santa ? 44 : -18,
+            vy: (santa ? 165 : 145) + Math.random() * 85,
             kind,
           });
         }
@@ -1437,7 +2261,8 @@
               this.audio.sfxCaught();
               this._addPopup(this.jarX, jarY - 24, 'OOPS! 🪨', '#ff7b7b');
             } else {
-              const pts = d.kind === 'euro2' ? 2 : 1;
+              const pts = d.kind === 'gold5' ? 5
+                : (d.kind === 'euro2' || d.kind === 'star2') ? 2 : 1;
               this.score = Math.min(this.cfg.maxBonus, this.score + pts);
               this.audio.sfxCoin(pts === 2);
               this._addPopup(this.jarX, jarY - 24, '+€' + pts + '!', '#ffe866');
@@ -1666,14 +2491,87 @@
       }
     }
 
+    // v2.7.59: a rival on their sled — coloured sled, coat, hat,
+    // name pill, item icon, shield bubble, spin when trapped.
+    _drawSledRival(c, x, y, r) {
+      const z = r.z || 0;
+      c.fillStyle = 'rgba(90,120,160,' + Math.max(0.12, 0.36 - z / 420) + ')';
+      c.beginPath(); c.ellipse(x + 3, y + 20, 26 - Math.min(10, z / 10), 7, 0, 0, 7); c.fill();
+      c.save();
+      c.translate(x, y - z);
+      const spin = (r.spinT || 0) > 0 ? Math.sin(performance.now() / 55) * 0.85 : 0;
+      c.rotate(Math.max(-0.4, Math.min(0.4, (r.vx || 0) * 0.2)) + spin);
+      c.scale(0.76, 0.76); // v2.7.60 smaller rivals, camera further back
+      c.strokeStyle = '#8a5a2e'; c.lineWidth = 4.5; c.lineCap = 'round';
+      for (const sd of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(sd * 17, 20); c.lineTo(sd * 17, -14);
+        c.quadraticCurveTo(sd * 17, -25, sd * 8, -26);
+        c.stroke();
+      }
+      c.fillStyle = r.color;
+      if (c.roundRect) { c.beginPath(); c.roundRect(-21, -16, 42, 32, 7); c.fill(); }
+      else c.fillRect(-21, -16, 42, 32);
+      c.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let i = -1; i <= 1; i++) c.fillRect(i * 13 - 4.5, -14, 9, 28);
+      c.strokeStyle = '#37474f'; c.lineWidth = 7;
+      c.beginPath(); c.moveTo(-8, 2); c.lineTo(-13, -16); c.moveTo(8, 2); c.lineTo(13, -16); c.stroke();
+      c.fillStyle = '#26303a';
+      c.fillRect(-19, -22, 11, 7); c.fillRect(8, -22, 11, 7);
+      // v2.7.64: the rival's REAL face/body from the game seated
+      // on the sled — no generic head, hair or hat any more.
+      drawGameFace(c, r.id, 0, -2, 1.02);
+      // sled front board over the waist, so they sit IN the sled
+      c.fillStyle = r.color;
+      if (c.roundRect) { c.beginPath(); c.roundRect(-21, 8, 42, 10, 5); c.fill(); }
+      else c.fillRect(-21, 8, 42, 10);
+      c.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let i = -1; i <= 1; i++) c.fillRect(i * 13 - 4.5, 9, 9, 8);
+      if ((r.shieldT || 0) > 0) {
+        c.strokeStyle = 'rgba(110,255,190,0.9)'; c.lineWidth = 3;
+        c.fillStyle = 'rgba(110,255,190,0.14)';
+        c.beginPath(); c.arc(0, -8, 34, 0, 7); c.fill(); c.stroke();
+      }
+      c.restore();
+      // name pill + held item + taunt bubble
+      c.font = '800 11px Nunito, sans-serif'; c.textAlign = 'center';
+      const label = r.name + (r.item ? ' ' + SLED_ITEMS[r.item].icon : ''); // v2.7.64 face is on the sled, no emoji icon
+      const tw = c.measureText(label).width + 14;
+      c.fillStyle = 'rgba(18,36,28,0.88)';
+      if (c.roundRect) { c.beginPath(); c.roundRect(x - tw / 2, y - z - 62, tw, 18, 9); c.fill(); }
+      else c.fillRect(x - tw / 2, y - z - 62, tw, 18);
+      c.strokeStyle = r.color; c.lineWidth = 1.8;
+      if (c.roundRect) { c.beginPath(); c.roundRect(x - tw / 2, y - z - 62, tw, 18, 9); c.stroke(); }
+      c.fillStyle = '#fff'; c.textBaseline = 'middle';
+      c.fillText(label, x, y - z - 52);
+      c.textBaseline = 'alphabetic';
+      if (r.bubble && r.bubbleT > 0) {
+        c.font = '800 12px Nunito, sans-serif';
+        const bw = c.measureText(r.bubble).width + 16;
+        c.fillStyle = 'rgba(255,255,255,0.95)';
+        if (c.roundRect) { c.beginPath(); c.roundRect(x - bw / 2, y - z - 88, bw, 20, 10); c.fill(); }
+        else c.fillRect(x - bw / 2, y - z - 88, bw, 20);
+        c.fillStyle = '#26303a'; c.textBaseline = 'middle';
+        c.fillText(r.bubble, x, y - z - 77);
+        c.textBaseline = 'alphabetic';
+      }
+    }
+
     // v2.0.25: sled run rendering — curving groomed track, pines and
     // flags streaming past, obstacles/ramps/coins, Nathaniel on his
     // sled with jump shadow, progress bar to the finish.
+    // v2.7.59: rivals, item crates, traps, snowballs, countdown,
+    // live position and race progress markers.
+    // v2.7.60: camera pulled back (CAM 0.68) and racers drawn
+    // smaller — ~450 units of track ahead on screen instead of
+    // ~318, so a 7-year-old sees obstacles coming in time.
     _renderSled(c, w, h) {
       const dist = this.sledDist || 0;
-      const centreAt = (d) => w / 2 + Math.sin(d * 0.0016) * 34 + Math.sin(d * 0.00053 + 1.7) * 20;
-      const halfW = 118;
-      const playerY = 318;
+      const centreAt = (d) => w / 2 + Math.sin(d * 0.0016) * 27 + Math.sin(d * 0.00053 + 1.7) * 15;
+      const halfW = 104; // v2.7.60 narrower track on screen
+      const playerY = 306;
+      const CAM = this.sledCamScale || 0.68; // v2.7.60 longitudinal zoom-out
+      const ES = 0.88; // entity draw scale to match
       const shake = this.sledCrashT > 0 ? (Math.random() - 0.5) * 7 : 0;
       c.save();
       c.translate(shake, 0);
@@ -1690,8 +2588,8 @@
       }
       // track surface in strips (follows the curve)
       for (let sy = h; sy > -40; sy -= 40) {
-        const d0 = dist + (playerY - sy);
-        const d1 = dist + (playerY - (sy - 40));
+        const d0 = dist + (playerY - sy) / CAM;
+        const d1 = dist + (playerY - (sy - 40)) / CAM;
         c.fillStyle = (Math.floor(d0 / 200) % 2 === 0) ? '#eef7ff' : '#e2f0fc';
         c.beginPath();
         c.moveTo(centreAt(d0) - halfW, sy);
@@ -1705,26 +2603,26 @@
       for (const s of [-1, 1]) {
         c.beginPath();
         for (let sy = h; sy > -40; sy -= 40) {
-          const d0 = dist + (playerY - sy);
+          const d0 = dist + (playerY - sy) / CAM;
           const x = centreAt(d0) + s * halfW;
           if (sy === h) c.moveTo(x, sy); else c.lineTo(x, sy);
         }
         c.stroke();
       }
       // side pines + flags streaming past (deterministic by segment)
-      const seg = 190;
-      const firstSeg = Math.floor((dist - 120) / seg);
+      const seg = 240; // v2.7.60 side scenery spaced for the wider view
+      const firstSeg = Math.floor((dist - 200) / seg);
       for (let i = firstSeg; i < firstSeg + 5; i++) {
         const dSeg = i * seg;
-        const sy = playerY - (dSeg - dist);
+        const sy = playerY - (dSeg - dist) * CAM;
         if (sy < -60 || sy > h + 60) continue;
         const cx = centreAt(dSeg);
         const rnd = Math.abs(Math.sin(i * 127.1) * 43758.5) % 1;
         for (const s of [-1, 1]) {
-          const px = cx + s * (halfW + 26 + rnd * 22);
+          const px = cx + s * (halfW + 17 + rnd * 13);
           if (px < -24 || px > w + 24) continue;
-          c.fillStyle = '#5a3c22'; c.fillRect(px - 3, sy, 6, 12);
-          for (const [ty, hw, hh] of [[-4, 20, 22], [-18, 15, 20], [-31, 10, 16]]) {
+          c.fillStyle = '#5a3c22'; c.fillRect(px - 2.5, sy, 5, 10);
+          for (const [ty, hw, hh] of [[-3, 17, 19], [-15, 13, 17], [-26, 9, 14]]) {
             c.fillStyle = '#1f6b3a';
             c.beginPath(); c.moveTo(px, sy + ty - hh); c.lineTo(px - hw, sy + ty + 6); c.lineTo(px + hw, sy + ty + 6);
             c.closePath(); c.fill();
@@ -1741,7 +2639,7 @@
           c.closePath(); c.fill();
         }
       }
-      const toScreen = (d, lane) => ({ x: centreAt(d) + lane * halfW, y: playerY - (d - dist) });
+      const toScreen = (d, lane) => ({ x: centreAt(d) + lane * halfW, y: playerY - (d - dist) * CAM });
       // finish banner
       const fin = toScreen(this.sledLength, 0);
       if (fin.y > -60 && fin.y < h + 40) {
@@ -1749,7 +2647,7 @@
           c.fillStyle = i % 2 ? '#26303a' : '#ffffff';
           c.fillRect(centreAt(this.sledLength) - halfW + i * (halfW * 2 / 10), fin.y - 8, halfW * 2 / 10, 16);
         }
-        c.font = '900 17px Fredoka, sans-serif'; c.textAlign = 'center';
+        c.font = '900 15px Fredoka, sans-serif'; c.textAlign = 'center';
         c.fillStyle = '#26303a';
         c.fillText('🏁 FINISH 🏁', centreAt(this.sledLength), fin.y - 18);
       }
@@ -1757,6 +2655,7 @@
       for (const r of this.sledRamps || []) {
         const pos = toScreen(r.d, r.lane);
         if (pos.y < -70 || pos.y > h + 50) continue;
+        c.save(); c.translate(pos.x, pos.y); c.scale(ES, ES); c.translate(-pos.x, -pos.y);
         c.fillStyle = 'rgba(90,120,160,0.35)';
         c.beginPath(); c.ellipse(pos.x + 3, pos.y + 16, 42, 9, 0, 0, 7); c.fill();
         const rg = c.createLinearGradient(0, pos.y + 18, 0, pos.y - 26);
@@ -1772,30 +2671,92 @@
         c.moveTo(pos.x - 14, pos.y + 8); c.lineTo(pos.x, pos.y - 12); c.lineTo(pos.x + 14, pos.y + 8);
         c.lineTo(pos.x + 7, pos.y + 8); c.lineTo(pos.x, pos.y - 3); c.lineTo(pos.x - 7, pos.y + 8);
         c.closePath(); c.fill();
+        c.restore();
       }
       // coins
       for (const coin of this.sledCoins || []) {
         if (coin.taken) continue;
         const pos = toScreen(coin.d, coin.lane);
         if (pos.y < -50 || pos.y > h + 40) continue;
+        c.save(); c.translate(pos.x, pos.y); c.scale(ES, ES); c.translate(-pos.x, -pos.y);
         const bob = Math.sin(performance.now() / 280 + coin.d) * 3;
         const cy = pos.y - (coin.air ? 44 : 16) + bob;
         c.fillStyle = 'rgba(255,232,130,0.4)';
         c.beginPath(); c.arc(pos.x, cy, 19, 0, 7); c.fill();
         c.fillStyle = '#ffcf4a'; c.strokeStyle = '#a16207'; c.lineWidth = 3;
         c.beginPath(); c.arc(pos.x, cy, 14, 0, 7); c.fill(); c.stroke();
-        c.fillStyle = '#5c2d00'; c.font = '900 14px Fredoka, sans-serif';
+        c.font = '17px sans-serif'; // v2.7.61 stars, not euro coins
         c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText('€', pos.x, cy + 1);
+        c.fillText('⭐', pos.x, cy + 1);
         c.textBaseline = 'alphabetic';
+        c.restore();
+      }
+      // v2.7.60 ⚡ boost pads: glowing chevron mats on the snow
+      for (const pad of this.sledBoostPads || []) {
+        if (!pad.active) continue;
+        const pos = toScreen(pad.d, pad.lane);
+        if (pos.y < -60 || pos.y > h + 40) continue;
+        c.save(); c.translate(pos.x, pos.y); c.scale(ES, ES); c.translate(-pos.x, -pos.y);
+        const pulse = 0.75 + Math.sin(performance.now() / 180 + pad.d) * 0.25;
+        c.fillStyle = 'rgba(80,200,255,' + (0.35 * pulse) + ')';
+        c.beginPath(); c.ellipse(pos.x, pos.y + 6, 40, 17, 0, 0, 7); c.fill();
+        const pg = c.createLinearGradient(0, pos.y - 14, 0, pos.y + 16);
+        pg.addColorStop(0, '#37b6ff'); pg.addColorStop(1, '#1668c9');
+        c.fillStyle = pg; c.strokeStyle = '#dff4ff'; c.lineWidth = 2.2;
+        if (c.roundRect) { c.beginPath(); c.roundRect(pos.x - 34, pos.y - 13, 68, 27, 9); c.fill(); c.stroke(); }
+        else { c.fillRect(pos.x - 34, pos.y - 13, 68, 27); c.strokeRect(pos.x - 34, pos.y - 13, 68, 27); }
+        c.fillStyle = '#fff'; c.font = '900 19px Fredoka, sans-serif';
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('⚡▲▲', pos.x, pos.y + 1);
+        c.textBaseline = 'alphabetic';
+        c.restore();
+      }
+      // v2.7.59 item crates
+      for (const cr of this.sledCrates || []) {
+        if (!cr.active) continue;
+        const pos = toScreen(cr.d, cr.lane);
+        if (pos.y < -50 || pos.y > h + 40) continue;
+        c.save(); c.translate(pos.x, pos.y); c.scale(ES, ES); c.translate(-pos.x, -pos.y);
+        const bob = Math.sin(performance.now() / 240 + cr.d) * 3;
+        const cy = pos.y - 20 + bob;
+        c.fillStyle = 'rgba(255,120,220,0.35)';
+        c.beginPath(); c.arc(pos.x, cy, 24, 0, 7); c.fill();
+        const cg = c.createLinearGradient(0, cy - 16, 0, cy + 16);
+        cg.addColorStop(0, '#ff8fd0'); cg.addColorStop(1, '#c2188f');
+        c.fillStyle = cg; c.strokeStyle = '#fff'; c.lineWidth = 2.4;
+        if (c.roundRect) { c.beginPath(); c.roundRect(pos.x - 16, cy - 16, 32, 32, 7); c.fill(); c.stroke(); }
+        else { c.fillRect(pos.x - 16, cy - 16, 32, 32); c.strokeRect(pos.x - 16, cy - 16, 32, 32); }
+        c.fillStyle = '#fff'; c.font = '900 22px Fredoka, sans-serif';
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('?', pos.x, cy + 1);
+        c.textBaseline = 'alphabetic';
+        c.restore();
+      }
+      // v2.7.59 traps on the snow
+      for (const t of this.sledTraps || []) {
+        const pos = toScreen(t.d, t.lane);
+        if (pos.y < -50 || pos.y > h + 40) continue;
+        c.save(); c.translate(pos.x, pos.y); c.scale(ES, ES); c.translate(-pos.x, -pos.y);
+        if (t.kind === 'ice') {
+          c.fillStyle = 'rgba(150,220,255,0.75)';
+          c.strokeStyle = '#5aa8dd'; c.lineWidth = 2;
+          c.beginPath(); c.ellipse(pos.x, pos.y + 8, 34, 13, 0, 0, 7); c.fill(); c.stroke();
+          c.font = '17px sans-serif'; c.textAlign = 'center';
+          c.fillText('🧊', pos.x, pos.y + 13);
+        } else {
+          c.font = '27px sans-serif'; c.textAlign = 'center';
+          c.fillText('🍌', pos.x, pos.y + 12);
+        }
+        c.restore();
       }
       // obstacles (far to near)
       const obs = (this.sledObstacles || [])
-        .filter((o) => Math.abs(o.d - dist) < 560)
+        .filter((o) => Math.abs(o.d - dist) < 760) // v2.7.60 wider view
         .sort((a, b) => b.d - a.d);
       for (const o of obs) {
         const pos = toScreen(o.d, o.lane);
         if (pos.y < -70 || pos.y > h + 50) continue;
+        c.save(); c.translate(pos.x, pos.y); c.scale(ES, ES); c.translate(-pos.x, -pos.y);
         c.fillStyle = 'rgba(90,120,160,0.32)';
         c.beginPath(); c.ellipse(pos.x + 3, pos.y + 14, 24, 7, 0, 0, 7); c.fill();
         if (o.kind === 'tree') {
@@ -1845,18 +2806,57 @@
           c.beginPath(); c.ellipse(pos.x + 28, pos.y + 4, 3.6, 5.5, 0, 0, 7); c.stroke();
           c.fillStyle = '#fff'; c.fillRect(pos.x - 30, pos.y - 10, 60, 6);
         }
+        c.restore();
+      }
+      // v2.7.59 rivals (far to near, so nearer sleds overlap right)
+      const rivals = (this.sledRivals || []).slice().sort((a, b) => b.dist - a.dist);
+      // v2.7.61: while Nathaniel holds a snowball, the auto-aim
+      // lock-on reticle pulses round the rival it will chase.
+      const lockTarget = this.sledItem === 'snowball' ? this._sledAutoAimTarget() : null;
+      for (const r of rivals) {
+        const pos = toScreen(r.dist, r.lane);
+        if (pos.y < -110 || pos.y > h + 80) continue;
+        this._drawSledRival(c, pos.x, pos.y, r);
+        if (lockTarget && r.id === lockTarget.id) {
+          const pulse = 34 + Math.sin(performance.now() / 140) * 4;
+          const ly = pos.y - (r.z || 0) - 8;
+          c.strokeStyle = '#ff3355'; c.lineWidth = 3;
+          c.beginPath(); c.arc(pos.x, ly, pulse, 0, 7); c.stroke();
+          c.beginPath();
+          for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+            c.moveTo(pos.x + dx * (pulse - 7), ly + dy * (pulse - 7));
+            c.lineTo(pos.x + dx * (pulse + 8), ly + dy * (pulse + 8));
+          }
+          c.stroke();
+          c.font = '17px sans-serif'; c.textAlign = 'center';
+          c.fillText('🎯', pos.x + pulse * 0.72, ly - pulse * 0.72);
+        }
+      }
+      // homing snowballs
+      for (const pr of this.sledProjectiles || []) {
+        const pos = toScreen(pr.d, pr.lane);
+        if (pos.y < -60 || pos.y > h + 40) continue;
+        if (pr.autoAim) { // v2.7.61 homing trail
+          c.strokeStyle = 'rgba(255,51,85,0.55)'; c.lineWidth = 2.4;
+          c.beginPath(); c.arc(pos.x, pos.y - 18, 17, 0, 7); c.stroke();
+        }
+        c.font = '26px sans-serif'; c.textAlign = 'center';
+        c.fillText('☃️', pos.x, pos.y - 18);
+        c.fillStyle = 'rgba(180,220,255,0.6)';
+        c.beginPath(); c.arc(pos.x, pos.y - 8, 5, 0, 7); c.fill();
       }
       // Nathaniel on the sled
       const px = centreAt(dist) + (this.sledLane || 0) * halfW;
       const z = this.sledZ || 0;
       const tilt = Math.max(-0.4, Math.min(0.4, (this.sledVx || 0) * 0.22)) +
-        (this.sledCrashT > 0 ? Math.sin(performance.now() / 60) * 0.3 : 0);
+        (this.sledCrashT > 0 ? Math.sin(performance.now() / 60) * 0.3 : 0) +
+        ((this.sledSpinT || 0) > 0 ? Math.sin(performance.now() / 55) * 0.85 : 0); // v2.7.59 trap spin
       c.fillStyle = 'rgba(90,120,160,' + Math.max(0.12, 0.38 - z / 420) + ')';
-      c.beginPath(); c.ellipse(px + 3, playerY + 22, 30 - Math.min(12, z / 9), 8, 0, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(px + 3, playerY + 20, 27 - Math.min(11, z / 9), 7.5, 0, 0, 7); c.fill();
       c.save();
       c.translate(px, playerY - z);
       c.rotate(tilt);
-      const sc = 1 + Math.min(0.22, z / 520);
+      const sc = 0.88 + Math.min(0.18, z / 520); // v2.7.60 Nathaniel smaller on screen too
       c.scale(sc, sc);
       // sled runners + seat
       c.strokeStyle = '#8a5a2e'; c.lineWidth = 4.5; c.lineCap = 'round';
@@ -1876,38 +2876,20 @@
       c.beginPath(); c.moveTo(-8, 2); c.lineTo(-13, -16); c.moveTo(8, 2); c.lineTo(13, -16); c.stroke();
       c.fillStyle = '#26303a';
       c.fillRect(-19, -22, 11, 7); c.fillRect(8, -22, 11, 7);
-      c.fillStyle = '#d6303a';
-      if (c.roundRect) { c.beginPath(); c.roundRect(-15, -6, 30, 24, 8); c.fill(); }
-      else c.fillRect(-15, -6, 30, 24);
-      c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(-13, 3); c.lineTo(13, 3); c.moveTo(-13, 10); c.lineTo(13, 10); c.stroke();
-      c.strokeStyle = '#d6303a'; c.lineWidth = 6.5;
-      const armLift = z > 6 ? -12 : 0;
-      c.beginPath(); c.moveTo(-13, 0); c.lineTo(-24, -10 + armLift);
-      c.moveTo(13, 0); c.lineTo(24, -10 + armLift); c.stroke();
-      c.fillStyle = '#f2c49b';
-      c.beginPath(); c.arc(-24, -10 + armLift, 4, 0, 7); c.arc(24, -10 + armLift, 4, 0, 7); c.fill();
-      c.fillStyle = '#fff'; c.fillRect(-15, -9, 30, 5); // fluffy collar
-      // head + bobble hat + scarf flying
-      c.fillStyle = '#27ae60';
-      c.beginPath();
-      c.moveTo(6, -8);
-      c.quadraticCurveTo(26, -4 + Math.sin(performance.now() / 130) * 4, 34, 4);
-      c.lineTo(26, 8); c.quadraticCurveTo(16, 2, 6, 0);
-      c.closePath(); c.fill();
-      c.fillStyle = '#f2c49b';
-      c.beginPath(); c.arc(0, -19, 12.5, 0, 7); c.fill();
-      c.fillStyle = '#4a2c14'; c.fillRect(-11, -27, 22, 5); // fringe
-      c.fillStyle = '#26303a';
-      c.beginPath(); c.arc(-4.2, -19, 1.9, 0, 7); c.arc(4.2, -19, 1.9, 0, 7); c.fill();
-      c.strokeStyle = '#8c5a3a'; c.lineWidth = 1.8;
-      c.beginPath(); c.arc(0, -15.5, 4.2, Math.PI * 0.1, Math.PI * 0.9); c.stroke();
-      c.fillStyle = 'rgba(255,140,160,0.65)';
-      c.beginPath(); c.arc(-8.5, -14.5, 3.2, 0, 7); c.arc(8.5, -14.5, 3.2, 0, 7); c.fill();
-      c.fillStyle = '#1f5fbf';
-      c.beginPath(); c.arc(0, -24, 13, Math.PI, Math.PI * 2); c.fill();
-      c.fillStyle = '#fff'; c.fillRect(-13.5, -26, 27, 5.5);
-      c.beginPath(); c.arc(0, -38, 5.2, 0, 7); c.fill();
+      // v2.7.64: Nathaniel's REAL face/body from the game on the
+      // sled — poster haircut and zigzag, no generic head/hat.
+      drawGameFace(c, 'nathaniel', 0, -2, 1.02);
+      // sled front board over the waist, so he sits IN the sled
+      c.fillStyle = '#c0392b';
+      if (c.roundRect) { c.beginPath(); c.roundRect(-21, 8, 42, 10, 5); c.fill(); }
+      else c.fillRect(-21, 8, 42, 10);
+      c.fillStyle = '#e8b34b';
+      for (let i = -1; i <= 1; i++) c.fillRect(i * 13 - 4.5, 9, 9, 8);
+      if ((this.sledShieldT || 0) > 0) { // v2.7.59 shield bubble
+        c.strokeStyle = 'rgba(110,255,190,0.9)'; c.lineWidth = 3;
+        c.fillStyle = 'rgba(110,255,190,0.14)';
+        c.beginPath(); c.arc(0, -8, 38, 0, 7); c.fill(); c.stroke();
+      }
       c.restore();
       // progress bar to the finish
       const prog = Math.min(1, dist / this.sledLength);
@@ -1921,6 +2903,59 @@
       c.fillText('🛷', 16 + (w - 44) * prog, h - 30);
       c.textAlign = 'right';
       c.fillText('🏁', w - 14, h - 30);
+      // v2.7.59 rival markers on the progress bar
+      for (const r of this.sledRivals || []) {
+        const rp = Math.min(1, Math.max(0, r.dist / this.sledLength));
+        // v2.7.64 mini real face as the progress marker
+        drawGameFace(c, r.id, 20 + (w - 40) * rp, h - 24, 0.42);
+      }
+      // live position, speed and item slot
+      const place = this.sledPlace || 2;
+      c.fillStyle = 'rgba(18,36,28,0.82)';
+      if (c.roundRect) { c.beginPath(); c.roundRect(10, 42, 86, 40, 12); c.fill(); }
+      else c.fillRect(10, 42, 86, 40);
+      c.strokeStyle = place === 1 ? '#ffe866' : 'rgba(255,255,255,0.4)'; c.lineWidth = 2;
+      if (c.roundRect) { c.beginPath(); c.roundRect(10, 42, 86, 40, 12); c.stroke(); }
+      c.fillStyle = '#fff'; c.textAlign = 'center';
+      c.font = '900 21px Fredoka, sans-serif';
+      c.fillText(['🥇 1st', '🥈 2nd', '🥉 3rd'][place - 1] || '', 53, 66);
+      c.font = '800 11px Nunito, sans-serif'; c.fillStyle = '#cfe8ff';
+      c.fillText(Math.round((this.sledSpeed || 0) / 7) + ' km/h', 53, 79);
+      if (this.sledItem) {
+        c.fillStyle = 'rgba(18,36,28,0.82)';
+        if (c.roundRect) { c.beginPath(); c.roundRect(w - 62, 42, 52, 52, 14); c.fill(); }
+        else c.fillRect(w - 62, 42, 52, 52);
+        c.strokeStyle = '#ffe866'; c.lineWidth = 2.4;
+        if (c.roundRect) { c.beginPath(); c.roundRect(w - 62, 42, 52, 52, 14); c.stroke(); }
+        c.font = '30px sans-serif'; c.textAlign = 'center';
+        c.fillText(SLED_ITEMS[this.sledItem].icon, w - 36, 78);
+      }
+      if ((this.sledDriftCharge || 0) > 0) {
+        c.font = '900 15px Fredoka, sans-serif'; c.textAlign = 'center';
+        c.fillStyle = this.sledDriftCharge >= 2 ? '#ff9f43' : '#54c8ff';
+        c.fillText('DRIFT… release!', w / 2, 58);
+      }
+      // countdown lights + rocket-start hint
+      if ((this.sledCountdown || 0) > 0) {
+        const n = Math.ceil(this.sledCountdown);
+        c.fillStyle = 'rgba(10,24,18,0.45)'; c.fillRect(-8, 0, w + 16, h);
+        for (let i = 0; i < 3; i++) {
+          const on = n <= 3 - i;
+          c.fillStyle = on ? (n === 1 ? '#5be37d' : '#ff5252') : 'rgba(255,255,255,0.25)';
+          c.beginPath(); c.arc(w / 2 - 44 + i * 44, 92, 17, 0, 7); c.fill();
+          c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.stroke();
+        }
+        c.fillStyle = '#fff'; c.textAlign = 'center';
+        c.font = '900 64px Fredoka, sans-serif';
+        c.fillText(String(Math.max(1, n)), w / 2, 185);
+        c.font = '800 15px Nunito, sans-serif'; c.fillStyle = '#ffe866';
+        c.fillText(this.sledRocketArmed ? '🚀 ROCKET START READY!'
+          : this.sledWheelspin ? '💨 Too early — wheels spinning!'
+          : 'Tap 🔥 just before GO for a ROCKET START!', w / 2, 218);
+        const names = (this.sledRivals || []).map((r) => r.name).join('  vs  ');
+        c.font = '800 14px Nunito, sans-serif'; c.fillStyle = '#dff2ff';
+        c.fillText('🛷 Nathaniel  vs  ' + names, w / 2, 244);
+      }
       c.restore();
     }
 
@@ -1946,15 +2981,41 @@
         this._renderEggs(c, w, h); // v2.0.29
       } else if (this.currentId === 'sled_run') {
         this._renderSled(c, w, h); // v2.0.25
-      } else if (this.currentId === 'euro_rain') {
+      } else if (this.currentId === 'euro_rain' || this.currentId === 'santa_sleigh') {
+        const santa = this.currentId === 'santa_sleigh';
+        if (santa) {
+          // moon + Santa's sleigh crossing the sky (flips with
+          // direction), presents spill from under it
+          c.fillStyle = '#fff3c4';
+          c.beginPath(); c.arc(w - 42, 44, 21, 0, Math.PI * 2); c.fill();
+          c.fillStyle = 'rgba(255,243,196,0.25)';
+          c.beginPath(); c.arc(w - 42, 44, 32, 0, Math.PI * 2); c.fill();
+          c.save();
+          c.translate(this.sleighX || w / 2, 34 + Math.sin(performance.now() / 420) * 4);
+          if ((this.sleighDir || 1) < 0) c.scale(-1, 1);
+          c.font = '34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText('🦌🛷🎅', 0, 0);
+          c.restore();
+        }
         // Snowy ground
         c.fillStyle = '#e8f4ff';
         c.fillRect(0, h - 22, w, 22);
 
-        // Falling coins & coal
+        // Falling coins & coal (Santa: presents, stars, gold)
         for (const d of this.drops) {
           c.save();
-          if (d.kind === 'coal') {
+          if (santa && d.kind !== 'coal') {
+            if (d.kind === 'gold5') {
+              c.fillStyle = 'rgba(255,214,64,' + (0.35 + 0.2 * Math.sin(performance.now() / 125)) + ')';
+              c.beginPath(); c.arc(d.x, d.y, 24, 0, Math.PI * 2); c.fill();
+            }
+            c.font = (d.kind === 'gold5' ? '30px' : '26px') + ' sans-serif';
+            c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText(d.kind === 'gift1' ? '🎁' : d.kind === 'star2' ? '🌟' : '👑', d.x, d.y);
+            c.fillStyle = '#ffe866';
+            c.font = '900 11px Fredoka, sans-serif';
+            c.fillText(d.kind === 'gift1' ? '€1' : d.kind === 'star2' ? '€2' : '€5', d.x, d.y + 20);
+          } else if (d.kind === 'coal') {
             c.fillStyle = '#3b3e42';
             c.strokeStyle = '#1c1e21';
             c.lineWidth = 2.5;
@@ -1975,19 +3036,32 @@
           c.restore();
         }
 
-        // Nathaniel's Golden Euro Jar!
+        // Nathaniel's Golden Euro Jar — for Santa, the big red sack!
         const jy = h - 54;
         c.save();
-        c.fillStyle = 'rgba(255, 232, 130, 0.25)';
-        c.strokeStyle = '#ffe566';
-        c.lineWidth = 3;
-        c.beginPath(); c.roundRect(this.jarX - 34, jy - 18, 68, 42, 12); c.fill(); c.stroke();
-        c.fillStyle = '#d9383a';
-        c.beginPath(); c.roundRect(this.jarX - 38, jy - 24, 76, 10, 5); c.fill();
-        c.fillStyle = '#fff9db';
-        c.font = '800 13px Fredoka, sans-serif';
-        c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText('€ JAR', this.jarX, jy + 5);
+        if (santa) {
+          c.fillStyle = '#b91c2e';
+          c.strokeStyle = '#ffe566';
+          c.lineWidth = 3;
+          c.beginPath(); c.roundRect(this.jarX - 36, jy - 16, 72, 44, 16); c.fill(); c.stroke();
+          c.fillStyle = '#fff9db';
+          c.beginPath(); c.roundRect(this.jarX - 40, jy - 26, 80, 13, 6); c.fill();
+          c.fillStyle = '#fff9db';
+          c.font = '800 13px Fredoka, sans-serif';
+          c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText('🎅 SACK', this.jarX, jy + 7);
+        } else {
+          c.fillStyle = 'rgba(255, 232, 130, 0.25)';
+          c.strokeStyle = '#ffe566';
+          c.lineWidth = 3;
+          c.beginPath(); c.roundRect(this.jarX - 34, jy - 18, 68, 42, 12); c.fill(); c.stroke();
+          c.fillStyle = '#d9383a';
+          c.beginPath(); c.roundRect(this.jarX - 38, jy - 24, 76, 10, 5); c.fill();
+          c.fillStyle = '#fff9db';
+          c.font = '800 13px Fredoka, sans-serif';
+          c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText('€ JAR', this.jarX, jy + 5);
+        }
         c.restore();
       } else if (this.currentId === 'gift_rush') {
         // Festive tree banner at top

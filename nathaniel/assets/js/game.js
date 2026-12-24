@@ -39,6 +39,16 @@
   const btnMenuPause = document.getElementById('btn-menu-pause');
   const btnFullscreenPause = document.getElementById('btn-fullscreen-pause'); // v2.0.23
   const btnFullscreenMenu = document.getElementById('btn-fullscreen-menu');   // v2.0.23
+  const optionsScreen = document.getElementById('options-screen'); // v2.7.57 zoom options
+  const btnOptionsMenu = document.getElementById('btn-options-menu');
+  const btnOptionsPause = document.getElementById('btn-options-pause');
+  const btnOptionsBack = document.getElementById('btn-options-back');
+  const zoomSlider = document.getElementById('zoom-slider');
+  const zoomValueEl = document.getElementById('zoom-value');
+  const pauseZoomValueEl = document.getElementById('pause-zoom-value');
+  const btnZoomIn = document.getElementById('btn-zoom-in');
+  const btnZoomOut = document.getElementById('btn-zoom-out');
+  const zoomPillEl = document.getElementById('zoom-pill'); // v2.7.58 pinch readout
   const btnFinishPause = document.getElementById('btn-finish-pause');
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnMenuEnd = document.getElementById('btn-menu-end');
@@ -58,6 +68,7 @@
   const hideSubEl = document.getElementById('hide-sub');
 
   const btnPounce = document.getElementById('btn-pounce');
+  const pounceEmojiEl = document.getElementById('pounce-emoji'); // v2.7.61
   const pounceLabelEl = document.getElementById('pounce-label');
   const pounceSubEl = document.getElementById('pounce-sub');
 
@@ -77,8 +88,14 @@
   const btnAlienFire = document.getElementById('btn-alien-fire');
   const leaderboardEl = document.getElementById('leaderboard'); // v2.7.51 sled-hill board window
   const lbStatsEl = document.getElementById('lb-stats');
+  const lbBonusesEl = document.getElementById('lb-bonuses'); // v2.7.59 skipped bonuses
   const btnLeaderboardClose = document.getElementById('btn-leaderboard-close');
+  const btnLbBonuses = document.getElementById('btn-lb-bonuses'); // v2.7.61
+  const bonusPopupEl = document.getElementById('bonus-popup'); // v2.7.61
+  const bonusPopupListEl = document.getElementById('bonus-popup-list');
+  const btnBonusPopupClose = document.getElementById('btn-bonus-popup-close');
   const joystickZone = document.getElementById('joystick-zone');
+  const joystickBase = joystickZone ? joystickZone.querySelector('.joystick-base') : null;
   const joystickKnob = document.getElementById('joystick-knob');
 
   const audio = new global.AudioManager();
@@ -116,6 +133,19 @@
     }
     if (gameId === 'gift_rush' && completed) {
       bonusChampion = true;
+    }
+    // v2.7.59: a skipped bonus is not lost and not reminded — it
+    // waits on the LEADERBOARD board to be chosen and played any
+    // time. Playing it through takes it off that list.
+    if (currentBonus && gameId === currentBonus.id) {
+      if (completed) {
+        removeSkippedBonus(gameId);
+      } else {
+        addSkippedBonus(gameId, currentBonus.milestone);
+        showToast('🎁 Bonus saved on the Leaderboard — play it any time! 🏆');
+      }
+      currentBonus = null;
+      saveRun();
     }
     // v2.0.29: 20 eggs caught — the full basket hangs in the HUD
     // until Nathaniel finds Babci at home (€3, then hens rest).
@@ -162,6 +192,9 @@
   yard.onSled = () => {
     if (gameState !== 'playing' || miniGameActive) return false;
     miniGameActive = true;
+    // v2.7.59 sled race: Kamil joins the rival roster only once
+    // all ten hidden Kamils are found
+    miniGames.sledKamilUnlocked = kamilCountNow() >= 10;
     miniGames.open('sled_run');
     return true;
   };
@@ -267,6 +300,58 @@
       if (global.localStorage) global.localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
     } catch (e) { /* private mode / full storage: game carries on */ }
   }
+  // ===== v2.7.57/58: fixed proportions + saved camera zoom =====
+  // The SHORT screen side always frames the same slice of world
+  // (VIEW_SHORT world units at 100%), in portrait and landscape
+  // alike; the long side simply sees further, so a tablet or
+  // desktop no longer shrinks everything. v2.7.58 rebased the
+  // scale: what was 120% in v2.7.57 is the new 100% (that size
+  // felt right), with room to pull back to 60% (see much more)
+  // or push in to 140% (big characters). Presets every 20.
+  // Saved like mute/duration; pinch zooms too (see INPUT).
+  const VIEW_SHORT = 430 / 1.2; // world units across short side at 100%
+  const UI_SHORT_REF = 430; // HUD scale keeps its v2.7.57 reference
+  const ZOOM_MIN = 0.6, ZOOM_MAX = 1.4;
+  const clampZoom = (z) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX,
+    (typeof z === 'number' && !Number.isNaN(z)) ? z : 1));
+  // One-time migration: a zoom saved on the v2.7.57 scale is
+  // divided by 1.2, so the picture on screen does not change —
+  // only the number does (old 120% -> new 100%, old 100% -> 83%).
+  if (saveData.zoomScale !== 2) {
+    if (typeof saveData.zoom === 'number' && !Number.isNaN(saveData.zoom))
+      saveData.zoom = clampZoom(Math.round((saveData.zoom / 1.2) * 100) / 100);
+    saveData.zoomScale = 2;
+    storeSave();
+  }
+  let userZoom = clampZoom(saveData.zoom);
+  let optionsOpen = false;
+  function syncZoomUI() {
+    const pct = Math.round(userZoom * 100);
+    if (zoomSlider) zoomSlider.value = String(pct);
+    if (zoomValueEl) zoomValueEl.textContent = pct + '%';
+    if (pauseZoomValueEl) pauseZoomValueEl.textContent = pct + '%';
+    document.querySelectorAll('.zoom-preset-btn').forEach((b) =>
+      b.classList.toggle('active', Number(b.getAttribute('data-zoom')) === pct));
+  }
+  function setUserZoom(z, save, raw) {
+    // raw = live pinch: follow the fingers exactly, save on release.
+    // Otherwise tidy 1% steps (slider / pinch end / migration).
+    userZoom = clampZoom(raw ? z : Math.round(z * 100) / 100);
+    if (save !== false) { saveData.zoom = userZoom; saveData.zoomScale = 2; storeSave(); }
+    syncZoomUI();
+    resizeCanvas(); // cam.zoom = base (fixed proportions) x userZoom
+    return userZoom;
+  }
+  function openOptions() {
+    optionsOpen = true;
+    syncZoomUI();
+    if (optionsScreen) optionsScreen.classList.remove('hidden');
+    if (zoomSlider) { try { zoomSlider.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+  }
+  function closeOptions() {
+    optionsOpen = false;
+    if (optionsScreen) optionsScreen.classList.add('hidden');
+  }
   // v2.0.41: sword remembered in the saved state — once Nathaniel
   // has picked it up it stays his (in/out of the house, new round,
   // reopening the game), instead of reappearing on the snow.
@@ -357,6 +442,13 @@
   // While it is open the world holds its breath exactly like
   // Kamil's question: no timer, no yard, no mini-game ambush.
   let leaderboardOpen = false;
+  const BONUS_TITLES = { // v2.7.59 leaderboard buttons
+    euro_rain: '🪙 Euro Rain',
+    gift_rush: '🎁 Gift Rush',
+    light_tree: '🎄 Light the Tree',
+    snowball_fight: '☃️ Snowball Fight',
+    santa_sleigh: "🎅 Santa's Golden Sleigh",
+  };
   function lbTimeText() {
     const secs = Math.max(0, Math.floor(selectedDuration === 0
       ? endlessElapsed : selectedDuration - timeLeft));
@@ -371,7 +463,7 @@
       ['🕵️ Kamils', kamilCountNow() + '/10'],
       ['⏱️ Time', lbTimeText()],
       ['💥 Best combo', 'x' + Math.max(1, bestCombo)],
-      ['🎯 Pounces', String(totalPounces)],
+      ['👻 Boos / catches', String(totalPounces)], // v2.7.61 plain words, not 'pounces'
       ['🧔 Daddy', '€' + earningsByNpc.daddy],
       ['👩 Mummy', '€' + earningsByNpc.anika],
       ['🧣 Cioci', '€' + earningsByNpc.cioci],
@@ -379,6 +471,14 @@
       // v2.7.54: lifetime beaten aliens, always on the board —
       // 0 before the first game so it is visibly there waiting.
       ['👽 Aliens beaten', String(saveData.alienKillsTotal || 0)],
+      // v2.7.56: the yard stats moved off the game screen for
+      // good — the leaderboard is their only home now.
+      ['🐗 Boars beaten', String(yard.kills || 0)],
+      ['🪤 Traps carried', String(yard.trapsCarried || 0)],
+      ['🍄 Mushrooms', (yard.mushroomPicked || 0) + '/3'],
+      ['🎯 Snowball hits', String(yard.snowHits || 0)],
+      ['🧺 Laundry cut', String(yard.laundryCut || 0)],
+      ['☃️ Snow smashed', String((yard.snowSmashed || 0) + (yard.propsSmashed || 0))],
     ];
     const extras = [];
     if (yard.boarSledDeliveries) extras.push('🐗🛷 x' + yard.boarSledDeliveries);
@@ -400,6 +500,28 @@
       row.textContent = extras.join('   •   ');
       lbStatsEl.appendChild(row);
     }
+    // v2.7.61: the big BONUSES button sits at the TOP of the
+    // board and opens the bonus popup. Waiting bonuses are
+    // counted on the button and on the world board badge, so
+    // the way to them is impossible to miss. All in English,
+    // like the whole game.
+    yard.pendingBonusCount = skippedBonuses.length;
+    if (btnLbBonuses) {
+      btnLbBonuses.textContent = skippedBonuses.length
+        ? '🎁 BONUSES (' + skippedBonuses.length + ' waiting!) ▶'
+        : '🎁 BONUSES ▶';
+      btnLbBonuses.classList.toggle('has-waiting', skippedBonuses.length > 0);
+    }
+    if (lbBonusesEl) {
+      lbBonusesEl.textContent = '';
+      const hint = document.createElement('div');
+      hint.className = 'lb-bonuses-hint';
+      hint.textContent = skippedBonuses.length
+        ? '👆 Tap BONUSES and pick one to play!'
+        : 'No bonuses waiting right now. A skipped bonus will wait here 🎁';
+      lbBonusesEl.appendChild(hint);
+    }
+    renderBonusPopup();
   }
   function openLeaderboard() {
     if (gameState !== 'playing' || miniGameActive || alienTown.active || adminPromptKind) return false;
@@ -415,6 +537,7 @@
     return true;
   }
   function closeLeaderboard() {
+    if (typeof closeBonusPopup === 'function') closeBonusPopup(); // v2.7.61
     if (!leaderboardOpen) return false;
     leaderboardOpen = false;
     if (leaderboardEl) leaderboardEl.classList.add('hidden');
@@ -427,6 +550,77 @@
   });
   if (leaderboardEl) leaderboardEl.addEventListener('click', (e) => {
     if (e.target === leaderboardEl) closeLeaderboard(); // tap outside the card
+  });
+  // v2.7.61: BONUSES popup — every bonus game listed; the ones
+  // waiting (skipped earlier, or owed right now) are colourful
+  // and tappable, the rest are grey with the reason on them:
+  // 🔒 still to unlock at its euro milestone, ✓ already played.
+  const BONUS_POPUP_STYLE = {
+    euro_rain: 'bonus-c-gold', gift_rush: 'bonus-c-pink',
+    light_tree: 'bonus-c-green', snowball_fight: 'bonus-c-blue',
+    santa_sleigh: 'bonus-c-red',
+  };
+  function bonusPopupState(id, milestone) {
+    if (skippedBonuses.some((b) => b.id === id)) return 'waiting';
+    if (pendingBonus && pendingBonus.id === id) return 'waiting';
+    return euros >= milestone ? 'done' : 'locked';
+  }
+  function renderBonusPopup() {
+    if (!bonusPopupListEl) return;
+    bonusPopupListEl.textContent = '';
+    MINIGAME_CYCLE.forEach((id, i) => {
+      const milestone = MINIGAME_THRESHOLDS[i];
+      const state = bonusPopupState(id, milestone);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.bonusId = id;
+      btn.dataset.bonusState = state;
+      btn.className = 'bonus-popup-btn ' + (state === 'waiting'
+        ? 'available ' + (BONUS_POPUP_STYLE[id] || '')
+        : 'unavailable');
+      btn.disabled = state !== 'waiting';
+      const title = BONUS_TITLES[id] || id;
+      btn.textContent = state === 'waiting'
+        ? '▶ PLAY  ' + title + '  (€' + milestone + ')'
+        : state === 'done'
+          ? '✓ ' + title + ' — already played'
+          : '🔒 ' + title + ' — unlocks at €' + milestone;
+      if (state === 'waiting') btn.addEventListener('click', () => {
+        audio.unlock();
+        closeBonusPopup();
+        if (skippedBonuses.some((b) => b.id === id)) openSkippedBonus(id);
+        else if (pendingBonus && pendingBonus.id === id) {
+          const b = pendingBonus;
+          pendingBonus = null;
+          if (pendingBonusTimer) { clearTimeout(pendingBonusTimer); pendingBonusTimer = null; }
+          closeLeaderboard();
+          openBonusGame(b.id, b.milestone, true);
+        }
+      });
+      bonusPopupListEl.appendChild(btn);
+    });
+  }
+  let bonusPopupOpen = false;
+  function openBonusPopup() {
+    renderBonusPopup();
+    bonusPopupOpen = true;
+    if (bonusPopupEl) bonusPopupEl.classList.remove('hidden');
+    if (btnBonusPopupClose) setTimeout(() => btnBonusPopupClose.focus(), 60);
+    return true;
+  }
+  function closeBonusPopup() {
+    bonusPopupOpen = false;
+    if (bonusPopupEl) bonusPopupEl.classList.add('hidden');
+    return true;
+  }
+  if (btnLbBonuses) btnLbBonuses.addEventListener('click', () => {
+    audio.unlock(); openBonusPopup();
+  });
+  if (btnBonusPopupClose) btnBonusPopupClose.addEventListener('click', () => {
+    audio.unlock(); closeBonusPopup();
+  });
+  if (bonusPopupEl) bonusPopupEl.addEventListener('click', (e) => {
+    if (e.target === bonusPopupEl) closeBonusPopup();
   });
   function updateAlienHud() {
     if (alienKillsEl) alienKillsEl.textContent = alienTown.kills + ' / ' + alienTown.goal;
@@ -617,7 +811,7 @@
     c.fillText('€' + r.euros, 540, coinY + 46);
     c.fillStyle = '#ffffff';
     c.font = '800 42px Nunito, sans-serif';
-    c.fillText(`Best Combo: x${r.combo}   •   Pounces: ${r.pounces}`, 540, coinY + 218);
+    c.fillText(`Best Combo: x${r.combo}   •   Boos / catches: ${r.pounces}`, 540, coinY + 218);
     const bd = r.breakdown || {};
     c.font = '800 44px Nunito, sans-serif';
     c.fillText(`🧔 Daddy €${bd.daddy || 0}    👩 Mummy €${bd.anika || 0}`, 540, coinY + 300);
@@ -683,13 +877,16 @@
 
   // v2.0.20: bonus mini-games at €10 / €30 / €50 / €70 (was every €10,
   // which chained: the bonus itself nearly paid for the next game).
+  // v2.7.56: grand finale at €150 — Santa's Golden Sleigh, max €20.
+  // The Next bar stays until €150, then leaves the screen for good.
   const GOALS = [
     { euros: 10, label: 'Mini-Game!', icon: '🪙' },
     { euros: 30, label: 'Mini-Game!', icon: '🎁' },
     { euros: 50, label: 'Mini-Game!', icon: '🎄' },
     { euros: 70, label: 'Mini-Game!', icon: '☃️' },
+    { euros: 150, label: "Santa's Golden Sleigh!", icon: '🎅' },
   ];
-  const MINIGAME_THRESHOLDS = [10, 30, 50, 70];
+  const MINIGAME_THRESHOLDS = [10, 30, 50, 70, 150];
 
   const BABCI_MILD_CURSES = [
     { voice: 'babci_kurde',        text: 'Kurde!' },
@@ -786,7 +983,7 @@
     return list[idx];
   }
   function spotLine(npc) { return pickVariant('spot:' + npc.id, SPOT_LINES[npc.id] || SPOT_LINES.cioci); }
-  const MINIGAME_CYCLE = ['euro_rain', 'gift_rush', 'light_tree', 'snowball_fight'];
+  const MINIGAME_CYCLE = ['euro_rain', 'gift_rush', 'light_tree', 'snowball_fight', 'santa_sleigh'];
   const MINIGAME_ICONS = { euro_rain: '🪙', gift_rush: '🎁', light_tree: '🎄', snowball_fight: '☃️' };
 
   const DADDY_KURDE_LINES = [
@@ -974,6 +1171,15 @@
   let lastPetCallAt = {};
   let nextBonusAt = 10;
   let bonusIndex = 0;
+  // v2.7.59: skipped bonuses (leaderboard list), the bonus whose
+  // intro/play is open right now, and an unlocked bonus waiting
+  // for its moment (after the money is collected, never at the
+  // jump-out-of-hiding instant).
+  let skippedBonuses = [];
+  let currentBonus = null;
+  let pendingBonus = null;
+  let pendingBonusTimer = null;
+  let adminPendingEuros = null; // v2.7.56 easter egg money editor
   let babciAmbientCooldown = 24;
   let ciociCandyCooldown = 26;
   function createPranks() {
@@ -1284,6 +1490,17 @@
     autoHide = null; boarScene = null; lastPetCallAt = {}; // v2.0.28
     nextBonusAt = MINIGAME_THRESHOLDS[0];
     bonusIndex = 0;
+    skippedBonuses = []; // v2.7.59 fresh round, no skipped bonuses
+    currentBonus = null;
+    pendingBonus = null;
+    if (pendingBonusTimer) { clearTimeout(pendingBonusTimer); pendingBonusTimer = null; }
+    // v2.7.56 admin money: applied once at start, earlier bonus
+    // thresholds skipped so nothing pops up right after starting
+    if (adminPendingEuros != null) {
+      applyAdminMoney(adminPendingEuros);
+      adminPendingEuros = null;
+      refreshAdminPending();
+    }
 
     pranks = createPranks();
     sweetsBowls = createSweetsBowls();
@@ -1348,7 +1565,7 @@
   // brand-new game from absolute zero (v2.0.46: Kamils 0/10, €0,
   // house/yard/family/items rebuilt, sword back on the snow,
   // record + last result + TV hi-scores erased, storage clean —
-  // only the menu choices round length + mute survive, because
+  // only the menu choices round length + mute + zoom survive, because
   // the player just picked them); RELOAD in pause erases the same
   // plus those settings and lands back on the menu.
   function plainClone(v, seen) {
@@ -1394,6 +1611,7 @@
       euros, combo, bestCombo, totalPounces,
       earningsByNpc: { ...earningsByNpc }, unlockedGoalIdx,
       bonusIndex, nextBonusAt, bonusChampion,
+      skippedBonuses, pendingBonus, // v2.7.59 leaderboard list + owed bonus
       tvRewardCooldown, eggsCarried, eggCooldown,
       ciociVisitTimer, ciociVisitActive,
       player: { ...player }, npcs, pranks, sweetsBowls,
@@ -1419,6 +1637,8 @@
         id: miniGames.currentId, phase: miniGames.phase,
         score: miniGames.score, timeLeft: miniGames.timeLeft,
         eggCaught: miniGames.eggCaught || 0,
+        bonus: currentBonus, // v2.7.59 so a skip after Continue still lands on the board
+        sledChosen: miniGames.sledChosen ? miniGames.sledChosen.slice() : null, // v2.7.59 race rivals
       } : null,
       kamils: yard.kamilFoundIds ? [...yard.kamilFoundIds]
         : (Array.isArray(saveData.kamils) ? [...saveData.kamils] : []),
@@ -1515,8 +1735,17 @@
       earningsByNpc[k] = num(run.earningsByNpc[k], 0);
     unlockedGoalIdx = num(run.unlockedGoalIdx, -1);
     bonusIndex = num(run.bonusIndex, 0);
-    nextBonusAt = (typeof run.nextBonusAt === 'number') ? run.nextBonusAt : MINIGAME_THRESHOLDS[0];
+    nextBonusAt = (typeof run.nextBonusAt === 'number') ? run.nextBonusAt
+      : (bonusIndex < MINIGAME_THRESHOLDS.length ? MINIGAME_THRESHOLDS[bonusIndex] : Infinity);
     bonusChampion = !!run.bonusChampion;
+    // v2.7.59: only real bonus-cycle games, each at most once
+    skippedBonuses = (Array.isArray(run.skippedBonuses) ? run.skippedBonuses : [])
+      .filter((b, i, arr) => b && MINIGAME_CYCLE.includes(b.id) &&
+        typeof b.milestone === 'number' &&
+        arr.findIndex((x) => x && x.id === b.id) === i);
+    pendingBonus = (run.pendingBonus && MINIGAME_CYCLE.includes(run.pendingBonus.id) &&
+      typeof run.pendingBonus.milestone === 'number') ? run.pendingBonus : null;
+    currentBonus = null;
     tvRewardCooldown = num(run.tvRewardCooldown, 0);
     eggsCarried = num(run.eggsCarried, 0); eggCooldown = num(run.eggCooldown, 0);
     ciociVisitTimer = num(run.ciociVisitTimer, 120);
@@ -1590,7 +1819,15 @@
     if (run.mini && run.mini.id && run.mini.id !== 'tv_menu' &&
         (run.mini.phase === 'intro' || run.mini.phase === 'playing')) {
       miniGameActive = true;
-      miniGames.open(run.mini.id);
+      if (Array.isArray(run.mini.sledChosen)) miniGames.sledChosen = run.mini.sledChosen.slice(); // v2.7.59
+      miniGames.sledKamilUnlocked = kamilCountNow() >= 10;
+      if (run.mini.bonus && MINIGAME_CYCLE.includes(run.mini.bonus.id)) {
+        currentBonus = run.mini.bonus; // v2.7.59
+      } else if (MINIGAME_CYCLE.includes(run.mini.id)) {
+        const bi = MINIGAME_CYCLE.indexOf(run.mini.id);
+        currentBonus = { id: run.mini.id, milestone: MINIGAME_THRESHOLDS[bi], fromLeaderboard: false };
+      }
+      miniGames.open(run.mini.id, currentBonus ? currentBonus.milestone : undefined);
       if (run.mini.phase === 'playing') {
         miniGames.startPlay();
         miniGames.score = num(run.mini.score, 0);
@@ -1603,6 +1840,7 @@
       miniGames.openTvMenu();
     }
     showToast('▶ Welcome back! €' + euros + ' • 🕵️ Hidden Kamils: ' + kamilCountNow() + '/10');
+    if (pendingBonus && !miniGameActive) schedulePendingBonus(1200); // v2.7.59
     saveRun();
     refreshSaveUI();
     return true;
@@ -1615,7 +1853,7 @@
   // The yard copies (kamilSavedIds/kamilFoundIds/rememberedSword)
   // MUST clear before resetRound() rebuilds the yard from them —
   // that was the 2.0.45 bug: a new game still showed 9 Kamils.
-  // keepSettings keeps only round length + mute (menu choices);
+  // keepSettings keeps only round length + mute + zoom (menu choices);
   // keepRecord keeps only the record + last result (PLAY AGAIN
   // right after a finished round, where he just earned them).
   function wipeProgress(opts) {
@@ -1623,6 +1861,7 @@
     const keepRecord = !!(opts && opts.keepRecord);
     const keptDuration = selectedDuration;
     const keptMuted = !!saveData.muted;
+    const keptZoom = userZoom; // v2.7.57: zoom is a setting, like mute
     const keptBest = keepRecord ? saveData.best : null;
     const keptResult = keepRecord ? saveData.lastResult : null;
     try {
@@ -1641,6 +1880,10 @@
     saveData.endlessDefaultV41 = true; // defaults already applied, never re-migrate
     saveData.duration = keepSettings ? keptDuration : 0;
     if (keepSettings && keptMuted) saveData.muted = true;
+    userZoom = keepSettings ? keptZoom : 1; // RELOAD resets zoom too
+    saveData.zoomScale = 2; // v2.7.58: zoom already on the new scale
+    if (keepSettings && keptZoom !== 1) saveData.zoom = keptZoom;
+    syncZoomUI();
     if (keptBest) saveData.best = keptBest;
     if (keptResult) saveData.lastResult = keptResult;
     lastResult = keptResult || null;
@@ -1765,7 +2008,11 @@
   // While on the cushions he is in the open: adults can spot him, but
   // no Boo/kurde/prank/sweets/TV/egg hand-over happens from up there.
   // v2.0.62: EVERY soft seat in the house takes him — the living-room
-  // sofa and the study armchair are the only two — from every side he
+  // sofa and the study armchair — from every side he
+  // v2.7.59: plus the two red curtain-sofas Castiel spotted: the one
+  // beside the TV in the living room and the one in the room
+  // diagonally up-right (the hallway). They read as red sofas, so
+  // they bounce exactly like the sofa/armchair.
   // can reach, with a generous reach (his sprite visually touches the
   // seat long before his centre is within the old 22 px), and also
   // straight from hiding behind that same seat (the round starts
@@ -1777,6 +2024,7 @@
   const BOUNCE_SEATS = {
     sofa:     { insetX: 26, top: 16, bottom: 26, stepX: 48, stepY: 24 },
     armchair: { insetX: 24, top: 18, bottom: 26, stepX: 34, stepY: 24 },
+    curtain:  { insetX: 24, top: 14, bottom: 24, stepX: 40, stepY: 22 }, // v2.7.59 red curtain-sofas
   };
   const BOUNCE_LINES = [
     { text: "It's so much fun! 🛋️", voice: 'nath_bounce1' },
@@ -2252,12 +2500,21 @@
 
   function canBooNpc(npc) {
     if (!npc || npc.canCurse || npc.pounceCooldown > 0) return false;
-    if (player.hidingCoverId) return false;
+    if (!isStrictlyBehindNpc(npc, player.x, player.y)) return false;
+    if (!global.GameMap.hasLineOfSight(player.x, player.y, npc.x, npc.y)) return false;
+    // v2.7.64: hidden Nathaniel gets the same BOO window as when
+    // sneaking up behind Babci/Cioci — her back to his hiding
+    // place in the SAME room is enough, across the whole room
+    // (like the Daddy/Mummy kurde catch). Out in the open the
+    // old close-range sneak rule is unchanged.
+    if (player.hidingCoverId) {
+      return global.GameMap.getRoomAt(player.x, player.y) ===
+        global.GameMap.getRoomAt(npc.x, npc.y);
+    }
     const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
     if (dist > 130) return false;
-    if (!isStrictlyBehindNpc(npc, player.x, player.y)) return false;
     if (canNpcSeePlayer(npc)) return false;
-    return global.GameMap.hasLineOfSight(player.x, player.y, npc.x, npc.y);
+    return true;
   }
 
   // ==================== POUNCE / BOO LOGIC ====================
@@ -2265,7 +2522,8 @@
   // adult on the canvas — tap does exactly what the button does, on
   // exactly the adult under the finger. Rules: Daddy/Mummy can only
   // be caught on "kurde" while Nathaniel is hidden, in the same
-  // room; Cioci/Babci Boo only strictly from behind (canBooNpc);
+  // room; Cioci/Babci Boo only strictly from behind (canBooNpc),
+  // including from cover in the same room (v2.7.64);
   // Cioci caught eating sweets as before. Outside that window a tap
   // on an adult is a harmless no-op (see tapAdultAt).
   function pounceTargetForNpc(npc) {
@@ -2345,7 +2603,13 @@
       }
     } else if (npc.id === 'cioci' && npc.eatingSweetsTimer > 0) {
       text = 'Get closer! 🍬';
-    } else if (player.hidingCoverId) text = 'Come out — sneak behind! 🤫';
+    } else if (player.hidingCoverId) {
+      // v2.7.64: from cover the BOO opens when her back is to
+      // Nathaniel in the same room — say exactly that.
+      const sameRoom = global.GameMap.getRoomAt(player.x, player.y) ===
+        global.GameMap.getRoomAt(npc.x, npc.y);
+      text = sameRoom ? 'Wait till her back is to you! 🤫' : 'Same room, back to you! 🤫';
+    }
     else if (dist > 130) text = 'Get closer, then BOO! 🤫';
     else text = 'Sneak behind her! 🤫';
     lastAdultTapHint = { npcId: npc.id, text: subText ? text + ' ' + subText : text };
@@ -2582,13 +2846,64 @@
       });
     }
 
-    checkMiniGameUnlocks();
+    // v2.7.59: the unlocked bonus appears only AFTER the money is
+    // collected from Daddy/Mummy/Cioci — pounce landed, coin paid,
+    // "here's one euro" reaction heard — never at the jump-out-of-
+    // hiding instant. The world keeps running meanwhile.
+    checkMiniGameUnlocks(2800);
     updateHudUI();
     return true;
   }
 
-  function checkMiniGameUnlocks() {
-    if (miniGameActive || gameState !== 'playing') return;
+  // v2.7.59: skipped-bonus list (leaderboard) helpers
+  function addSkippedBonus(id, milestone) {
+    if (!MINIGAME_CYCLE.includes(id)) return false;
+    if (skippedBonuses.some((b) => b.id === id)) return false;
+    skippedBonuses.push({ id, milestone });
+    skippedBonuses.sort((a, b) => a.milestone - b.milestone);
+    return true;
+  }
+  function removeSkippedBonus(id) {
+    skippedBonuses = skippedBonuses.filter((b) => b.id !== id);
+  }
+  function openBonusGame(id, milestone, fromLeaderboard) {
+    currentBonus = { id, milestone, fromLeaderboard: !!fromLeaderboard };
+    miniGameActive = true;
+    resetInputState();
+    miniGames.open(id, milestone);
+    saveRun();
+    return true;
+  }
+  // Chosen by hand on the leaderboard board.
+  function openSkippedBonus(id) {
+    if (gameState !== 'playing' || miniGameActive || alienTown.active || adminPromptKind) return false;
+    const b = skippedBonuses.find((x) => x.id === id);
+    if (!b) return false;
+    closeLeaderboard();
+    return openBonusGame(b.id, b.milestone, true);
+  }
+  function schedulePendingBonus(delayMs) {
+    if (pendingBonusTimer) clearTimeout(pendingBonusTimer);
+    pendingBonusTimer = setTimeout(tryOpenPendingBonus, Math.max(0, delayMs || 0));
+  }
+  function tryOpenPendingBonus() {
+    pendingBonusTimer = null;
+    if (!pendingBonus) return;
+    // Wait quietly while something else owns the screen (pause,
+    // Kamil's question, alien town, leaderboard, another mini-game)
+    // — no popup over it, no reminder toast, it just opens after.
+    if (gameState !== 'playing' || miniGameActive || adminPromptKind ||
+        alienTown.active || leaderboardOpen) {
+      schedulePendingBonus(600);
+      return;
+    }
+    const b = pendingBonus;
+    pendingBonus = null;
+    openBonusGame(b.id, b.milestone, false);
+  }
+
+  function checkMiniGameUnlocks(delayMs) {
+    if (miniGameActive || pendingBonus || currentBonus || gameState !== 'playing') return;
     if (adminPromptKind || alienTown.active || leaderboardOpen) return; // v2.7.49 Kamil first; owed bonus opens after
     if (bonusIndex < MINIGAME_THRESHOLDS.length && euros >= nextBonusAt) {
       const milestone = MINIGAME_THRESHOLDS[bonusIndex];
@@ -2597,19 +2912,13 @@
       nextBonusAt = bonusIndex < MINIGAME_THRESHOLDS.length
         ? MINIGAME_THRESHOLDS[bonusIndex]
         : Infinity;
-      miniGameActive = true;
-      setTimeout(() => {
-        // v2.7.49: never open a bonus over Kamil's question or the
-        // alien town — hand the milestone back, it is still owed
-        // and checkMiniGameUnlocks runs again on the way out.
-        if (alienTown.active || adminPromptKind || leaderboardOpen) {
-          miniGameActive = false;
-          bonusIndex -= 1;
-          nextBonusAt = milestone;
-          return;
-        }
-        if (gameState === 'playing' && miniGameActive) miniGames.open(mgId, milestone);
-      }, 650);
+      // v2.7.59: owed, not instant — the world (pounce landing,
+      // coin, the pay-up reaction) keeps running until the bonus
+      // intro opens after the delay. miniGameActive only turns on
+      // when the intro actually opens.
+      pendingBonus = { id: mgId, milestone };
+      schedulePendingBonus(typeof delayMs === 'number' ? delayMs : 650);
+      saveRun();
     }
   }
 
@@ -3011,15 +3320,29 @@
       comboBadgeEl.classList.add('hidden');
     }
 
-    const nextGoal = GOALS.find((g) => euros < g.euros) || GOALS[GOALS.length - 1];
-    const prevThreshold = GOALS.filter((g) => g.euros < nextGoal.euros).pop()?.euros || 0;
-    const pct = euros >= GOALS[GOALS.length - 1].euros
-      ? 100
-      : Math.max(0, Math.min(100, ((euros - prevThreshold) / (nextGoal.euros - prevThreshold)) * 100));
-    goalLabelEl.textContent = euros >= GOALS[GOALS.length - 1].euros
-      ? 'ALL GOALS! 👑'
-      : `Next: €${nextGoal.euros} ${nextGoal.icon}`;
-    goalFillEl.style.width = `${pct}%`;
+    // v2.7.56: after the last bonus (€150 Santa) the Next bar leaves the
+    // screen entirely — no "Next: €70" / "ALL GOALS" hanging over
+    // the game at €80 and beyond.
+    const goalWrapEl = goalLabelEl.closest('.goal-wrap');
+    const allGoalsDone = euros >= GOALS[GOALS.length - 1].euros;
+    // v2.7.61: the top sign also points at waiting bonuses, and
+    // stays up after the last goal while a bonus is waiting —
+    // it leads to the Leaderboard board by the sled hill.
+    yard.pendingBonusCount = skippedBonuses.length;
+    const waiting = skippedBonuses.length;
+    if (goalWrapEl) goalWrapEl.classList.toggle('hidden', allGoalsDone && !waiting);
+    if (!allGoalsDone) {
+      const nextGoal = GOALS.find((g) => euros < g.euros) || GOALS[GOALS.length - 1];
+      const prevThreshold = GOALS.filter((g) => g.euros < nextGoal.euros).pop()?.euros || 0;
+      const pct = Math.max(0, Math.min(100,
+        ((euros - prevThreshold) / (nextGoal.euros - prevThreshold)) * 100));
+      goalLabelEl.textContent = `Next bonus: €${nextGoal.euros} ${nextGoal.icon}` +
+        (waiting ? ` • 🎁${waiting} waiting 🏆` : '');
+      goalFillEl.style.width = `${pct}%`;
+    } else if (waiting) {
+      goalLabelEl.textContent = `🎁 ${waiting} bonus${waiting === 1 ? '' : 'es'} waiting 🏆`;
+      goalFillEl.style.width = '100%';
+    }
 
     if (selectedDuration === 0) {
       const es = Math.floor(endlessElapsed);
@@ -3078,9 +3401,12 @@
       } else if (nearAdult && nearAdult.window) {
         // v2.0.38: action window open — the purple button is the tap
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
-        prankIconEl.textContent = '💶';
-        prankTextEl.textContent = (nearAdult.mode === 'boo' ? 'BOO ' : 'CATCH ') +
-          ADULT_BUTTON_LABEL[nearAdult.npc.id] + '!';
+        prankIconEl.textContent = nearAdult.mode === 'boo' ? '👻' : '🎯';
+        prankTextEl.textContent = nearAdult.mode === 'boo'
+          ? 'BOO ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '! €1'
+          : nearAdult.mode === 'catch_cioci_sweets'
+            ? 'CAUGHT YOU, CIOCI! 🍬 €5'
+            : 'GOTCHA, ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '! KURDE €1';
       } else if (nearBowl) {
         btnPrank.classList.remove('hidden-prank', 'tv-mode');
         btnPrank.classList.add('sweets-mode');
@@ -3107,6 +3433,12 @@
         prankTextEl.textContent = nearP.id === 'tree_lights'
           ? (nearP.state === 'messed' ? 'TURN ON' : 'TURN OFF')
           : nearP.btnLabel;
+      } else if (nearAdult && nearAdult.npc.id === 'babci' && eggsInBasket() >= 20) {
+        // v2.7.61: the egg hand-over says so, plainly — this is
+        // NOT the BOO button, Babci pays €3 for the basket.
+        btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
+        prankIconEl.textContent = '🥚';
+        prankTextEl.textContent = 'GIVE EGGS TO BABCI! €3';
       } else if (nearAdult) {
         // v2.0.38: by an indoor adult, like by the girls / Remek
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
@@ -3223,7 +3555,7 @@
     document.getElementById('end-rank-title').textContent = rank;
     document.getElementById('end-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(5 - stars);
     document.getElementById('end-total-euros').textContent = String(euros);
-    document.getElementById('end-meta').textContent = `Best Combo: x${Math.max(1, bestCombo)} • Pounces: ${totalPounces}`;
+    document.getElementById('end-meta').textContent = `Best Combo: x${Math.max(1, bestCombo)} • Boos / catches: ${totalPounces}`;
 
     const rewardsEl = document.getElementById('end-rewards');
     rewardsEl.innerHTML = '';
@@ -3375,8 +3707,9 @@
     if (yard.active && gameState === 'playing') {
       yard.update(dt, getHeldDirection());
       btnPounce.classList.toggle('ready', !!yard.hasSword);
+      if (pounceEmojiEl) pounceEmojiEl.textContent = '⚔️';
       pounceLabelEl.textContent = yard.hasSword ? 'SLASH!' : 'NO SWORD';
-      pounceSubEl.textContent = '⚔️';
+      pounceSubEl.textContent = yard.hasSword ? 'SWORD' : 'FIND SWORD';
       updateHudUI();
       return;
     }
@@ -4002,28 +4335,43 @@
     // 4. Update Pounce / Boo Button
     if (gameState === 'playing') {
       const target = findPounceTarget();
+      // v2.7.61: the big button says what it DOES, in plain
+      // English a 7-year-old gets: BOO = scare Cioci/Babci from
+      // behind for €1, GOTCHA = catch Daddy/Mummy saying
+      // "kurde" while hidden, CAUGHT = Cioci eating candy.
+      // It is never the egg hand-over — that is the purple
+      // GIVE EGGS TO BABCI button by Babci herself.
       if (player.bounceCoverId) { // v2.0.59: on the cushions it boings
         btnPounce.classList.add('ready');
+        if (pounceEmojiEl) pounceEmojiEl.textContent = '🛋️';
         pounceLabelEl.textContent = 'BOING!';
-        pounceSubEl.textContent = '🛋️';
+        pounceSubEl.textContent = 'BOUNCE';
       } else if (target) {
         btnPounce.classList.add('ready');
         if (target.mode === 'boo') {
+          if (pounceEmojiEl) pounceEmojiEl.textContent = '👻';
           pounceLabelEl.textContent = 'BOO!';
-          pounceSubEl.textContent = '€1';
+          pounceSubEl.textContent = 'SCARE ' + ADULT_BUTTON_LABEL[target.npc.id] + ' • €1';
+        } else if (target.mode === 'catch_cioci_sweets') {
+          if (pounceEmojiEl) pounceEmojiEl.textContent = '🍬';
+          pounceLabelEl.textContent = 'CAUGHT!';
+          pounceSubEl.textContent = 'CANDY • €5';
         } else {
           const fastBonus = (target.npc.kurdeMax - target.npc.kurdeTimer) <= 2.8;
-          pounceLabelEl.textContent = 'POUNCE!';
-          pounceSubEl.textContent = fastBonus ? 'BONUS €2!' : '€1';
+          if (pounceEmojiEl) pounceEmojiEl.textContent = '🎯';
+          pounceLabelEl.textContent = 'GOTCHA!';
+          pounceSubEl.textContent = fastBonus ? 'KURDE! • €2 FAST' : 'KURDE! • €1';
         }
       } else if (touchingBounceCover()) { // v2.0.59: touching a soft seat
         btnPounce.classList.add('ready');
+        if (pounceEmojiEl) pounceEmojiEl.textContent = '🛋️';
         pounceLabelEl.textContent = 'JUMP ON!';
-        pounceSubEl.textContent = '🛋️';
+        pounceSubEl.textContent = 'SOFA';
       } else {
         btnPounce.classList.remove('ready');
-        pounceLabelEl.textContent = 'POUNCE!';
-        pounceSubEl.textContent = '€1';
+        if (pounceEmojiEl) pounceEmojiEl.textContent = '👻';
+        pounceLabelEl.textContent = 'BOO!';
+        pounceSubEl.textContent = 'SCARE • €1';
       }
       updateHudUI();
     }
@@ -4063,6 +4411,7 @@
   const view = {
     w: 300, h: 400, dpr: 1,
     padTop: 92, padBottom: 160, padLeft: 145, padRight: 252,
+    baseZoom: 1, userZoom: 1, uiScale: 1, // v2.7.57 fixed proportions
   };
   let safeProbe = null;
   function safeAreaInsets() {
@@ -4093,17 +4442,34 @@
 
     const safe = safeAreaInsets();
     const landscapeShort = h < 500 && w > h;
-    // Control sizes mirror the CSS clamps in style.css (v2.0.8 scaling kept),
-    // so the world padding always matches the real joystick/button extents.
-    const joy = landscapeShort ? 104 : Math.max(96, Math.min(132, w * 0.32));
-    const btnPounce = landscapeShort ? 80 : Math.max(76, Math.min(96, w * 0.235));
-    const btnHide = landscapeShort ? 62 : Math.max(56, Math.min(74, w * 0.18));
-    const btnTiptoe = landscapeShort ? 52 : Math.max(46, Math.min(60, w * 0.145));
-    const btnGap = Math.max(5, Math.min(9, w * 0.018));
+    // v2.7.56: control sizes mirror the CSS clamps in style.css
+    // (phone portrait / phone landscape / tablet), so the world
+    // padding always matches the real joystick/button extents.
+    // Controls are anchored to the bottom corners now (no centred
+    // 680px strip), so the side pads follow the corner insets.
+    const tablet = w >= 700 && h >= 501;
+    const clampN = (lo, v, hi) => Math.max(lo, Math.min(hi, v));
+    const joy = landscapeShort ? clampN(106, h * 0.26, 122)
+      : tablet ? clampN(134, w * 0.165, 158)
+      : clampN(96, w * 0.32, 132);
+    const btnPounce = landscapeShort ? clampN(80, h * 0.205, 90)
+      : tablet ? clampN(96, w * 0.115, 114)
+      : clampN(76, w * 0.235, 96);
+    const btnHide = landscapeShort ? clampN(62, h * 0.16, 70)
+      : tablet ? clampN(74, w * 0.09, 88)
+      : clampN(56, w * 0.18, 74);
+    const btnTiptoe = landscapeShort ? clampN(52, h * 0.135, 58)
+      : tablet ? clampN(60, w * 0.072, 72)
+      : clampN(46, w * 0.145, 60);
+    const btnGap = clampN(6, w * 0.016, 14);
     const actionW = btnTiptoe + btnHide + btnPounce + btnGap * 2;
+    const insetBase = clampN(14, w * 0.034, 36);
+    const insetLeft = Math.max(insetBase, Math.min(safe.left, 36));
+    const insetRight = Math.max(insetBase, Math.min(safe.right, 36));
     const shellBottom = parseFloat(
       getComputedStyle(document.documentElement).getPropertyValue('--bottom-padding')) || 0;
-    const bottomOffset = Math.max(12, safe.bottom, shellBottom);
+    const fsLift = document.body.classList.contains('fs-mode') ? (h > w ? 40 : 8) : 0;
+    const bottomOffset = Math.max(14, safe.bottom, shellBottom) + fsLift;
 
     // How far past each board edge the camera may overscroll (screen px).
     // Top: clear of the HUD (yard adds its energy bar). Bottom: clear of the
@@ -4115,23 +4481,39 @@
     // whole porch behind the door clears the HUD instead of hiding
     // under the timer/stealth pills. view.padTop itself is NOT reset
     // here, so door transitions (yard 165 <-> house) never snap.
-    view.basePadTop = safe.top + (yard.active ? 165 : landscapeShort ? 70 : 92);
-    view.porchPadTop = safe.top + (landscapeShort ? 140 : 165);
+    // v2.7.56: yard top padding shrinks in landscape — the stats
+    // line is gone and the energy pill hugs the top edge, so the
+    // camera no longer overscrolls 165px of snow over the game.
+    // v2.7.57: UI grows with the short side too (HUD pills, cards,
+    // toast — style.css reads --ui-scale), capped so a desktop does
+    // not get billboard menus and a short landscape stays 1:1.
+    // The thumb controls keep their physical caps from v2.7.56:
+    // a child's thumb does not grow with the tablet.
+    const shortSide = Math.min(w, h);
+    // HUD scale is width-capped too, so the three top clusters
+    // never grow into each other on a portrait tablet; cards get
+    // their own, bolder scale (they only have to fit the screen).
+    view.uiScale = clampN(1, Math.min(shortSide / UI_SHORT_REF, h / 640, w / 760), 1.5);
+    view.cardScale = clampN(1, Math.min(w / 560, h / 640), 1.5);
+    document.documentElement.style.setProperty('--ui-scale', view.uiScale.toFixed(3));
+    document.documentElement.style.setProperty('--card-scale', view.cardScale.toFixed(3));
+    const ui = view.uiScale;
+    view.basePadTop = safe.top + Math.round((yard.active ? (w > h ? 72 : 165) : landscapeShort ? 70 : 92) * ui);
+    view.porchPadTop = safe.top + Math.round((landscapeShort ? 140 : 165) * ui);
     if (yard.active || view.padTop == null) view.padTop = view.basePadTop;
-    view.padBottom = bottomOffset + Math.max(joy, btnPounce + 48) + 10;
-    if (w < 900) {
-      view.padLeft = Math.min(170, safe.left + 20 + joy);
-      view.padRight = Math.min(280, safe.right + 20 + actionW);
-    } else {
-      view.padLeft = safe.left + 64;
-      view.padRight = safe.right + 72;
-    }
+    view.padBottom = bottomOffset + Math.max(joy + 14, btnPounce + 48) + 10;
+    view.padLeft = insetLeft + joy + 8;
+    view.padRight = insetRight + actionW + 8;
 
-    if (w < 600) {
-      cam.zoom = Math.max(0.76, Math.min(0.95, w / 460));
-    } else {
-      cam.zoom = Math.max(0.84, Math.min(1.06, w / 1280));
-    }
+    // v2.7.57/58 fixed proportions: the short side always frames
+    // VIEW_SHORT world units at 100% zoom, whatever the screen —
+    // phone portrait, phone landscape, tablet and desktop all
+    // show Nathaniel at the same relative size; wider screens
+    // just see further sideways. The floor keeps tiny phones
+    // playable, the cap stops a huge TV zooming into his nose.
+    view.baseZoom = clampN(0.72 * 1.2, shortSide / VIEW_SHORT, 2.75 * 1.2);
+    view.userZoom = userZoom;
+    if (!cam.frozen) cam.zoom = view.baseZoom * userZoom;
   }
 
   // Camera centre clamped to the board EXPANDED by the world padding: the
@@ -4615,6 +4997,17 @@
       }
       return;
     }
+    // v2.7.57: OPTIONS swallows Esc (back, not resume); −/+ zoom
+    // anywhere except while typing (admin password/money inputs).
+    if (optionsOpen && e.code === 'Escape') { e.preventDefault(); closeOptions(); return; }
+    const typing = document.activeElement && document.activeElement.tagName === 'INPUT' &&
+      document.activeElement.type !== 'range';
+    if (!typing && !miniGameActive &&
+        (e.code === 'Equal' || e.code === 'NumpadAdd' || e.code === 'Minus' || e.code === 'NumpadSubtract')) {
+      e.preventDefault();
+      setUserZoom(userZoom + ((e.code === 'Equal' || e.code === 'NumpadAdd') ? 0.05 : -0.05));
+      return;
+    }
     if (alienTown.active && gameState === 'playing') {
       if (e.code === 'Space' || e.code === 'KeyF') e.preventDefault(); // held = machine gun
       else if (e.code === 'Escape') { e.preventDefault(); exitAlienTown('exit'); }
@@ -4647,11 +5040,90 @@
     keys[e.code] = false;
   });
 
+  // ===== v2.7.58: pinch zoom (two fingers on the game) =====
+  // The typical pinch: BOTH fingers land on the canvas (the
+  // world itself), then spread to zoom in / squeeze to zoom
+  // out, 60-140%, saved on release. Deliberately hard to trip
+  // by accident: one finger never zooms, a thumb on the
+  // joystick plus a thumb on a button never zooms (those are
+  // not canvas touches), and the fingers must change their
+  // distance by a real margin before the zoom engages — a
+  // stray second touch or a small wobble changes nothing.
+  // The second finger's tap is swallowed, so pinching over a
+  // character does not also poke them. Works in the house,
+  // the yard and the alien town; mini-games/menus keep theirs.
+  const pinchPointers = new Map(); // pointerId -> {x, y}, canvas touches only
+  let pinch = null; // {ids:[a,b], startDist, startZoom, engaged}
+  let zoomPillTimer = 0;
+  function showZoomPill() {
+    if (!zoomPillEl) return;
+    zoomPillEl.textContent = '🔍 ' + Math.round(userZoom * 100) + '%';
+    zoomPillEl.classList.remove('hidden');
+    clearTimeout(zoomPillTimer);
+    zoomPillTimer = setTimeout(() => zoomPillEl.classList.add('hidden'), 900);
+  }
+  function pinchAllowed() {
+    return gameState === 'playing' && !miniGameActive && !adminPromptKind &&
+      !leaderboardOpen && !optionsOpen && !boarScene;
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || !pinchAllowed()) return;
+    pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinchPointers.size === 2 && !pinch) {
+      const ids = [...pinchPointers.keys()];
+      const a = pinchPointers.get(ids[0]), b = pinchPointers.get(ids[1]);
+      pinch = { ids, startDist: Math.hypot(a.x - b.x, a.y - b.y),
+        startZoom: userZoom, engaged: false };
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pinchPointers.has(e.pointerId)) return;
+    pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinch || !pinchAllowed()) return;
+    const a = pinchPointers.get(pinch.ids[0]);
+    const b = pinchPointers.get(pinch.ids[1]);
+    if (!a || !b) return;
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (!pinch.engaged) {
+      // Fingers landed almost on top of each other: wait until
+      // they are a real pinch apart before anchoring, so the
+      // ratio never explodes from a tiny starting distance.
+      if (pinch.startDist < 36) {
+        if (dist >= 36) { pinch.startDist = dist; pinch.startZoom = userZoom; }
+        return;
+      }
+      // Dead zone: only a deliberate spread/squeeze engages.
+      if (Math.abs(dist - pinch.startDist) < Math.max(12, pinch.startDist * 0.05)) return;
+      pinch.engaged = true;
+      pinch.startDist = dist; // re-anchor: no jump when it engages
+      pinch.startZoom = userZoom;
+      showZoomPill();
+      e.preventDefault();
+      return;
+    }
+    setUserZoom(pinch.startZoom * (dist / pinch.startDist), false, true);
+    showZoomPill();
+    e.preventDefault();
+  });
+  const endPinchPointer = (e) => {
+    if (!pinchPointers.has(e.pointerId)) return;
+    pinchPointers.delete(e.pointerId);
+    if (pinch && pinch.ids.includes(e.pointerId)) {
+      if (pinch.engaged) { setUserZoom(userZoom); showZoomPill(); } // snap 1% + save
+      pinch = null;
+    }
+  };
+  canvas.addEventListener('pointerup', endPinchPointer);
+  canvas.addEventListener('pointercancel', endPinchPointer);
+  // iOS Safari page-pinch never fights the game pinch.
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+
   // Tap on the canvas: outdoors Kajtek/Shrek, the yard sled and
   // the downed boar; indoors an adult (v2.0.31: same as POUNCE),
   // the house animals and hiding spots.
   canvas.addEventListener('pointerdown', (e) => {
     if (gameState !== 'playing' || miniGameActive || boarScene) return;
+    if (e.pointerType === 'touch' && pinchPointers.size > 1) return; // v2.7.58 second pinch finger never taps
     const rect = canvas.getBoundingClientRect();
     audio.unlock();
     if (alienTown.active) {
@@ -4702,15 +5174,59 @@
   canvas.addEventListener('pointerup', endAlienAim);
   canvas.addEventListener('pointercancel', endAlienAim);
 
-  const MAX_JOY_RADIUS = 38;
+  // v2.7.57: mouse wheel zooms the camera (desktop), same saved
+  // 60-140% as OPTIONS. Mini-games keep their own canvas/wheel.
+  canvas.addEventListener('wheel', (e) => {
+    if (miniGameActive || adminPromptKind || leaderboardOpen || optionsOpen) return;
+    if (gameState !== 'playing' && gameState !== 'menu') return;
+    e.preventDefault();
+    setUserZoom(userZoom + (e.deltaY < 0 ? 0.05 : -0.05));
+  }, { passive: false });
+
+  // v2.7.56: floating stick origin, the AAA way (Brawl Stars /
+  // PUBG Mobile default / CoD Mobile floating mode). The drawn
+  // stick rests in the bottom-left thumb arc, but the origin
+  // centres under the thumb wherever it lands in the activation
+  // zone (clamped near home and on-screen), the whole stick
+  // visually shifts there while held, and if the thumb pushes
+  // well past full deflection the origin follows it, so a small
+  // hand never loses the stick mid-run. On release it glides
+  // back home. Travel radius scales with the drawn base.
+  let joyRadius = 38;
+  let joyHomeX = 0, joyHomeY = 0, joyBaseR = 46;
+  function joyClampOrigin(x, y) {
+    const maxOff = 68;
+    let ox = x - joyHomeX, oy = y - joyHomeY;
+    const d = Math.hypot(ox, oy);
+    if (d > maxOff) { ox = ox / d * maxOff; oy = oy / d * maxOff; }
+    return {
+      x: Math.max(joyBaseR + 4, Math.min(window.innerWidth - joyBaseR - 4, joyHomeX + ox)),
+      y: Math.max(joyBaseR + 4, Math.min(window.innerHeight - joyBaseR - 4, joyHomeY + oy)),
+    };
+  }
+  function joyPaintOrigin() {
+    joystickZone.style.transform =
+      `translate(${joy.originX - joyHomeX}px, ${joy.originY - joyHomeY}px)`;
+  }
   joystickZone.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     audio.unlock();
-    const rect = joystickZone.getBoundingClientRect();
+    // Home = centre of the drawn base at rest (transform cleared
+    // first so a still-gliding stick measures true).
+    joystickZone.classList.add('joy-live');
+    joystickZone.style.transform = 'translate(0px, 0px)';
+    const base = (joystickBase || joystickZone).getBoundingClientRect();
+    joyHomeX = base.left + base.width / 2;
+    joyHomeY = base.top + base.height / 2;
+    joyBaseR = base.width / 2;
+    const knobW = joystickKnob.getBoundingClientRect().width || 44;
+    joyRadius = Math.max(30, joyBaseR - knobW / 2 + 8);
+    const origin = joyClampOrigin(e.clientX, e.clientY);
     joy.active = true;
     joy.pointerId = e.pointerId;
-    joy.originX = rect.left + rect.width / 2;
-    joy.originY = rect.top + rect.height / 2;
+    joy.originX = origin.x;
+    joy.originY = origin.y;
+    joyPaintOrigin();
     joystickZone.setPointerCapture(e.pointerId);
     updateJoystick(e.clientX, e.clientY);
   });
@@ -4728,21 +5244,39 @@
     joy.dx = 0;
     joy.dy = 0;
     joystickKnob.style.transform = 'translate(0px, 0px)';
+    joystickZone.classList.remove('joy-live');
+    joystickZone.style.transform = 'translate(0px, 0px)';
   }
   joystickZone.addEventListener('pointerup', endJoystick);
   joystickZone.addEventListener('pointercancel', endJoystick);
 
   function updateJoystick(cx, cy) {
-    const dx = cx - joy.originX;
-    const dy = cy - joy.originY;
-    const dist = Math.hypot(dx, dy);
-    const clamped = Math.min(MAX_JOY_RADIUS, dist);
+    let dx = cx - joy.originX;
+    let dy = cy - joy.originY;
+    let dist = Math.hypot(dx, dy);
+    // Dynamic follow: thumb far past full deflection drags the
+    // origin along (keeping a margin), Brawl-Stars style.
+    const followAt = joyRadius + 26;
+    if (dist > followAt) {
+      const excess = dist - followAt;
+      const origin = joyClampOrigin(
+        joy.originX + dx / dist * excess,
+        joy.originY + dy / dist * excess);
+      joy.originX = origin.x;
+      joy.originY = origin.y;
+      joyPaintOrigin();
+      dx = cx - joy.originX;
+      dy = cy - joy.originY;
+      dist = Math.hypot(dx, dy);
+    }
+    const clamped = Math.min(joyRadius, dist);
     const ang = Math.atan2(dy, dx);
     const kx = Math.cos(ang) * clamped;
     const ky = Math.sin(ang) * clamped;
     joystickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
-    joy.dx = dist > 6 ? (kx / MAX_JOY_RADIUS) : 0;
-    joy.dy = dist > 6 ? (ky / MAX_JOY_RADIUS) : 0;
+    const dead = Math.max(5, joyRadius * 0.14);
+    joy.dx = dist > dead ? (kx / joyRadius) : 0;
+    joy.dy = dist > dead ? (ky / joyRadius) : 0;
   }
 
   if (btnTiptoe) {
@@ -4775,6 +5309,88 @@
     });
   });
 
+  // ===== v2.7.56 easter egg: admin money editor =====
+  // 7 taps on the NATHANIEL title in the main menu -> password ->
+  // money editor. The amount applies at game start (new game or
+  // Continue); every bonus threshold at or below it is skipped,
+  // so e.g. €140 starts clean with Santa's €150 still ahead and
+  // no earlier bonus ambushing the player right after start.
+  function applyAdminMoney(amount) {
+    euros = amount;
+    bonusIndex = MINIGAME_THRESHOLDS.filter((t) => t <= amount).length;
+    nextBonusAt = bonusIndex < MINIGAME_THRESHOLDS.length
+      ? MINIGAME_THRESHOLDS[bonusIndex] : Infinity;
+    unlockedGoalIdx = GOALS.filter((goal) => goal.euros <= amount).length - 1;
+  }
+  function refreshAdminPending() {
+    const el = document.getElementById('admin-pending');
+    if (!el) return;
+    if (adminPendingEuros == null) { el.classList.add('hidden'); el.textContent = ''; return; }
+    const next = MINIGAME_THRESHOLDS.find((t) => t > adminPendingEuros);
+    el.textContent = '🕵️ Admin: €' + adminPendingEuros + ' at start' +
+      (next ? ' • next bonus €' + next : ' • all bonuses skipped');
+    el.classList.remove('hidden');
+  }
+  (function initAdminEasterEgg() {
+    const title = document.querySelector('#start-screen .game-title');
+    const passBox = document.getElementById('admin-pass');
+    const moneyBox = document.getElementById('admin-money');
+    const passInput = document.getElementById('admin-pass-input');
+    const passError = document.getElementById('admin-pass-error');
+    const moneyInput = document.getElementById('admin-money-input');
+    const moneyNote = document.getElementById('admin-money-note');
+    if (!title || !passBox || !moneyBox) return;
+    let taps = 0, tapTimer = 0;
+    title.addEventListener('click', () => {
+      taps += 1;
+      title.classList.remove('admin-tap');
+      void title.offsetWidth;
+      title.classList.add('admin-tap');
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { taps = 0; }, 3000);
+      if (taps >= 7) {
+        taps = 0;
+        passError.classList.add('hidden');
+        passInput.value = '';
+        passBox.classList.remove('hidden');
+        setTimeout(() => { try { passInput.focus(); } catch (e) { /* menu still usable */ } }, 60);
+      }
+    });
+    const closePass = () => passBox.classList.add('hidden');
+    const closeMoney = () => moneyBox.classList.add('hidden');
+    const tryPassword = () => {
+      if (passInput.value.trim().toLowerCase() === 'kamiliusz') {
+        closePass();
+        moneyInput.value = adminPendingEuros != null ? String(adminPendingEuros) : '';
+        moneyBox.classList.remove('hidden');
+        setTimeout(() => { try { moneyInput.focus(); moneyInput.select(); } catch (e) { /* ok */ } }, 60);
+      } else {
+        passError.classList.remove('hidden');
+        passInput.value = '';
+        try { passInput.focus(); } catch (e) { /* ok */ }
+      }
+    };
+    document.getElementById('btn-admin-pass-ok').addEventListener('click', tryPassword);
+    document.getElementById('btn-admin-pass-cancel').addEventListener('click', closePass);
+    passInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryPassword(); });
+    passBox.addEventListener('click', (e) => { if (e.target === passBox) closePass(); });
+    const setMoney = () => {
+      const raw = Math.floor(Number(moneyInput.value));
+      if (!Number.isFinite(raw) || raw < 0) {
+        moneyNote.textContent = 'Type an amount, e.g. 140 💶';
+        return;
+      }
+      adminPendingEuros = Math.min(9999, raw);
+      refreshAdminPending();
+      closeMoney();
+      showToast('🕵️ Admin: €' + adminPendingEuros + ' at start!');
+    };
+    document.getElementById('btn-admin-money-set').addEventListener('click', setMoney);
+    document.getElementById('btn-admin-money-cancel').addEventListener('click', closeMoney);
+    moneyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') setMoney(); });
+    moneyBox.addEventListener('click', (e) => { if (e.target === moneyBox) closeMoney(); });
+  })();
+
   btnPlay.addEventListener('click', () => {
     audio.unlock();
     // v2.0.46: NEW GAME erases EVERYTHING (run, Kamils, sword,
@@ -4794,8 +5410,16 @@
   if (btnContinue) btnContinue.addEventListener('click', () => {
     audio.unlock();
     newGameArmUntil = 0;
-    if (restoreRun()) audio.startMusic();
-    else refreshSaveUI();
+    if (restoreRun()) {
+      if (adminPendingEuros != null) {
+        applyAdminMoney(adminPendingEuros);
+        adminPendingEuros = null;
+        refreshAdminPending();
+        updateHudUI();
+        saveRun();
+      }
+      audio.startMusic();
+    } else refreshSaveUI();
   });
 
   if (btnReloadPause) btnReloadPause.addEventListener('click', () => {
@@ -4825,6 +5449,21 @@
     audio.unlock();
     setScreen('playing');
   });
+
+  // v2.7.57 OPTIONS (camera zoom): gear in the main menu, button
+  // in pause; the slider applies live behind the card and saves.
+  if (btnOptionsMenu) btnOptionsMenu.addEventListener('click', () => { audio.unlock(); openOptions(); });
+  if (btnOptionsPause) btnOptionsPause.addEventListener('click', () => { audio.unlock(); openOptions(); });
+  if (btnOptionsBack) btnOptionsBack.addEventListener('click', () => { audio.unlock(); closeOptions(); });
+  if (optionsScreen) optionsScreen.addEventListener('click', (e) => {
+    if (e.target === optionsScreen) closeOptions();
+  });
+  if (zoomSlider) zoomSlider.addEventListener('input', () => setUserZoom(Number(zoomSlider.value) / 100));
+  if (btnZoomIn) btnZoomIn.addEventListener('click', () => setUserZoom(userZoom + 0.05));
+  if (btnZoomOut) btnZoomOut.addEventListener('click', () => setUserZoom(userZoom - 0.05));
+  document.querySelectorAll('.zoom-preset-btn').forEach((b) =>
+    b.addEventListener('click', () => setUserZoom(Number(b.getAttribute('data-zoom')) / 100)));
+  syncZoomUI();
 
   btnRestartPause.addEventListener('click', () => {
     audio.unlock();
@@ -4880,7 +5519,7 @@
   }
   function syncFullscreenButtons() {
     const fs = isFullscreen();
-    document.body.classList.toggle('fs-mode', fs); // v2.0.25: lifts bottom controls 56px in fullscreen
+    document.body.classList.toggle('fs-mode', fs); // v2.0.25: lifts bottom controls 12px in fullscreen (v2.7.56, was 56px)
     if (btnFullscreenPause) btnFullscreenPause.textContent = fs ? '🗗 EXIT FULLSCREEN' : '⛶ FULLSCREEN';
     if (btnFullscreenMenu) {
       btnFullscreenMenu.setAttribute('aria-label', fs ? 'Exit fullscreen' : 'Enter fullscreen');
@@ -5077,8 +5716,13 @@
       checkMiniGameUnlocks();
     },
     openMiniGameNow: (id, milestone) => {
-      miniGameActive = true;
-      miniGames.open(id, milestone);
+      if (MINIGAME_CYCLE.includes(id)) {
+        openBonusGame(id, milestone || MINIGAME_THRESHOLDS[MINIGAME_CYCLE.indexOf(id)], false);
+      } else {
+        miniGameActive = true;
+        if (id === 'sled_run') miniGames.sledKamilUnlocked = kamilCountNow() >= 10; // v2.7.59 QA
+        miniGames.open(id, milestone);
+      }
     },
     startActiveMiniGame: () => miniGames.startPlay(),
     finishActiveMiniGame: (scoreOverride) => {
@@ -5098,7 +5742,12 @@
     getSugarRush: () => Number(player.sugarRushTimer.toFixed(2)),
     getNextBonusAt: () => ({ nextBonusAt, bonusIndex, thresholds: MINIGAME_THRESHOLDS.slice(),
       cycle: MINIGAME_CYCLE.slice(),
-      nextGame: bonusIndex < MINIGAME_CYCLE.length ? MINIGAME_CYCLE[bonusIndex] : null }),
+      nextGame: bonusIndex < MINIGAME_CYCLE.length ? MINIGAME_CYCLE[bonusIndex] : null,
+      skippedBonuses: skippedBonuses.map((b) => ({ ...b })), // v2.7.59
+      pendingBonus: pendingBonus ? { ...pendingBonus } : null,
+      currentBonus: currentBonus ? { ...currentBonus } : null,
+      miniGameActive }),
+    openSkippedBonusNow: (id) => openSkippedBonus(id), // v2.7.59 QA
     resetRoundNow: () => { resetRound(); setScreen('playing'); },
     getResetState: () => ({ yardActive: yard.active, euros, timeLeft, bonusIndex, nextBonusAt,
       miniGameActive, player: { x: Math.round(player.x), y: Math.round(player.y), hidingCoverId: player.hidingCoverId },
@@ -5181,11 +5830,32 @@
     getPlayerPos: () => ({ x: Math.round(player.x), y: Math.round(player.y), bubble: player.bubbleText, pounceTimer: Number(player.pounceTimer.toFixed(2)) }),
     // v2.0.31 QA: sled/egg joystick state + voice clip playback
     getSledMiniState: () => miniGames.sledState(),
+    miniGames: () => miniGames, // v2.7.59 QA sled race drivers
+    setSledKamilUnlockedNow: (on) => { miniGames.sledKamilUnlocked = !!on; return miniGames.sledKamilUnlocked; }, // v2.7.59 QA
     getEggMiniState: () => miniGames.eggCatchState(),
     playVoiceNow: (key) => audio.playVoice(key, { priority: true, recordedOnly: true }),
     openTvNow: () => openTvMiniGame(),
     moveBrickLane: (d) => miniGames.moveBrickLane(d),
     getBrickState: () => ({ id: miniGames.currentId, phase: miniGames.phase, lane: miniGames.brickLane, score: miniGames.score }),
+    // v2.7.56 QA: joystick ergonomics — drawn base/button rects,
+    // floating origin vs home, live vector (screenshot rounds
+    // measure corner insets from this on phone/tablet sizes)
+    getJoystickState: () => {
+      const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect();
+        return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height),
+          cx: Math.round(b.x + b.width / 2), cy: Math.round(b.y + b.height / 2) }; };
+      return {
+        viewport: { w: window.innerWidth, h: window.innerHeight },
+        base: r(joystickBase), zone: r(joystickZone),
+        pounce: r(btnPounce), hide: r(btnHide), tiptoe: r(btnTiptoe),
+        alienFire: r(btnAlienFire),
+        active: joy.active, dx: Number(joy.dx.toFixed(2)), dy: Number(joy.dy.toFixed(2)),
+        origin: { x: Math.round(joy.originX), y: Math.round(joy.originY) },
+        home: { x: Math.round(joyHomeX), y: Math.round(joyHomeY) },
+        radius: Math.round(joyRadius),
+        fsMode: document.body.classList.contains('fs-mode'),
+      };
+    },
     // v2.0.26 QA: action-button slots indoors vs outdoors
     getActionButtonsState: () => { updateHudUI(); return {
       yardActive: yard.active,
@@ -5218,6 +5888,11 @@
     getSledState: () => (miniGames.sledState ? miniGames.sledState() : null), // v2.0.25 QA
     sledInput: (cmd) => { if (miniGames.sledInput) miniGames.sledInput(cmd); },
     getEurosNow: () => euros,
+    setEurosNow: (n) => { euros = n; updateHudUI(); return euros; }, // v2.7.56 QA: goal-bar hide check
+    setBonusStateNow: (idx, at) => { bonusIndex = idx; nextBonusAt = at; return { bonusIndex, nextBonusAt }; },
+    checkBonusNow: () => { checkMiniGameUnlocks(); return { bonusIndex, nextBonusAt }; },
+    getAdminState: () => ({ pending: adminPendingEuros, euros, bonusIndex,
+      nextBonusAt: nextBonusAt === Infinity ? 'Infinity' : nextBonusAt }),
     getAllNpcsPos: () => npcs.map((n) => ({ id: n.id, x: Number(n.x.toFixed(1)), y: Number(n.y.toFixed(1)), r: n.r, room: global.GameMap.getRoomAt(n.x, n.y) })),
     getTimerInfo: () => ({ selectedDuration, timeLeft, endlessElapsed: Number(endlessElapsed.toFixed(2)), text: timerTextEl.textContent }),
     getBabciSpotState: () => {
@@ -5280,7 +5955,31 @@
       padTop: Math.round(view.padTop), padBottom: Math.round(view.padBottom),
       padLeft: Math.round(view.padLeft), padRight: Math.round(view.padRight),
       zoom: cam.zoom, vw: window.innerWidth, vh: window.innerHeight,
+      // v2.7.57 fixed proportions: visible world + zoom parts
+      baseZoom: view.baseZoom, userZoom, uiScale: view.uiScale,
+      visibleWorld: { w: Math.round(view.w / cam.zoom), h: Math.round(view.h / cam.zoom),
+        short: Math.round(Math.min(view.w, view.h) / cam.zoom) },
     }),
+    // v2.7.57 QA: zoom options state + drivers
+    getZoomState: () => ({
+      userZoom, pct: Math.round(userZoom * 100), baseZoom: view.baseZoom,
+      camZoom: cam.zoom, uiScale: view.uiScale, optionsOpen,
+      optionsVisible: !!(optionsScreen && !optionsScreen.classList.contains('hidden')),
+      sliderValue: zoomSlider ? Number(zoomSlider.value) : null,
+      valueText: zoomValueEl ? zoomValueEl.textContent : null,
+      pauseValueText: pauseZoomValueEl ? pauseZoomValueEl.textContent : null,
+      savedZoom: (typeof saveData.zoom === 'number') ? saveData.zoom : null,
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+      visibleShort: Math.round(Math.min(view.w, view.h) / cam.zoom),
+      zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, viewShort: VIEW_SHORT,
+      pinchEngaged: !!(pinch && pinch.engaged), pinchPointers: pinchPointers.size,
+      zoomPillText: zoomPillEl ? zoomPillEl.textContent : null,
+      zoomPillVisible: !!(zoomPillEl && !zoomPillEl.classList.contains('hidden')),
+      menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
+    }),
+    setZoomNow: (pct) => setUserZoom(pct / 100),
+    openOptionsNow: () => { openOptions(); return optionsOpen; },
+    closeOptionsNow: () => { closeOptions(); return optionsOpen; },
     getPlayerScreenPos: () => {
       const centre = cameraCenter(cam.x, cam.y, global.GameMap.WORLD_W, global.GameMap.WORLD_H);
       const toScreen = (x, y) => ({
@@ -5543,12 +6242,20 @@
       board: yard.leaderboardState ? yard.leaderboardState() : null,
       action: yard.active && yard.getAction ? yard.getAction() : null,
       statsText: lbStatsEl ? lbStatsEl.textContent : null,
+      bonusButtons: bonusPopupListEl ? [...bonusPopupListEl.querySelectorAll('.bonus-popup-btn')]
+        .map((b) => ({ id: b.dataset.bonusId, state: b.dataset.bonusState,
+          disabled: !!b.disabled, text: b.textContent })) : [],
+      bonusesButton: btnLbBonuses ? btnLbBonuses.textContent : null,
+      bonusPopupOpen: !!(bonusPopupEl && !bonusPopupEl.classList.contains('hidden')), // v2.7.59
+      skippedBonuses: skippedBonuses.map((b) => ({ ...b })),
       creditsText: leaderboardEl ? leaderboardEl.textContent.replace(/\s+/g, ' ').trim() : null,
       links: leaderboardEl ? [...leaderboardEl.querySelectorAll('a')].map((a) => a.getAttribute('href')) : [],
       euros, gameState, yardActive: yard.active, selectedDuration,
       menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
     }),
     openLeaderboardNow: () => openLeaderboard(),
+    openBonusPopupNow: () => openBonusPopup(), // v2.7.61
+    closeBonusPopupNow: () => closeBonusPopup(),
     closeLeaderboardNow: () => closeLeaderboard(),
     adminAnswerNow: (yes) => {
       if (yes) return enterAlienTown();

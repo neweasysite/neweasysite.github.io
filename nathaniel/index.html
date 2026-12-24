@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcf4a' stroke='%239e5d00' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='34' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%234d2c00'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
-  <link rel="preload" as="image" href="assets/poster.jpg?v=2.7.55" fetchpriority="high" />
-  <link rel="stylesheet" href="assets/style.css?v=2.7.55" />
+  <link rel="preload" as="image" href="assets/poster.jpg?v=2.7.64" fetchpriority="high" />
+  <link rel="stylesheet" href="assets/style.css?v=2.7.64" />
   <style>
     /* v2.0.31 critical preloader paint: correct first frame even
        before style.css arrives (full rules live in style.css) */
@@ -38,8 +38,8 @@
          the page is actually visible, so a background preload can
          never burn through it unseen. -->
     <div id="preloader" role="dialog" aria-modal="true" aria-label="Loading" data-phase="bar">
-      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.7.55" alt="" aria-hidden="true" />
-      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.7.55" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
+      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.7.64" alt="" aria-hidden="true" />
+      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.7.64" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
       <div class="pre-load-box" id="pre-load-box">
         <div class="pre-bar"><div class="pre-fill" id="pre-fill"></div></div>
         <div class="pre-pct" id="pre-pct">Loading… 0%</div>
@@ -184,11 +184,14 @@
       <!-- v2.0.33: full egg basket hangs in the top-right corner
            from the moment the 20th egg is caught until Babci
            takes it at home (+€3 on contact) -->
-      <div class="pill egg-pill hidden" id="egg-pill" title="Take the eggs home to Babci!">🥚20 👵</div>
+      <div class="pill egg-pill hidden" id="egg-pill" title="Take the 20 eggs home to Babci — she pays €3!">🥚20 → Babci 👵 €3</div>
     </header>
 
     <!-- TOAST BANNER (milestones / tips) -->
     <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- v2.7.58: pinch-zoom readout, only while two fingers pinch -->
+    <div id="zoom-pill" class="zoom-pill hidden" aria-live="polite">🔍 100%</div>
 
     <!-- v2.7.49: Kamil's special alien town — only its own HUD,
          the joystick and the machine-gun button stay on screen. -->
@@ -233,9 +236,9 @@
         </button>
 
         <button id="btn-pounce" class="action-btn pounce-btn" type="button">
-          <span class="btn-emoji">💶</span>
-          <span class="btn-label" id="pounce-label">POUNCE!</span>
-          <span class="btn-sub" id="pounce-sub">€1</span>
+          <span class="btn-emoji" id="pounce-emoji">👻</span>
+          <span class="btn-label" id="pounce-label">BOO!</span>
+          <span class="btn-sub" id="pounce-sub">SCARE • €1</span>
         </button>
       </div>
       <button id="btn-alien-fire" class="alien-fire-btn hidden" type="button" aria-label="Hold to fire the machine gun">
@@ -269,8 +272,15 @@
          end-of-round screen. -->
     <section id="leaderboard" class="overlay leaderboard hidden" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
       <div class="card leaderboard-card">
-        <div class="festive-ribbon">🛷 SLED HILL • STATS 🏆</div>
+        <div class="festive-ribbon">🎁 WAITING BONUSES • STATS 🏆</div>
         <h2 class="modal-title leaderboard-title" id="leaderboard-title">🏆 LEADERBOARD</h2>
+        <p class="lb-subtitle">🎁 Waiting bonuses are right here at the top — tap one to play it!</p>
+        <!-- v2.7.62: waiting bonuses FIRST, above the stats, so a
+             kid never has to hunt for them under 17 stat rows.
+             Bonuses skipped with "Skip for now" wait here to be
+             chosen and played any time. -->
+        <button id="btn-lb-bonuses" class="lb-bonuses-btn" type="button">🎁 BONUSES ▶</button>
+        <div class="lb-bonuses" id="lb-bonuses"></div>
         <div class="lb-stats" id="lb-stats"></div>
         <p class="lb-credits">Developed by <strong>K.G. STUDIO</strong><br />
           Distributed by <a href="https://easy-site.pl" target="_blank" rel="noopener">Easy-Site.pl</a><br />
@@ -279,14 +289,93 @@
       </div>
     </section>
 
+    <!-- v2.7.62: BONUSES popup from the leaderboard — every
+         bonus game in one place. Waiting (skipped) bonuses are
+         big, colourful and tappable; bonuses not unlocked yet
+         or already played are greyed out with the reason. -->
+    <section id="bonus-popup" class="overlay bonus-popup hidden" role="dialog" aria-modal="true" aria-labelledby="bonus-popup-title">
+      <div class="card bonus-popup-card">
+        <div class="festive-ribbon">🎁 BONUS GAMES 🎁</div>
+        <h2 class="modal-title" id="bonus-popup-title">🎁 Pick a bonus!</h2>
+        <p class="lb-subtitle">Colourful = ready to play. Grey = not yet, or already played.</p>
+        <div class="bonus-popup-list" id="bonus-popup-list"></div>
+        <button id="btn-bonus-popup-close" class="primary-btn leaderboard-close" type="button">◀ BACK TO LEADERBOARD</button>
+      </div>
+    </section>
+
+    <!-- v2.7.56 easter egg: 7 taps on the NATHANIEL title in the
+         main menu ask for the admin password; the right password
+         opens the money editor. The amount is applied at game
+         start and earlier bonus thresholds are skipped, so no
+         bonus ambushes the player right after starting. -->
+    <section id="admin-pass" class="overlay admin-pass hidden" role="dialog" aria-modal="true" aria-labelledby="admin-pass-title">
+      <div class="card admin-pass-card">
+        <div class="festive-ribbon">🕵️ GAME ADMIN</div>
+        <h2 class="modal-title" id="admin-pass-title">Admin password</h2>
+        <input id="admin-pass-input" class="admin-input" type="password" autocomplete="off"
+               autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Password…" />
+        <p class="admin-error hidden" id="admin-pass-error">Wrong password 🙈</p>
+        <div class="admin-actions">
+          <button id="btn-admin-pass-ok" class="primary-btn" type="button">UNLOCK 🔓</button>
+          <button id="btn-admin-pass-cancel" class="secondary-btn" type="button">CANCEL</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="admin-money" class="overlay admin-pass hidden" role="dialog" aria-modal="true" aria-labelledby="admin-money-title">
+      <div class="card admin-pass-card">
+        <div class="festive-ribbon">🕵️ GAME ADMIN • MONEY</div>
+        <h2 class="modal-title" id="admin-money-title">💶 Starting euros</h2>
+        <input id="admin-money-input" class="admin-input" type="number" inputmode="numeric"
+               min="0" max="9999" step="1" placeholder="e.g. 140" />
+        <p class="admin-note" id="admin-money-note">Bonuses below this amount are skipped — nothing pops up right after start.</p>
+        <div class="admin-actions">
+          <button id="btn-admin-money-set" class="primary-btn" type="button">SET €</button>
+          <button id="btn-admin-money-cancel" class="secondary-btn" type="button">CANCEL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- v2.7.58: OPTIONS — camera zoom on top of the fixed
+         proportions. 100% is what 120% was in v2.7.57 (the size
+         that felt right), the range runs 60% (see much more) to
+         140% (big characters), presets every 20. Saved in
+         browser storage, applied live to house, yard and the
+         alien town; pinch with two fingers on the game zooms
+         too. Opened from the main menu gear and from pause. -->
+    <section id="options-screen" class="overlay options-screen hidden" role="dialog" aria-modal="true" aria-labelledby="options-title">
+      <div class="card options-card">
+        <div class="festive-ribbon">⚙️ OPTIONS</div>
+        <h2 class="modal-title" id="options-title">🔍 Camera Zoom</h2>
+        <div class="zoom-row">
+          <button id="btn-zoom-out" class="zoom-step-btn" type="button" aria-label="Zoom out">−</button>
+          <input id="zoom-slider" class="zoom-slider" type="range" min="60" max="140" step="1" value="100"
+                 aria-label="Camera zoom percent" />
+          <button id="btn-zoom-in" class="zoom-step-btn" type="button" aria-label="Zoom in">+</button>
+        </div>
+        <div class="zoom-value" id="zoom-value">100%</div>
+        <div class="zoom-presets" role="group" aria-label="Zoom presets">
+          <button type="button" class="zoom-preset-btn" data-zoom="60">60%<span>see most</span></button>
+          <button type="button" class="zoom-preset-btn" data-zoom="80">80%<span>see more</span></button>
+          <button type="button" class="zoom-preset-btn" data-zoom="100">100%<span>normal</span></button>
+          <button type="button" class="zoom-preset-btn" data-zoom="120">120%<span>bigger</span></button>
+          <button type="button" class="zoom-preset-btn" data-zoom="140">140%<span>biggest</span></button>
+        </div>
+        <p class="admin-note">Zoom is saved automatically. In the game, pinch with two fingers 🤏 to zoom in and out. On a keyboard use <strong>−</strong> / <strong>+</strong>, with a mouse the scroll wheel.</p>
+        <button id="btn-options-back" class="primary-btn options-back" type="button">BACK ▶</button>
+      </div>
+    </section>
+
     <!-- START SCREEN -->
     <section id="start-screen" class="overlay">
+      <!-- v2.7.58: options (camera zoom) in the opposite corner -->
+      <button id="btn-options-menu" class="fs-corner-btn options-corner-btn" type="button" aria-label="Options" title="Options">⚙️</button>
       <!-- v2.0.23: fullscreen toggle in the corner of the main menu -->
       <button id="btn-fullscreen-menu" class="fs-corner-btn" type="button" aria-label="Enter fullscreen" title="Fullscreen">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="fs-icon-expand" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fs-icon-compress hidden" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="card start-card">
-        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.7.55 🇮🇪</div>
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.7.64 🇮🇪</div>
         <h1 class="game-title">
           <span class="title-top">NATHANIEL</span>
           <span class="title-sub">the Stalker</span>
@@ -325,6 +414,7 @@
           <span class="btn-sparkle" id="play-sparkle">🎄💶</span>
         </button>
         <p class="best-line hidden" id="menu-best"></p>
+        <p class="admin-pending hidden" id="admin-pending"></p>
         <p class="credits-line">Developed by K.G. STUDIO • Distributed by <a href="https://easy-site.pl" target="_blank" rel="noopener">Easy-Site.pl</a> • feel free to contact us: <a href="mailto:kontakt@easy-site.pl">kontakt@easy-site.pl</a></p>
       </div>
     </section>
@@ -337,6 +427,7 @@
         <p class="best-line pause-progress" id="pause-progress"></p>
         <div class="modal-actions">
           <button id="btn-resume" class="primary-btn" type="button">RESUME ▶</button>
+          <button id="btn-options-pause" class="secondary-btn" type="button">⚙️ OPTIONS • 🔍 ZOOM <span id="pause-zoom-value">100%</span></button>
           <button id="btn-fullscreen-pause" class="secondary-btn" type="button">⛶ FULLSCREEN</button>
           <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART ROUND ↻</button>
           <button id="btn-menu-pause" class="ghost-btn" type="button">MAIN MENU 🏠</button>
@@ -357,7 +448,7 @@
 
         <div class="jar-summary">
           <div class="jar-big-amount">€<span id="end-total-euros">0</span></div>
-          <div class="jar-meta" id="end-meta">Best Combo: x1 • Pounces: 0</div>
+          <div class="jar-meta" id="end-meta">Best Combo: x1 • Boos / catches: 0</div>
         </div>
 
         <div class="rewards-row" id="end-rewards"></div>
@@ -416,6 +507,22 @@
           </div>
         </div>
 
+        <!-- v2.7.59: SLED RACE opponent select — Nathaniel picks
+             TWO racers from the family, Mr Fix-It, and Kamil once
+             all ten hidden Kamils are found. -->
+        <div id="mg-sled-select" class="hidden">
+          <div class="festive-ribbon">🛷 SLED RACE • CHOOSE YOUR RIVALS 🏁</div>
+          <h2 class="modal-title">🏁 Pick 2 racers!</h2>
+          <p class="modal-desc">Race them down the big hill! Grab ⭐ stars, ❓ crates and ⚡ boost pads, drop traps 🍌🧊 and fire auto-aim snowballs 🎯☃️! Winner €3, 2nd €1, last place €0.</p>
+          <div id="mg-sled-racers" class="sled-racers"></div>
+          <p class="sled-select-hint" id="mg-sled-hint">Tap two racers to challenge them.</p>
+          <div class="modal-actions">
+            <button id="mg-sled-start" class="primary-btn" type="button">🏁 START RACE!</button>
+            <button id="mg-sled-random" class="secondary-btn" type="button">🎲 SURPRISE ME!</button>
+            <button id="mg-sled-back" class="ghost-btn" type="button">✖ NOT NOW — BACK TO PLAYGROUND</button>
+          </div>
+        </div>
+
         <div id="mg-intro">
           <div class="festive-ribbon" id="mg-ribbon">🎉 BONUS MINI-GAME UNLOCKED!</div>
           <h2 class="modal-title" id="mg-title">🪙 EURO RAIN!</h2>
@@ -441,11 +548,19 @@
             <button id="mg-btn-action" class="brick-ctrl-btn action hidden" type="button">🔥</button>
             <button id="mg-btn-right" class="brick-ctrl-btn" type="button">▶</button>
           </div>
-          <div id="mg-joystick" class="mg-joystick hidden">
-            <div class="mg-joy-base" id="mg-joy-base" aria-label="Joystick">
-              <div class="mg-joy-knob" id="mg-joy-knob"></div>
+          <div class="mg-sled-controls">
+            <div id="mg-joystick" class="mg-joystick hidden">
+              <div class="mg-joy-base" id="mg-joy-base" aria-label="Joystick">
+                <div class="mg-joy-knob" id="mg-joy-knob"></div>
+              </div>
+              <div class="mg-joy-label" id="mg-joy-label">STEER</div>
             </div>
-            <div class="mg-joy-label" id="mg-joy-label">STEER</div>
+            <!-- v2.7.59 sled race item button: rocket start at GO,
+                 then fire/drop the item from the ❓ crate -->
+            <button id="mg-sled-item" class="sled-item-btn hidden" type="button" aria-label="Use item">
+              <span class="sled-item-icon" id="mg-sled-item-icon">🔥</span>
+              <span class="sled-item-label" id="mg-sled-item-label">ROCKET!</span>
+            </button>
           </div>
           <div id="mg-tv-bar" class="mg-tv-bar hidden">
             <button id="mg-btn-tv-menu" class="tv-mini-btn" type="button">◀ 5-IN-1 MENU</button>
@@ -467,14 +582,14 @@
     </section>
   </div>
 
-  <script src="assets/js/audio.js?v=2.7.55"></script>
-  <script src="assets/js/map.js?v=2.7.55"></script>
-  <script src="assets/js/characters.js?v=2.7.55"></script>
-  <script src="assets/js/minigames.js?v=2.7.55"></script>
-  <script src="assets/js/animals.js?v=2.7.55"></script>
-  <script src="assets/js/yard.js?v=2.7.55"></script>
-  <script src="assets/js/pets.js?v=2.7.55"></script>
-  <script src="assets/js/alien.js?v=2.7.55"></script>
-  <script src="assets/js/game.js?v=2.7.55"></script>
+  <script src="assets/js/audio.js?v=2.7.64"></script>
+  <script src="assets/js/map.js?v=2.7.64"></script>
+  <script src="assets/js/characters.js?v=2.7.64"></script>
+  <script src="assets/js/minigames.js?v=2.7.64"></script>
+  <script src="assets/js/animals.js?v=2.7.64"></script>
+  <script src="assets/js/yard.js?v=2.7.64"></script>
+  <script src="assets/js/pets.js?v=2.7.64"></script>
+  <script src="assets/js/alien.js?v=2.7.64"></script>
+  <script src="assets/js/game.js?v=2.7.64"></script>
 </body>
 </html>
