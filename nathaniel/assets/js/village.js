@@ -76,7 +76,14 @@
   for (let i = 0; i < ROAD_PTS.length - 1; i++) {
     const a = ROAD_PTS[i], b = ROAD_PTS[i + 1];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
-    ROAD_SEGS.push({ a, b, len, s0: ROAD_LEN });
+    // v2.7.89: segment geometry precomputed once — roadDist() is
+    // called from steering/AI every frame and used to recompute
+    // dx/dy/L2 + Math.hypot for all ~270 segments per call.
+    ROAD_SEGS.push({ a, b, len, s0: ROAD_LEN,
+      dx: b.x - a.x, dy: b.y - a.y,
+      L2: (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) || 1,
+      minx: Math.min(a.x, b.x), maxx: Math.max(a.x, b.x),
+      miny: Math.min(a.y, b.y), maxy: Math.max(a.y, b.y) });
     ROAD_LEN += len;
   }
   function roadPointAt(s) {
@@ -99,18 +106,25 @@
     return { x, y, ang, w };
   }
   // Distance from a point to the road centreline + nearest s.
+  // v2.7.89: exact same result, far less work — a segment whose
+  // bounding box is already farther than the best hit so far is
+  // rejected with four compares, and squared distances avoid
+  // Math.hypot until the single winner is known. This ran
+  // ~46k segment tests per frame just painting ground drifts.
   function roadDist(x, y) {
-    let best = Infinity, bestS = 0, bestW = 58;
+    let best2 = Infinity, bestS = 0, bestW = 58;
     for (const seg of ROAD_SEGS) {
-      const dx = seg.b.x - seg.a.x, dy = seg.b.y - seg.a.y;
-      const L2 = dx * dx + dy * dy || 1;
-      let t = ((x - seg.a.x) * dx + (y - seg.a.y) * dy) / L2;
-      t = Math.max(0, Math.min(1, t));
-      const px = seg.a.x + dx * t, py = seg.a.y + dy * t;
-      const d = Math.hypot(x - px, y - py);
-      if (d < best) { best = d; bestS = seg.s0 + seg.len * t; bestW = seg.a.w + (seg.b.w - seg.a.w) * t; }
+      const bx = x < seg.minx ? seg.minx - x : (x > seg.maxx ? x - seg.maxx : 0);
+      if (bx * bx >= best2) continue;
+      const by = y < seg.miny ? seg.miny - y : (y > seg.maxy ? y - seg.maxy : 0);
+      if (bx * bx + by * by >= best2) continue;
+      let t = ((x - seg.a.x) * seg.dx + (y - seg.a.y) * seg.dy) / seg.L2;
+      t = t < 0 ? 0 : (t > 1 ? 1 : t);
+      const ex = x - (seg.a.x + seg.dx * t), ey = y - (seg.a.y + seg.dy * t);
+      const d2 = ex * ex + ey * ey;
+      if (d2 < best2) { best2 = d2; bestS = seg.s0 + seg.len * t; bestW = seg.a.w + (seg.b.w - seg.a.w) * t; }
     }
-    return { d: best, s: bestS, w: bestW };
+    return { d: Math.sqrt(best2), s: bestS, w: bestW };
   }
   function onRoad(x, y, margin) {
     const r = roadDist(x, y);
@@ -321,26 +335,86 @@
   // Deterministic pseudo-random for decoration scatter
   function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
+  // v2.7.89 viewport culling: the village is 3620 px wide, the
+  // phone shows ~700. Everything static used to be repainted
+  // every frame (whole village + whole yard: ~8.7k paths/frame),
+  // which is what melted weaker GPUs (Pixel 10) while a faster
+  // phone stayed smooth. `view` is the visible world rect
+  // {x0,y0,x1,y1}; null = draw everything (old behaviour).
+  function inView(view, x, y, m) {
+    if (!view) return true;
+    const mm = m || 0;
+    return x > view.x0 - mm && x < view.x1 + mm &&
+      y > view.y0 - mm && y < view.y1 + mm;
+  }
+  function rectInView(view, x, y, w, h, m) {
+    if (!view) return true;
+    const mm = m || 0;
+    return x + w > view.x0 - mm && x < view.x1 + mm &&
+      y + h > view.y0 - mm && y < view.y1 + mm;
+  }
+  // v2.7.89: static scatter (drifts, road grit/lumps/patches,
+  // rondo grit) is placed ONCE here with the exact same hash
+  // formulas the per-frame painter used — identical picture,
+  // but no hash()/onRoad()/roadPointAt() churn every frame.
+  const DRIFTS = [];
+  for (let i = 0; i < 170; i++) {
+    const x = AREA.x + hash(i * 3 + 1) * AREA.w;
+    const y = AREA.y + hash(i * 3 + 2) * AREA.h;
+    if (onRoad(x, y, 6)) continue;
+    DRIFTS.push({ x, y, rx: 26 + hash(i) * 46, ry: 8 + hash(i + 50) * 12,
+      rot: hash(i + 9) * 0.6 - 0.3 });
+  }
+  const ROAD_PATCHES = [], ROAD_GRIT = [], ROAD_LUMPS = [], TURN_GRIT = [];
+  for (let i = 0; i < 34; i++) {
+    const p = roadPointAt(hash(i * 7 + 3) * ROAD_LEN);
+    const off = (hash(i + 40) - 0.5) * p.w * 1.1;
+    ROAD_PATCHES.push({ x: p.x + Math.cos(p.ang + Math.PI / 2) * off,
+      y: p.y + Math.sin(p.ang + Math.PI / 2) * off,
+      rx: 9 + hash(i) * 14, ry: 5 + hash(i + 8) * 7, rot: p.ang });
+  }
+  for (let i = 0; i < 170; i++) {
+    const p = roadPointAt(hash(i * 11 + 5) * ROAD_LEN);
+    const off = (hash(i + 90) - 0.5) * p.w * 1.7;
+    ROAD_GRIT.push({ x: p.x + Math.cos(p.ang + Math.PI / 2) * off,
+      y: p.y + Math.sin(p.ang + Math.PI / 2) * off });
+  }
+  for (let i = 0; i < 90; i++) {
+    const p = roadPointAt(hash(i * 13 + 2) * ROAD_LEN);
+    if (p.x > -310) continue; // never round the rondo (v2.7.69)
+    const side = i % 2 ? 1 : -1;
+    const off = side * (p.w + 10 + hash(i + 30) * 16);
+    ROAD_LUMPS.push({ x: p.x + Math.cos(p.ang + Math.PI / 2) * off,
+      y: p.y + Math.sin(p.ang + Math.PI / 2) * off,
+      rx: 10 + hash(i) * 16, ry: 5 + hash(i + 4) * 6, rot: p.ang });
+  }
+  for (let i = 0; i < 46; i++) {
+    const a = hash(i * 7 + 2) * Math.PI * 2, rr2 = Math.sqrt(hash(i * 13 + 5));
+    TURN_GRIT.push({ x: TURN.x + Math.cos(a) * rr2 * (TURN.rx - 8),
+      y: TURN.y + Math.sin(a) * rr2 * (TURN.ry - 8) });
+  }
+
   // ---- Ground: snow, fields, road, paths ------------------------------
-  function drawGround(ctx, t) {
+  function drawGround(ctx, t, view) {
     // Snowy village ground (slightly bluer than the playground snow)
-    const g = ctx.createLinearGradient(0, AREA.y, 0, AREA.y + AREA.h);
-    g.addColorStop(0, '#eef4fb');
-    g.addColorStop(1, '#e2ecf7');
-    ctx.fillStyle = g;
-    ctx.fillRect(AREA.x, AREA.y, AREA.w, AREA.h);
-    // Soft drifts
+    if (rectInView(view, AREA.x, AREA.y, AREA.w, AREA.h)) {
+      const g = ctx.createLinearGradient(0, AREA.y, 0, AREA.y + AREA.h);
+      g.addColorStop(0, '#eef4fb');
+      g.addColorStop(1, '#e2ecf7');
+      ctx.fillStyle = g;
+      ctx.fillRect(AREA.x, AREA.y, AREA.w, AREA.h);
+    }
+    // Soft drifts (precomputed, culled)
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    for (let i = 0; i < 170; i++) {
-      const x = AREA.x + hash(i * 3 + 1) * AREA.w;
-      const y = AREA.y + hash(i * 3 + 2) * AREA.h;
-      if (onRoad(x, y, 6)) continue;
+    for (const d of DRIFTS) {
+      if (!inView(view, d.x, d.y, 80)) continue;
       ctx.beginPath();
-      ctx.ellipse(x, y, 26 + hash(i) * 46, 8 + hash(i + 50) * 12, hash(i + 9) * 0.6 - 0.3, 0, Math.PI * 2);
+      ctx.ellipse(d.x, d.y, d.rx, d.ry, d.rot, 0, Math.PI * 2);
       ctx.fill();
     }
     // Fields: furrows showing through the snow, fence posts, hay bales
     for (const f of FIELDS) {
+      if (!rectInView(view, f.x, f.y, f.w, f.h, 30)) continue;
       ctx.fillStyle = '#e6eef6';
       rr(ctx, f.x, f.y, f.w, f.h, 14); ctx.fill();
       ctx.strokeStyle = 'rgba(140,160,190,0.5)';
@@ -366,8 +440,9 @@
       }
     }
     // Scarecrow in the big north field
-    drawScarecrow(ctx, -1100, -705, t);
+    if (inView(view, -1100, -705, 90)) drawScarecrow(ctx, -1100, -705, t);
     // Frozen ditch along the south fields
+    if (rectInView(view, -2420, -70, 960, 40, 20)) {
     ctx.strokeStyle = 'rgba(150,190,225,0.8)';
     ctx.lineWidth = 7;
     ctx.lineCap = 'round';
@@ -381,12 +456,13 @@
     ctx.moveTo(-2420, -54);
     ctx.bezierCurveTo(-2100, -40, -1780, -62, -1460, -46);
     ctx.stroke();
+    }
 
-    drawRoad(ctx, t);
-    drawShopSnowTurn(ctx);
-    drawTurnArea(ctx);
-    drawHouseSnow(ctx);
-    drawPaths(ctx);
+    drawRoad(ctx, t, view);
+    if (inView(view, -3185, -352, 320)) drawShopSnowTurn(ctx);
+    if (inView(view, TURN.x, TURN.y, 260)) drawTurnArea(ctx);
+    drawHouseSnow(ctx, view);
+    drawPaths(ctx, view);
   }
 
   // v2.7.78: packed-snow turning patch south of the shop, where
@@ -440,13 +516,9 @@
       ctx.ellipse(TURN.x + 6, TURN.y, rx, ry, 0, -2.5, 2.5);
       ctx.stroke();
     }
-    // grit speckle like the road
+    // grit speckle like the road (precomputed v2.7.89)
     ctx.fillStyle = 'rgba(220,225,230,0.45)';
-    for (let i = 0; i < 46; i++) {
-      const a = hash(i * 7 + 2) * Math.PI * 2, rr2 = Math.sqrt(hash(i * 13 + 5));
-      ctx.fillRect(TURN.x + Math.cos(a) * rr2 * (TURN.rx - 8),
-        TURN.y + Math.sin(a) * rr2 * (TURN.ry - 8), 2.4, 2.4);
-    }
+    for (const gp of TURN_GRIT) ctx.fillRect(gp.x, gp.y, 2.4, 2.4);
     // v2.7.69: no snow lumps round the rim either — the edge of
     // the rondo is clean asphalt meeting the snowfield.
   }
@@ -466,10 +538,11 @@
     }
     return best;
   }
-  function drawHouseSnow(ctx) {
+  function drawHouseSnow(ctx, view) {
     for (const b of HOUSES) {
+      if (!rectInView(view, b.x, b.y, b.w, b.h + 190, 60)) continue;
       const cx = b.x + b.w / 2;
-      const rp = roadCentreYAt(cx);
+      const rp = b._rp || (b._rp = roadCentreYAt(cx)); // static: cache once
       const north = b.y + b.h < rp.y; // house on the north side
       const fromY = north ? b.y + b.h - 10 : b.y + 10;
       // barely onto the street: base 2 px past the asphalt edge,
@@ -555,19 +628,30 @@
     ctx.beginPath(); ctx.ellipse(x, y - 57, 9, 3.4, 0, 0, Math.PI * 2); ctx.fill();
   }
 
-  function roadPath(ctx) {
+  function roadPath(ctx, view) {
     // The sampled spline itself: dense points, round joins — the
     // ribbon bends in long smooth curves with no angular corners.
+    // v2.7.89: only the stretch near the camera is stroked (the
+    // widest pass is 152 px, so a 190 px margin covers the caps);
+    // stroking all 271 points x4 passes every frame was pure waste
+    // when 90% of the road was off-screen.
     ctx.beginPath();
+    let started = false, firstS = 0;
     for (let i = 0; i < ROAD_PTS.length; i++) {
       const p = ROAD_PTS[i];
-      if (i === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
+      if (view && (p.x < view.x0 - 190 || p.x > view.x1 + 190 ||
+          p.y < view.y0 - 190 || p.y > view.y1 + 190)) { started = false; continue; }
+      if (!started) {
+        ctx.moveTo(p.x, p.y); started = true;
+        if (!firstS) firstS = i < ROAD_SEGS.length ? ROAD_SEGS[i].s0 : ROAD_LEN;
+      } else ctx.lineTo(p.x, p.y);
     }
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    return firstS; // arc length at path start: keeps dashes pinned
   }
-  function drawRoad(ctx, t) {
+  function drawRoad(ctx, t, view) {
+    if (view && !rectInView(view, AREA.x, -560, AREA.w, 340, 60)) return;
     // Snowy verge banks either side (ploughed snow), same spline
     for (const pass of [
       { width: 152, color: '#ffffff' },
@@ -575,51 +659,43 @@
     ]) {
       ctx.strokeStyle = pass.color;
       ctx.lineWidth = pass.width;
-      roadPath(ctx); ctx.stroke();
+      roadPath(ctx, view); ctx.stroke();
     }
     // Asphalt ribbon
     ctx.strokeStyle = '#4c5258';
     ctx.lineWidth = 118;
-    roadPath(ctx); ctx.stroke();
+    roadPath(ctx, view); ctx.stroke();
     // Worn centre dashes following the curve
     ctx.strokeStyle = 'rgba(255,255,255,0.5)';
     ctx.lineWidth = 3;
     ctx.setLineDash([16, 20]);
-    roadPath(ctx); ctx.stroke();
+    ctx.lineDashOffset = -(roadPath(ctx, view) % 36);
+    ctx.stroke();
     ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    // Worn patches / grit / verge lumps: precomputed + culled
     ctx.fillStyle = 'rgba(30,34,40,0.35)';
-    for (let i = 0; i < 34; i++) {
-      const p = roadPointAt(hash(i * 7 + 3) * ROAD_LEN);
-      const off = (hash(i + 40) - 0.5) * p.w * 1.1;
-      const nx = Math.cos(p.ang + Math.PI / 2), ny = Math.sin(p.ang + Math.PI / 2);
+    for (const d of ROAD_PATCHES) {
+      if (!inView(view, d.x, d.y, 40)) continue;
       ctx.beginPath();
-      ctx.ellipse(p.x + nx * off, p.y + ny * off, 9 + hash(i) * 14, 5 + hash(i + 8) * 7, p.ang, 0, Math.PI * 2);
+      ctx.ellipse(d.x, d.y, d.rx, d.ry, d.rot, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Grit / salt speckle (why there's no snow on the road)
     ctx.fillStyle = 'rgba(220,225,230,0.5)';
-    for (let i = 0; i < 170; i++) {
-      const p = roadPointAt(hash(i * 11 + 5) * ROAD_LEN);
-      const off = (hash(i + 90) - 0.5) * p.w * 1.7;
-      const nx = Math.cos(p.ang + Math.PI / 2), ny = Math.sin(p.ang + Math.PI / 2);
-      ctx.fillRect(p.x + nx * off, p.y + ny * off, 2.4, 2.4);
+    for (const d of ROAD_GRIT) {
+      if (!inView(view, d.x, d.y, 10)) continue;
+      ctx.fillRect(d.x, d.y, 2.4, 2.4);
     }
-    // Snow lumps along the verges (never round the rondo /
-    // entrance apron at the east end — v2.7.69)
     ctx.fillStyle = '#ffffff';
-    for (let i = 0; i < 90; i++) {
-      const p = roadPointAt(hash(i * 13 + 2) * ROAD_LEN);
-      if (p.x > -310) continue;
-      const side = i % 2 ? 1 : -1;
-      const off = side * (p.w + 10 + hash(i + 30) * 16);
-      const nx = Math.cos(p.ang + Math.PI / 2), ny = Math.sin(p.ang + Math.PI / 2);
+    for (const d of ROAD_LUMPS) {
+      if (!inView(view, d.x, d.y, 50)) continue;
       ctx.beginPath();
-      ctx.ellipse(p.x + nx * off, p.y + ny * off, 10 + hash(i) * 16, 5 + hash(i + 4) * 6, p.ang, 0, Math.PI * 2);
+      ctx.ellipse(d.x, d.y, d.rx, d.ry, d.rot, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  function drawPaths(ctx) {
+  function drawPaths(ctx, view) {
     // Trampled-snow paths from doors/gates to the road, gently
     // curved like the road itself (quadratic through a mid point).
     // v2.7.69: every path ENDS 4 px before the asphalt edge, so
@@ -646,6 +722,7 @@
       [[-1760, -150], [-1764, -204], [-1752, -257]],       // well / green (edge -261)
     ];
     for (const pts of paths) {
+      if (!inView(view, pts[1][0], pts[1][1], 220)) continue;
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
       ctx.quadraticCurveTo(pts[1][0], pts[1][1], pts[2][0], pts[2][1]);
@@ -654,6 +731,7 @@
     // footprints on paths
     ctx.fillStyle = 'rgba(160,185,215,0.6)';
     for (const pts of paths) {
+      if (!inView(view, pts[1][0], pts[1][1], 220)) continue;
       for (let sIdx = 0; sIdx <= 10; sIdx++) {
         const t = sIdx / 10, u = 1 - t;
         const x = u * u * pts[0][0] + 2 * u * t * pts[1][0] + t * t * pts[2][0];
@@ -1055,8 +1133,9 @@
       }
     }
   }
-  function drawFences(ctx) {
+  function drawFences(ctx, view) {
     for (const f of FENCE_RUNS) {
+      if (!rectInView(view, f.x, f.y, f.w, f.h, 40)) continue;
       const horiz = f.w >= f.h;
       ctx.strokeStyle = '#6e5136';
       ctx.lineWidth = 3.4;
@@ -2313,23 +2392,31 @@
   // drawFront: buildings/trees entities pass behind (y-sorted by caller
   // is overkill here; roofs sit north of their footprints so drawing
   // them after entities reads correctly in this top-down view).
-  function drawBack(ctx, t, destroyed) {
-    drawCemetery(ctx, t);
-    drawFences(ctx);
-    for (const p of PROPS) drawProp(ctx, p, !!(destroyed && destroyed[p.id]), t);
-    drawWell(ctx, t);
+  function drawBack(ctx, t, destroyed, view) {
+    if (rectInView(view, CEMETERY.x, CEMETERY.y, CEMETERY.w, CEMETERY.h, 60))
+      drawCemetery(ctx, t);
+    drawFences(ctx, view);
+    for (const p of PROPS) {
+      if (!inView(view, p.x, p.y, 120)) continue;
+      drawProp(ctx, p, !!(destroyed && destroyed[p.id]), t);
+    }
+    if (inView(view, WELL.x, WELL.y, 140)) drawWell(ctx, t);
     // hen coop corner near Mrs Kelly's shed + hens' run
-    ctx.fillStyle = 'rgba(205,220,238,0.8)';
-    rr(ctx, -2462, -64, 96, 52, 10); ctx.fill();
-    ctx.strokeStyle = 'rgba(140,160,190,0.6)';
-    ctx.lineWidth = 2;
-    rr(ctx, -2462, -64, 96, 52, 10); ctx.stroke();
+    if (inView(view, -2414, -38, 140)) {
+      ctx.fillStyle = 'rgba(205,220,238,0.8)';
+      rr(ctx, -2462, -64, 96, 52, 10); ctx.fill();
+      ctx.strokeStyle = 'rgba(140,160,190,0.6)';
+      ctx.lineWidth = 2;
+      rr(ctx, -2462, -64, 96, 52, 10); ctx.stroke();
+    }
     // logs waiting by the chopping block
-    drawProp(ctx, { kind: 'woodpile', x: -1860, y: -545 }, false, t);
+    if (inView(view, -1860, -545, 120))
+      drawProp(ctx, { kind: 'woodpile', x: -1860, y: -545 }, false, t);
     // wheelbarrow resting spot marker (barrow itself is dynamic)
     // snowy hedge along the south edge, behind the fields
     ctx.fillStyle = '#2e5c40';
     for (let hx = -3530; hx < 40; hx += 40) {
+      if (!inView(view, hx, -18, 60)) continue;
       ctx.beginPath();
       ctx.ellipse(hx, -18 + hash(hx) * 8, 24, 15, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2342,6 +2429,7 @@
     // scene gate: two posts with lanterns either side of the road,
     // wide open between them — the way back to the playground
     for (const gy of [GATE.y - 87, GATE.y + 87]) {
+      if (!inView(view, GATE.x, gy, 90)) continue;
       shadow(ctx, GATE.x, gy + 12, 16, 5);
       ctx.fillStyle = '#5e3a1b';
       rr(ctx, GATE.x - 8, gy - 34, 16, 46, 4); ctx.fill();
@@ -2356,6 +2444,7 @@
       rr(ctx, GATE.x - 3.5, gy - 26, 7, 9, 2); ctx.fill();
     }
     // post box by the road near the shop
+    if (!inView(view, -3196, -447, 70)) return;
     ctx.fillStyle = '#1d7a46';
     rr(ctx, -3206, -462, 20, 30, 5); ctx.fill();
     ctx.fillStyle = '#14532f';
@@ -2368,25 +2457,33 @@
   // Depth-sorted front items: the yard render interleaves these
   // with characters by base y, so Nathaniel walks behind roofs
   // and in front of front doors correctly.
-  function frontItems() {
+  // forest wall west + north, placed once (was 50 fresh objects
+  // + closures allocated every single frame)
+  const FOREST_TREES = [];
+  for (let i = 0; i < 16; i++)
+    FOREST_TREES.push({ x: -3546 + (i % 2) * 26, y: -770 + i * 52, s: 1.25 + hash(i * 3) * 0.35 });
+  for (let i = 0; i < 34; i++)
+    FOREST_TREES.push({ x: -3500 + i * 106, y: -774 + (i % 2) * 20, s: 1.2 + hash(i * 5 + 2) * 0.4 });
+  function frontItems(view) {
     const items = [];
-    for (const b of HOUSES) items.push({ y: b.y + b.h + 6, draw: (ctx, t) => drawHouse(ctx, b, t) });
-    for (const b of BARNS) items.push({ y: b.y + b.h + 6, draw: (ctx, t) => drawBarn(ctx, b, t) });
-    for (const b of SHEDS) items.push({ y: b.y + b.h + 6, draw: (ctx, t) => drawShed(ctx, b, t) });
-    items.push({ y: SHOP.y + SHOP.h + 8, draw: (ctx, t) => drawShop(ctx, t) });
-    items.push({ y: CHURCH.y + CHURCH.h + 8, draw: (ctx, t) => drawChurch(ctx, t) });
-    for (const tr of TREES) items.push({ y: tr.y + 12, draw: (ctx, t) => drawTree(ctx, tr, t) });
-    for (const l of LAMPS) items.push({ y: l.y + 4, draw: (ctx, t) => drawLamp(ctx, l, t) });
-    items.push({ y: -168, draw: (ctx, t) => drawVillageTree(ctx, t) });
-    // forest wall west + north (behind everything at the edges)
-    for (let i = 0; i < 16; i++) {
-      const tr = { x: -3546 + (i % 2) * 26, y: -770 + i * 52, s: 1.25 + hash(i * 3) * 0.35 };
-      items.push({ y: tr.y + 12, draw: (ctx, t) => drawTree(ctx, tr, t) });
-    }
-    for (let i = 0; i < 34; i++) {
-      const tr = { x: -3500 + i * 106, y: -774 + (i % 2) * 20, s: 1.2 + hash(i * 5 + 2) * 0.4 };
-      items.push({ y: tr.y + 12, draw: (ctx, t) => drawTree(ctx, tr, t) });
-    }
+    for (const b of HOUSES) if (rectInView(view, b.x, b.y, b.w, b.h, 240))
+      items.push({ x: b.x + b.w / 2, y: b.y + b.h + 6, draw: (ctx, t) => drawHouse(ctx, b, t) });
+    for (const b of BARNS) if (rectInView(view, b.x, b.y, b.w, b.h, 240))
+      items.push({ x: b.x + b.w / 2, y: b.y + b.h + 6, draw: (ctx, t) => drawBarn(ctx, b, t) });
+    for (const b of SHEDS) if (rectInView(view, b.x, b.y, b.w, b.h, 240))
+      items.push({ x: b.x + b.w / 2, y: b.y + b.h + 6, draw: (ctx, t) => drawShed(ctx, b, t) });
+    if (rectInView(view, SHOP.x, SHOP.y, SHOP.w, SHOP.h, 260))
+      items.push({ x: SHOP.x + SHOP.w / 2, y: SHOP.y + SHOP.h + 8, draw: (ctx, t) => drawShop(ctx, t) });
+    if (rectInView(view, CHURCH.x, CHURCH.y, CHURCH.w, CHURCH.h, 300))
+      items.push({ x: CHURCH.x + CHURCH.w / 2, y: CHURCH.y + CHURCH.h + 8, draw: (ctx, t) => drawChurch(ctx, t) });
+    for (const tr of TREES) if (inView(view, tr.x, tr.y, 170))
+      items.push({ x: tr.x, y: tr.y + 12, draw: (ctx, t) => drawTree(ctx, tr, t) });
+    for (const l of LAMPS) if (inView(view, l.x, l.y, 120))
+      items.push({ x: l.x, y: l.y + 4, draw: (ctx, t) => drawLamp(ctx, l, t) });
+    if (inView(view, -1880, -180, 240))
+      items.push({ x: -1880, y: -168, draw: (ctx, t) => drawVillageTree(ctx, t) });
+    for (const tr of FOREST_TREES) if (inView(view, tr.x, tr.y, 170))
+      items.push({ x: tr.x, y: tr.y + 12, draw: (ctx, t) => drawTree(ctx, tr, t) });
     return items;
   }
   function drawFront(ctx, t) {

@@ -237,12 +237,41 @@
   };
   const housePets = new global.HousePets();
   const HOUSE_DOOR = { x: 600, y: 52 }; // v2.0.14: front door, top wall, left of centre (wall restored)
+  // v2.7.90: door re-entry guard. The held stick now survives
+  // the front door (no resetInputState there any more), so the
+  // opposite trigger must not fire off the same held direction
+  // that carried him through — e.g. the auto-flee run home with
+  // the stick held north would bounce him straight back out, or
+  // leaving by the pink button with the stick held south would
+  // walk him back in. After a crossing the guard blocks the
+  // way back until the input is released or pushed AWAY from
+  // the door; a normal crossing (south in, north out) pushes
+  // away by definition, so it clears on the next frame and an
+  // intentional turn-back still works at once.
+  let doorGuard = null; // 'house' = just came in, 'yard' = just went out
+  function updateDoorGuard() {
+    if (!doorGuard) { yard.doorEntryBlocked = false; return; }
+    const held = getHeldDirection();
+    const released = !joy.active && !Object.keys(keys).some((k) => keys[k]);
+    const away = doorGuard === 'house' ? held.dy > 0.25 : held.dy < -0.25;
+    if (released || away) doorGuard = null;
+    yard.doorEntryBlocked = doorGuard === 'yard';
+  }
   const roomKurdeLock = {};
   yard.onSceneChange = () => { saveRun(); }; // v2.7.67 village gate crossing saves like the front door
   yard.onExit = () => {
     player.x = 600; player.y = 104; player.facing = Math.PI / 2; // v2.0.14: back in through the top door, facing into the house
     cam.x = player.x; cam.y = player.y;
-    resetInputState();
+    // v2.7.90: NO resetInputState() at the front door. It killed
+    // the held joystick (joy.active=false under a thumb that was
+    // still down, knob snapped centre, stick base left shifted),
+    // so Nathaniel froze indoors until the player lifted and
+    // re-touched the stick. The village gate never reset input
+    // and always felt right — the door now works the same: the
+    // held stick/keys simply keep walking him through. The
+    // doorGuard (above) stops that same held direction from
+    // bouncing him straight back out.
+    doorGuard = 'house'; yard.doorEntryBlocked = false;
     // v2.0.49: the run home ends out loud (v2.0.50 text: "Safe at home!")
     if (yard.fleeing) sayNathaniel('Safe at home!', 2.4, 'normal', 'nath_safe_home', 0);
     else sayNathaniel('Warm inside!', 2, 'normal', 'nath_warm_inside', 20);
@@ -268,7 +297,10 @@
     if (gameState !== 'playing' || yard.active) return false;
     if (player.hidingCoverId) exitCover();
     autoHide = null;
-    resetInputState();
+    // v2.7.90: no resetInputState() here either (see yard.onExit)
+    // — stepping out with the stick held keeps him walking off
+    // the porch; doorGuard blocks an instant bounce back in.
+    doorGuard = 'yard'; yard.doorEntryBlocked = true;
     yard.enter();
     // v2.7.55 (user test): leaving the house RESETS Cioci's
     // seeking clock. She was indoors with Nathaniel, so she
@@ -1514,6 +1546,15 @@
     joy.dy = 0;
     joy.pointerId = null;
     const jk = document.getElementById('joystick-knob'); if (jk) jk.style.transform = 'translate(0px, 0px)';
+    // v2.7.90: a reset must also send the floating stick base
+    // home — leaving the zone shifted with joy-live on was the
+    // "frozen stick" look (base displaced, knob centred, dead
+    // until re-touched). Door transitions no longer reset at
+    // all; this covers pause/mini-game/admin resets.
+    if (joystickZone) {
+      joystickZone.classList.remove('joy-live');
+      joystickZone.style.transform = 'translate(0px, 0px)';
+    }
     for (const k of Object.keys(keys)) keys[k] = false;
   }
   const SNEAKY_COOLDOWN_SEC = 24;
@@ -1656,6 +1697,7 @@
     if (yard.resetRound) yard.resetRound();
     yard.active = false;
     yard.fleeing = false;
+    doorGuard = null; yard.doorEntryBlocked = false; // v2.7.90
     if (miniGames.reset) miniGames.reset();
     if (audio.stopAllVoices) audio.stopAllVoices();
     if (housePets.reset) housePets.reset();
@@ -1808,7 +1850,13 @@
     return Array.isArray(saveData.kamils) ? saveData.kamils.length : 0;
   }
   function serializeRun() {
-    return plainClone({
+    // v2.7.89: yard.serializeState() already returns a plain
+    // clone and alien.serialize() a plain object — running the
+    // WHOLE run through plainClone again cloned the biggest
+    // part of the save twice every autosave (a visible hitch
+    // every 1.2 s on weaker phones). Clone only the house part,
+    // attach yard/alien as-is: identical save format.
+    const run = plainClone({
       v: 1, savedAt: Date.now(),
       selectedDuration, elapsed, timeLeft, endlessElapsed,
       euros, combo, bestCombo, totalPounces,
@@ -1834,7 +1882,6 @@
         evePhase: housePets.evePhase, eveBoostT: housePets.eveBoostT,
         fishBoostT: housePets.fishBoostT, callCd: housePets.callCd,
       },
-      yard: yard.serializeState ? yard.serializeState() : null,
       yardActive: !!yard.active,
       mini: (miniGameActive && miniGames.currentId) ? {
         id: miniGames.currentId, phase: miniGames.phase,
@@ -1846,9 +1893,11 @@
       kamils: yard.kamilFoundIds ? [...yard.kamilFoundIds]
         : (Array.isArray(saveData.kamils) ? [...saveData.kamils] : []),
       hasSword: !!(yard.hasSword || saveData.hasSword),
-      alien: alienTown.serialize(), // v2.7.49 invasion progress
       alienActive: !!alienTown.active,
     });
+    run.yard = yard.serializeState ? yard.serializeState() : null;
+    run.alien = alienTown.serialize(); // v2.7.49 invasion progress
+    return run;
   }
   function saveRun() {
     if (gameState !== 'playing' && gameState !== 'paused') return false;
@@ -3550,11 +3599,19 @@
     toastTimer = 2.8;
   }
 
+  // v2.7.89: HUD runs every frame — write to the DOM only when
+  // the value actually changed. Unconditional textContent /
+  // style.width / setAttribute writes each frame forced style
+  // recalc + repaint of the glass pills over the canvas.
+  const hudCache = {};
+  function setText(el, txt) { if (el && el.textContent !== txt) el.textContent = txt; }
+  function setAttr(el, name, val) { if (el && el.getAttribute(name) !== val) el.setAttribute(name, val); }
+  let goalWrapEl = null;
   function updateHudUI() {
-    euroCountEl.textContent = String(euros);
+    setText(euroCountEl, String(euros));
     if (eggPillEl) eggPillEl.classList.toggle('hidden', eggsInBasket() < 20); // v2.0.33 basket hangs in the top corner until delivered
     if (combo >= 2) {
-      comboBadgeEl.textContent = `x${combo}`;
+      setText(comboBadgeEl, `x${combo}`);
       comboBadgeEl.classList.remove('hidden');
     } else {
       comboBadgeEl.classList.add('hidden');
@@ -3563,7 +3620,7 @@
     // v2.7.56: after the last bonus (€150 Santa) the Next bar leaves the
     // screen entirely — no "Next: €70" / "ALL GOALS" hanging over
     // the game at €80 and beyond.
-    const goalWrapEl = goalLabelEl.closest('.goal-wrap');
+    if (!goalWrapEl) goalWrapEl = goalLabelEl.closest('.goal-wrap');
     const allGoalsDone = euros >= GOALS[GOALS.length - 1].euros;
     // v2.7.61: the top sign also points at waiting bonuses, and
     // stays up after the last goal while a bonus is waiting —
@@ -3571,30 +3628,34 @@
     yard.pendingBonusCount = skippedBonuses.length;
     const waiting = skippedBonuses.length;
     if (goalWrapEl) goalWrapEl.classList.toggle('hidden', allGoalsDone && !waiting);
-    if (!allGoalsDone) {
-      const nextGoal = GOALS.find((g) => euros < g.euros) || GOALS[GOALS.length - 1];
-      const prevThreshold = GOALS.filter((g) => g.euros < nextGoal.euros).pop()?.euros || 0;
-      const pct = Math.max(0, Math.min(100,
-        ((euros - prevThreshold) / (nextGoal.euros - prevThreshold)) * 100));
-      goalLabelEl.textContent = `Next bonus: €${nextGoal.euros} ${nextGoal.icon}` +
-        (waiting ? ` • 🎁${waiting} waiting 🏆` : '');
-      goalFillEl.style.width = `${pct}%`;
-    } else if (waiting) {
-      goalLabelEl.textContent = `🎁 ${waiting} bonus${waiting === 1 ? '' : 'es'} waiting 🏆`;
-      goalFillEl.style.width = '100%';
+    const goalKey = euros + '|' + waiting;
+    if (hudCache.goalKey !== goalKey) {
+      hudCache.goalKey = goalKey;
+      if (!allGoalsDone) {
+        const nextGoal = GOALS.find((g) => euros < g.euros) || GOALS[GOALS.length - 1];
+        const prevThreshold = GOALS.filter((g) => g.euros < nextGoal.euros).pop()?.euros || 0;
+        const pct = Math.max(0, Math.min(100,
+          ((euros - prevThreshold) / (nextGoal.euros - prevThreshold)) * 100));
+        setText(goalLabelEl, `Next bonus: €${nextGoal.euros} ${nextGoal.icon}` +
+          (waiting ? ` • 🎁${waiting} waiting 🏆` : ''));
+        goalFillEl.style.width = `${pct}%`;
+      } else if (waiting) {
+        setText(goalLabelEl, `🎁 ${waiting} bonus${waiting === 1 ? '' : 'es'} waiting 🏆`);
+        goalFillEl.style.width = '100%';
+      }
     }
 
     if (selectedDuration === 0) {
       const es = Math.floor(endlessElapsed);
       const em = Math.floor(es / 60);
       const esec = es % 60;
-      timerTextEl.textContent = `∞ ${em}:${esec < 10 ? '0' : ''}${esec}`;
+      setText(timerTextEl, `∞ ${em}:${esec < 10 ? '0' : ''}${esec}`);
       timerPillEl.classList.remove('urgent');
     } else {
       const sec = Math.max(0, Math.ceil(timeLeft));
       const m = Math.floor(sec / 60);
       const s = sec % 60;
-      timerTextEl.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+      setText(timerTextEl, `${m}:${s < 10 ? '0' : ''}${s}`);
       timerPillEl.classList.toggle('urgent', sec <= 30 && gameState === 'playing');
     }
 
@@ -3613,7 +3674,7 @@
       if (yard.active) {
         btnPrank.classList.remove('sweets-mode', 'tv-mode');
         btnPrank.classList.toggle('hidden-prank', !yAct);
-        if (yAct) { prankIconEl.textContent = yAct.icon; prankTextEl.textContent = yAct.text; }
+        if (yAct) { setText(prankIconEl, yAct.icon); setText(prankTextEl, yAct.text); }
       } else if (nearAdult && nearAdult.window && nearAdult.mode !== 'boo') {
         // v2.0.38: action window open — the purple button is the tap.
         // v2.7.65: but never for the Babci/Cioci BOO. That scare is
@@ -3624,33 +3685,33 @@
         // prank below), never the scare and never TALK TO her
         // (tapping her then would BOO anyway).
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
-        prankIconEl.textContent = '🎯';
-        prankTextEl.textContent = nearAdult.mode === 'catch_cioci_sweets'
+        setText(prankIconEl, '🎯');
+        setText(prankTextEl, nearAdult.mode === 'catch_cioci_sweets'
           ? 'CAUGHT YOU, CIOCI! 🍬 €5'
-          : 'GOTCHA, ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '! KURDE €1';
+          : 'GOTCHA, ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '! KURDE €1');
       } else if (nearBowl) {
         btnPrank.classList.remove('hidden-prank', 'tv-mode');
         btnPrank.classList.add('sweets-mode');
-        prankIconEl.textContent = '🍬';
-        prankTextEl.textContent = 'STEAL SWEETS!';
+        setText(prankIconEl, '🍬');
+        setText(prankTextEl, 'STEAL SWEETS!');
       } else if (nearTv) {
         btnPrank.classList.remove('hidden-prank', 'sweets-mode');
         btnPrank.classList.add('tv-mode');
-        prankIconEl.textContent = '📺';
-        prankTextEl.textContent = 'PLAY TV';
+        setText(prankIconEl, '📺');
+        setText(prankTextEl, 'PLAY TV');
       } else if (false) { // v2.7.69: door has no pink button, walking in crosses
       } else if (nearPet) {
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
-        prankIconEl.textContent = nearPet.icon;
-        prankTextEl.textContent = nearPet.text;
+        setText(prankIconEl, nearPet.icon);
+        setText(prankTextEl, nearPet.text);
       } else if (nearP && (!nearAdult ||
           Math.hypot(nearP.x - player.x, nearP.y - player.y) <= nearAdult.dist)) {
         // v2.0.38: nearer of prank prop / adult owns the button
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
-        prankIconEl.textContent = nearP.icon;
-        prankTextEl.textContent = nearP.id === 'tree_lights'
+        setText(prankIconEl, nearP.icon);
+        setText(prankTextEl, nearP.id === 'tree_lights'
           ? (nearP.state === 'messed' ? 'TURN ON' : 'TURN OFF')
-          : nearP.btnLabel;
+          : nearP.btnLabel);
       } else if (nearAdult && nearAdult.npc.id === 'babci' && eggsInBasket() >= 20 &&
           !(nearAdult.window && nearAdult.mode === 'boo')) {
         // v2.7.61: the egg hand-over says so, plainly — this is
@@ -3660,16 +3721,16 @@
         // and the round BOO! button is the only scare button.
         // Contact alone delivers the eggs (tryDeliverEggs).
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
-        prankIconEl.textContent = '🥚';
-        prankTextEl.textContent = 'GIVE EGGS TO BABCI! €3';
+        setText(prankIconEl, '🥚');
+        setText(prankTextEl, 'GIVE EGGS TO BABCI! €3');
       } else if (nearAdult && !(nearAdult.window && nearAdult.mode === 'boo')) {
         // v2.0.38: by an indoor adult, like by the girls / Remek.
         // v2.7.65: not in the BOO window — TALK TO BABCI/CIOCI then
         // would just be the pink BOO in disguise (the tap scares),
         // and the round BOO! button is the only scare button.
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
-        prankIconEl.textContent = '💬';
-        prankTextEl.textContent = 'TALK TO ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '!';
+        setText(prankIconEl, '💬');
+        setText(prankTextEl, 'TALK TO ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '!');
       } else {
         btnPrank.classList.add('hidden-prank');
         btnPrank.classList.remove('sweets-mode', 'tv-mode');
@@ -3686,10 +3747,10 @@
       btnTiptoe.classList.toggle('hidden', yard.active);
       if (!yard.active) {
         btnTiptoe.classList.toggle('active', player.tiptoeToggle);
-        btnTiptoe.setAttribute('aria-pressed', String(player.tiptoeToggle));
-        if (tiptoeEmojiEl) tiptoeEmojiEl.textContent = '👣';
-        if (tiptoeLabelEl) tiptoeLabelEl.textContent = 'TIPTOE';
-        tiptoeSubEl.textContent = player.tiptoeToggle ? 'ON' : 'OFF';
+        setAttr(btnTiptoe, 'aria-pressed', String(player.tiptoeToggle));
+        if (tiptoeEmojiEl) setText(tiptoeEmojiEl, '👣');
+        if (tiptoeLabelEl) setText(tiptoeLabelEl, 'TIPTOE');
+        setText(tiptoeSubEl, player.tiptoeToggle ? 'ON' : 'OFF');
       }
     }
 
@@ -3706,41 +3767,41 @@
       btnHide.disabled = noSnow || playerDown;
       btnHide.classList.toggle('locked', noSnow || playerDown);
       btnHide.classList.toggle('active', snow.holding);
-      btnHide.setAttribute('aria-pressed', String(snow.holding));
-      btnHide.setAttribute('aria-label', snow.holding ? 'Throw snowball'
+      setAttr(btnHide, 'aria-pressed', String(snow.holding));
+      setAttr(btnHide, 'aria-label', snow.holding ? 'Throw snowball'
         : noSnow ? (snow.onGravel && !snow.onIce ? 'Snowball — no snow on the gravel road' : 'Snowball — no snow on the ice')
         : 'Scoop a snowball');
-      hideEmojiEl.textContent = playerDown ? '💫' : noSnow ? (snow.onGravel && !snow.onIce ? '🛣️' : '⛸️') : '❄️';
-      hideLabelEl.textContent = playerDown ? 'OUCH!' : snow.holding ? 'THROW!' : 'SNOWBALL';
-      hideSubEl.textContent = playerDown ? 'GET UP…' : snow.holding ? 'TAP!' : noSnow ? 'NO SNOW' : 'SCOOP';
+      setText(hideEmojiEl, playerDown ? '💫' : noSnow ? (snow.onGravel && !snow.onIce ? '🛣️' : '⛸️') : '❄️');
+      setText(hideLabelEl, playerDown ? 'OUCH!' : snow.holding ? 'THROW!' : 'SNOWBALL');
+      setText(hideSubEl, playerDown ? 'GET UP…' : snow.holding ? 'TAP!' : noSnow ? 'NO SNOW' : 'SCOOP');
     } else {
       btnHide.classList.remove('snowball-mode');
-      btnHide.setAttribute('aria-label', 'Hide behind cover');
+      setAttr(btnHide, 'aria-label', 'Hide behind cover');
       const hideStatus = getHideStatus();
       btnHide.disabled = !hideStatus.canAct;
       btnHide.classList.toggle('locked', !hideStatus.canAct);
       btnHide.classList.toggle('active', hideStatus.canAct);
-      btnHide.setAttribute('aria-pressed', String(hideStatus.mode === 'exit'));
+      setAttr(btnHide, 'aria-pressed', String(hideStatus.mode === 'exit'));
       if (hideStatus.mode === 'exit') {
-        hideEmojiEl.textContent = '👀';
-        hideLabelEl.textContent = 'PEEKING';
-        hideSubEl.textContent = 'TAP EXIT';
+        setText(hideEmojiEl, '👀');
+        setText(hideLabelEl, 'PEEKING');
+        setText(hideSubEl, 'TAP EXIT');
       } else if (hideStatus.mode === 'bounce_off') { // v2.0.59
-        hideEmojiEl.textContent = '🛋️';
-        hideLabelEl.textContent = 'JUMP OFF';
-        hideSubEl.textContent = 'TAP';
+        setText(hideEmojiEl, '🛋️');
+        setText(hideLabelEl, 'JUMP OFF');
+        setText(hideSubEl, 'TAP');
       } else if (hideStatus.mode === 'can_hide' && hideStatus.cover) {
-        hideEmojiEl.textContent = hideStatus.cover.icon;
-        hideLabelEl.textContent = 'HIDE!';
-        hideSubEl.textContent = 'COVER';
+        setText(hideEmojiEl, hideStatus.cover.icon);
+        setText(hideLabelEl, 'HIDE!');
+        setText(hideSubEl, 'COVER');
       } else if (hideStatus.mode === 'seen') {
-        hideEmojiEl.textContent = '👀';
-        hideLabelEl.textContent = 'SEEN!';
-        hideSubEl.textContent = "CAN'T HIDE";
+        setText(hideEmojiEl, '👀');
+        setText(hideLabelEl, 'SEEN!');
+        setText(hideSubEl, "CAN'T HIDE");
       } else {
-        hideEmojiEl.textContent = '🛋️';
-        hideLabelEl.textContent = 'HIDE';
-        hideSubEl.textContent = 'NO COVER';
+        setText(hideEmojiEl, '🛋️');
+        setText(hideLabelEl, 'HIDE');
+        setText(hideSubEl, 'NO COVER');
       }
     }
   }
@@ -3951,6 +4012,7 @@
     if (gameState === 'paused' || miniGameActive) return;
     if (adminPromptKind) return; // v2.7.49 Kamil is asking — world holds its breath
     if (leaderboardOpen || shopOpen) return; // v2.7.51 board / v2.7.66 shop — timer and world wait
+    updateDoorGuard(); // v2.7.90: release/away-push re-arms the front door
     if (alienTown.active && gameState === 'playing') {
       const dir = getHeldDirection();
       alienTown.update(dt, {
@@ -4015,9 +4077,9 @@
     if (yard.active && gameState === 'playing') {
       yard.update(dt, getHeldDirection());
       btnPounce.classList.toggle('ready', !!yard.hasSword);
-      if (pounceEmojiEl) pounceEmojiEl.textContent = '⚔️';
-      pounceLabelEl.textContent = yard.hasSword ? 'SLASH!' : 'NO SWORD';
-      pounceSubEl.textContent = yard.hasSword ? 'SWORD' : 'FIND SWORD';
+      setText(pounceEmojiEl, '⚔️');
+      setText(pounceLabelEl, yard.hasSword ? 'SLASH!' : 'NO SWORD');
+      setText(pounceSubEl, yard.hasSword ? 'SWORD' : 'FIND SWORD');
       updateHudUI();
       return;
     }
@@ -4155,7 +4217,8 @@
     // in spawns at y=104, trigger is y<80, so it never bounces
     // straight back out.
     if (gameState === 'playing' && !yard.active && !player.hidingCoverId &&
-        !player.bounceCoverId && player.y < HOUSE_DOOR.y + 28 &&
+        !player.bounceCoverId && doorGuard !== 'house' &&
+        player.y < HOUSE_DOOR.y + 28 &&
         Math.abs(player.x - HOUSE_DOOR.x) < 36) {
       enterYard();
       updateHudUI();
@@ -4736,6 +4799,45 @@
     padTop: 92, padBottom: 160, padLeft: 145, padRight: 252,
     baseZoom: 1, userZoom: 1, uiScale: 1, // v2.7.57 fixed proportions
   };
+  // v2.7.89 adaptive resolution: a strong phone (S25) never
+  // notices this; a weaker GPU (Pixel 10 Tensor, thermal
+  // throttling after a few minutes — "w pewnym momencie
+  // zaczęła mulić") steps the canvas backing store down
+  // 2 -> 1.6 -> 1.3 -> 1.15 and drops the glass backdrop blur,
+  // trading a little sharpness for a steady frame rate. It
+  // steps back up only after a long fast stretch, so it never
+  // oscillates. Fill-rate is the one cost culling cannot cut.
+  const perfState = {
+    dprCap: 2, emaMs: 16.7, winSum: 0, winN: 0,
+    slowWins: 0, fastWins: 0, lastChange: 0, changes: 0,
+  };
+  const DPR_STEPS = [2, 1.6, 1.3, 1.15];
+  function perfTick(rawMs) {
+    if (!(rawMs > 0) || rawMs > 250) return; // tab switch / hitch: ignore
+    perfState.emaMs = perfState.emaMs * 0.96 + rawMs * 0.04;
+    if (gameState !== 'playing') return;
+    perfState.winSum += rawMs; perfState.winN++;
+    // window = 90 frames or 3 s, whichever first: at 8 fps a
+    // frame-count window alone would take 12 s to react
+    if (perfState.winN < 90 && perfState.winSum < 3000) return;
+    const avg = perfState.winSum / perfState.winN;
+    perfState.winSum = 0; perfState.winN = 0;
+    perfState.slowWins = avg > 21 ? perfState.slowWins + 1 : 0;
+    perfState.fastWins = avg < 18.2 ? perfState.fastWins + 1 : 0;
+    const now = performance.now();
+    if (now - perfState.lastChange < 4000) return;
+    const idx = DPR_STEPS.indexOf(perfState.dprCap);
+    let next = null;
+    if (perfState.slowWins >= 2 && idx < DPR_STEPS.length - 1) next = DPR_STEPS[idx + 1];
+    else if (perfState.fastWins >= 8 && idx > 0) next = DPR_STEPS[idx - 1];
+    if (next == null) return;
+    perfState.dprCap = next;
+    perfState.lastChange = now;
+    perfState.changes++;
+    perfState.slowWins = 0; perfState.fastWins = 0;
+    document.body.classList.toggle('perf-mode', next < 2);
+    resizeCanvas();
+  }
   let safeProbe = null;
   function safeAreaInsets() {
     if (!safeProbe) {
@@ -4753,7 +4855,7 @@
   }
 
   function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, perfState.dprCap);
     const w = window.innerWidth;
     const h = window.innerHeight;
     canvas.width = Math.floor(w * dpr);
@@ -5968,13 +6070,17 @@
   // v2.0.45 autosave: every 1.2 s in play/pause (mini-games too,
   // update() early-returns there), and whenever the page is hidden
   // or closed — closing the game never loses the exact state.
-  setInterval(() => { if (gameState === 'playing' || gameState === 'paused') saveRun(); }, 1200);
+  // v2.7.89: 2.5 s, not 1.2 s — serialising the whole world +
+  // a synchronous localStorage write is a main-thread hitch;
+  // hiding/closing the page still saves instantly below.
+  setInterval(() => { if (gameState === 'playing' || gameState === 'paused') saveRun(); }, 2500);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
   global.addEventListener('pagehide', () => saveRun());
   global.addEventListener('beforeunload', () => saveRun());
 
   let lastTs = performance.now();
   function frame(ts) {
+    perfTick(ts - lastTs);
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     update(dt);
@@ -5993,6 +6099,11 @@
   // Clean QA & Audit Hook
   global.__NATHANIEL_DEBUG__ = {
     yard: () => yard,
+    getPerfState: () => ({ dprCap: perfState.dprCap, dpr: view.dpr,
+      emaMs: Number(perfState.emaMs.toFixed(2)), changes: perfState.changes,
+      slowWins: perfState.slowWins, fastWins: perfState.fastWins, winN: perfState.winN,
+      perfMode: document.body.classList.contains('perf-mode'),
+      canvas: [canvas.width, canvas.height] }), // v2.7.89 QA
     alien: () => alienTown, // v2.7.49 QA
     pets: () => housePets,
     enterYardNow: () => { player.x = HOUSE_DOOR.x; player.y = HOUSE_DOOR.y + 10; return enterYard(); },
@@ -6212,6 +6323,7 @@
         pounce: r(btnPounce), hide: r(btnHide), tiptoe: r(btnTiptoe),
         alienFire: r(btnAlienFire),
         active: joy.active, dx: Number(joy.dx.toFixed(2)), dy: Number(joy.dy.toFixed(2)),
+        doorGuard, yardActive: yard.active, // v2.7.90 QA door crossing
         origin: { x: Math.round(joy.originX), y: Math.round(joy.originY) },
         home: { x: Math.round(joyHomeX), y: Math.round(joyHomeY) },
         radius: Math.round(joyRadius),

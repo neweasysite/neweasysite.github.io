@@ -1518,16 +1518,17 @@
     ctx.strokeStyle = isAlert ? '#d9383a' : isEuro ? '#e09600' : '#2a3d33';
     ctx.lineWidth = isAlert || isEuro ? 2.6 : 2;
 
-    ctx.shadowColor = 'rgba(0,0,0,0.35)';
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 3;
+    // v2.7.89: painted shadow instead of shadowBlur (mobile GPU)
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.roundRect(bx, by + 3, bw, bh, 12);
+    ctx.fill();
+    ctx.fillStyle = isAlert ? '#fff1d6' : isEuro ? '#fffbe6' : '#ffffff';
 
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, bh, 12);
     ctx.fill();
     ctx.stroke();
-
-    ctx.shadowColor = 'transparent';
     ctx.beginPath();
     x = Math.max(bx + 14, Math.min(bx + bw - 14, x));
     ctx.moveTo(x - 6, by + bh - 1);

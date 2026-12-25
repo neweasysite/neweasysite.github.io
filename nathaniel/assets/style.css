@@ -2669,3 +2669,13 @@ body.fs-mode #touch-controls {
    scales more gently and always fits whole — portrait phones
    (scale 1) are untouched, top HUD included. */
 .shop-card { zoom: min(var(--card-scale), 1.05); }
+
+/* v2.7.89 perf-mode (adaptive resolution stepped down on a
+   weaker GPU): glass backdrop blur over a full-screen animated
+   canvas is one of the most expensive effects on mobile GPUs.
+   The pill/button backgrounds stay translucent-dark and fully
+   readable without it. Strong phones never enter this mode. */
+body.perf-mode * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
