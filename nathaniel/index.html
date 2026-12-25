@@ -14,16 +14,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcf4a' stroke='%239e5d00' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='34' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%234d2c00'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
-  <link rel="preload" as="image" href="assets/poster.jpg?v=2.7.64" fetchpriority="high" />
-  <link rel="stylesheet" href="assets/style.css?v=2.7.64" />
+  <link rel="preload" as="image" href="assets/poster.jpg?v=2.7.88" fetchpriority="high" />
+  <link rel="stylesheet" href="assets/style.css?v=2.7.88" />
   <style>
     /* v2.0.31 critical preloader paint: correct first frame even
        before style.css arrives (full rules live in style.css) */
     #preloader { position: fixed; inset: 0; z-index: 200; background: #0a1f18; overflow: hidden; }
     .pre-poster-bg { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(28px) brightness(0.55); }
     .pre-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-    .pre-load-box { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(80vw, 380px); text-align: center; }
-    .pre-start-btn { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 2; }
+    .pre-load-box { position: absolute; left: 50%; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px); transform: translateX(-50%); width: min(80vw, 380px); text-align: center; }
+    .pre-start-btn { position: absolute; left: 50%; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px); transform: translateX(-50%); z-index: 2; }
     .pre-start-btn[hidden] { display: none !important; }
   </style>
 </head>
@@ -38,8 +38,8 @@
          the page is actually visible, so a background preload can
          never burn through it unseen. -->
     <div id="preloader" role="dialog" aria-modal="true" aria-label="Loading" data-phase="bar">
-      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.7.64" alt="" aria-hidden="true" />
-      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.7.64" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
+      <img class="pre-poster-bg" src="assets/poster.jpg?v=2.7.88" alt="" aria-hidden="true" />
+      <img id="pre-poster" class="pre-poster" src="assets/poster.jpg?v=2.7.88" alt="Nathaniel the Stalker — Christmas Euro Hunt" fetchpriority="high" />
       <div class="pre-load-box" id="pre-load-box">
         <div class="pre-bar"><div class="pre-fill" id="pre-fill"></div></div>
         <div class="pre-pct" id="pre-pct">Loading… 0%</div>
@@ -170,10 +170,10 @@
           <span class="timer-icon" aria-hidden="true">⏱</span>
           <span id="timer-text">5:00</span>
         </div>
-        <div class="pill stealth-pill visible" id="stealth-pill">
-          <span id="stealth-icon" aria-hidden="true">👀</span>
-          <span id="stealth-text">IN THE OPEN</span>
-        </div>
+        <!-- v2.7.86: the stealth status pill (IN THE OPEN / TIPTOE /
+             HIDING…) is gone — you can see whether Nathaniel is
+             sneaking, and the pill only got covered by the egg
+             basket in the corner. -->
       </div>
 
       <div class="hud-right">
@@ -336,32 +336,54 @@
       </div>
     </section>
 
-    <!-- v2.7.58: OPTIONS — camera zoom on top of the fixed
-         proportions. 100% is what 120% was in v2.7.57 (the size
-         that felt right), the range runs 60% (see much more) to
-         140% (big characters), presets every 20. Saved in
-         browser storage, applied live to house, yard and the
-         alien town; pinch with two fingers on the game zooms
-         too. Opened from the main menu gear and from pause. -->
+    <!-- v2.7.58 OPTIONS camera zoom + v2.7.81 music volume.
+         Zoom 100% is what 120% was in v2.7.57, range 60-140%.
+         Music 100% is exactly the level the game already had
+         (the good base level): 0% silences only the music,
+         up to 200% makes it louder. Both saved in browser
+         storage and applied live; opened from the main menu
+         gear and from pause. -->
     <section id="options-screen" class="overlay options-screen hidden" role="dialog" aria-modal="true" aria-labelledby="options-title">
       <div class="card options-card">
         <div class="festive-ribbon">⚙️ OPTIONS</div>
-        <h2 class="modal-title" id="options-title">🔍 Camera Zoom</h2>
-        <div class="zoom-row">
-          <button id="btn-zoom-out" class="zoom-step-btn" type="button" aria-label="Zoom out">−</button>
-          <input id="zoom-slider" class="zoom-slider" type="range" min="60" max="140" step="1" value="100"
-                 aria-label="Camera zoom percent" />
-          <button id="btn-zoom-in" class="zoom-step-btn" type="button" aria-label="Zoom in">+</button>
+        <h2 class="modal-title options-title" id="options-title">⚙️ Options</h2>
+        <div class="options-grid">
+          <div class="options-section">
+            <h3 class="options-section-title">🔍 Camera Zoom</h3>
+            <div class="zoom-row">
+              <button id="btn-zoom-out" class="zoom-step-btn" type="button" aria-label="Zoom out">−</button>
+              <input id="zoom-slider" class="zoom-slider" type="range" min="60" max="140" step="1" value="100"
+                     aria-label="Camera zoom percent" />
+              <button id="btn-zoom-in" class="zoom-step-btn" type="button" aria-label="Zoom in">+</button>
+            </div>
+            <div class="zoom-value" id="zoom-value">100%</div>
+            <div class="zoom-presets" role="group" aria-label="Zoom presets">
+              <button type="button" class="zoom-preset-btn" data-zoom="60">60%<span>see most</span></button>
+              <button type="button" class="zoom-preset-btn" data-zoom="80">80%<span>see more</span></button>
+              <button type="button" class="zoom-preset-btn" data-zoom="100">100%<span>normal</span></button>
+              <button type="button" class="zoom-preset-btn" data-zoom="120">120%<span>bigger</span></button>
+              <button type="button" class="zoom-preset-btn" data-zoom="140">140%<span>biggest</span></button>
+            </div>
+          </div>
+          <div class="options-section">
+            <h3 class="options-section-title">🎵 Music Volume</h3>
+            <div class="zoom-row">
+              <button id="btn-music-down" class="zoom-step-btn" type="button" aria-label="Music quieter">−</button>
+              <input id="music-slider" class="zoom-slider music-slider" type="range" min="0" max="200" step="1" value="100"
+                     aria-label="Music volume percent" />
+              <button id="btn-music-up" class="zoom-step-btn" type="button" aria-label="Music louder">+</button>
+            </div>
+            <div class="zoom-value" id="music-value">100%</div>
+            <div class="zoom-presets" role="group" aria-label="Music volume presets">
+              <button type="button" class="zoom-preset-btn music-preset-btn" data-music="0">0%<span>🔇 off</span></button>
+              <button type="button" class="zoom-preset-btn music-preset-btn" data-music="50">50%<span>quiet</span></button>
+              <button type="button" class="zoom-preset-btn music-preset-btn" data-music="100">100%<span>normal</span></button>
+              <button type="button" class="zoom-preset-btn music-preset-btn" data-music="150">150%<span>loud</span></button>
+              <button type="button" class="zoom-preset-btn music-preset-btn" data-music="200">200%<span>max</span></button>
+            </div>
+          </div>
         </div>
-        <div class="zoom-value" id="zoom-value">100%</div>
-        <div class="zoom-presets" role="group" aria-label="Zoom presets">
-          <button type="button" class="zoom-preset-btn" data-zoom="60">60%<span>see most</span></button>
-          <button type="button" class="zoom-preset-btn" data-zoom="80">80%<span>see more</span></button>
-          <button type="button" class="zoom-preset-btn" data-zoom="100">100%<span>normal</span></button>
-          <button type="button" class="zoom-preset-btn" data-zoom="120">120%<span>bigger</span></button>
-          <button type="button" class="zoom-preset-btn" data-zoom="140">140%<span>biggest</span></button>
-        </div>
-        <p class="admin-note">Zoom is saved automatically. In the game, pinch with two fingers 🤏 to zoom in and out. On a keyboard use <strong>−</strong> / <strong>+</strong>, with a mouse the scroll wheel.</p>
+        <p class="admin-note">Settings are saved automatically. Music 100% is the normal level — 0% turns only the music off, voices stay. Pinch with two fingers 🤏 to zoom in the game.</p>
         <button id="btn-options-back" class="primary-btn options-back" type="button">BACK ▶</button>
       </div>
     </section>
@@ -375,7 +397,7 @@
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="fs-icon-expand" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fs-icon-compress hidden" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="card start-card">
-        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.7.64 🇮🇪</div>
+        <div class="festive-ribbon">🎄 CHRISTMAS EURO HUNT • v2.7.88 🇮🇪</div>
         <h1 class="game-title">
           <span class="title-top">NATHANIEL</span>
           <span class="title-sub">the Stalker</span>
@@ -427,7 +449,7 @@
         <p class="best-line pause-progress" id="pause-progress"></p>
         <div class="modal-actions">
           <button id="btn-resume" class="primary-btn" type="button">RESUME ▶</button>
-          <button id="btn-options-pause" class="secondary-btn" type="button">⚙️ OPTIONS • 🔍 ZOOM <span id="pause-zoom-value">100%</span></button>
+          <button id="btn-options-pause" class="secondary-btn" type="button">⚙️ OPTIONS • 🔍 <span id="pause-zoom-value">100%</span> • 🎵 <span id="pause-music-value">100%</span></button>
           <button id="btn-fullscreen-pause" class="secondary-btn" type="button">⛶ FULLSCREEN</button>
           <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART ROUND ↻</button>
           <button id="btn-menu-pause" class="ghost-btn" type="button">MAIN MENU 🏠</button>
@@ -486,6 +508,25 @@
         <p class="credits-name"><a href="https://easy-site.pl" target="_blank" rel="noopener">Easy-Site.pl</a></p>
         <p class="credits-contact">feel free to contact us:<br /><a href="mailto:kontakt@easy-site.pl">kontakt@easy-site.pl</a></p>
         <button id="btn-credits-gotit" class="primary-btn" type="button">Got it 👍</button>
+      </div>
+    </section>
+
+    <!-- v2.7.66: Jadzia Shop (Pani Jadzia's Polish village shop,
+         renamed v2.7.80) — goods window. Sugar €2 only after
+         the candy machine is found in the barn; greyed goods
+         stay tappable so she can say why. v2.7.82: a used-up
+         sugar bag returns with a delivery 30 minutes later,
+         counted down live on the sugar button. v2.7.83: those
+         30 minutes run from the moment selling ends (30th
+         floss, sugar gone), not from buying the bag. -->
+    <section id="shop-screen" class="overlay shop-screen hidden" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+      <div class="card shop-card">
+        <div class="festive-ribbon">🛍️ JADZIA SHOP 🛍️</div>
+        <h2 class="modal-title" id="shop-title">Pani Jadzia's Shop</h2>
+        <p class="shop-msg" id="shop-msg">Hello, Nathaniel! Welcome to my shop! 🛍️</p>
+        <p class="shop-euros" id="shop-euros">💶 You have €0</p>
+        <div class="shop-goods" id="shop-goods"></div>
+        <button id="btn-shop-close" class="primary-btn shop-close" type="button">BACK TO THE VILLAGE ▶</button>
       </div>
     </section>
 
@@ -582,14 +623,15 @@
     </section>
   </div>
 
-  <script src="assets/js/audio.js?v=2.7.64"></script>
-  <script src="assets/js/map.js?v=2.7.64"></script>
-  <script src="assets/js/characters.js?v=2.7.64"></script>
-  <script src="assets/js/minigames.js?v=2.7.64"></script>
-  <script src="assets/js/animals.js?v=2.7.64"></script>
-  <script src="assets/js/yard.js?v=2.7.64"></script>
-  <script src="assets/js/pets.js?v=2.7.64"></script>
-  <script src="assets/js/alien.js?v=2.7.64"></script>
-  <script src="assets/js/game.js?v=2.7.64"></script>
+  <script src="assets/js/audio.js?v=2.7.88"></script>
+  <script src="assets/js/map.js?v=2.7.88"></script>
+  <script src="assets/js/characters.js?v=2.7.88"></script>
+  <script src="assets/js/minigames.js?v=2.7.88"></script>
+  <script src="assets/js/animals.js?v=2.7.88"></script>
+  <script src="assets/js/village.js?v=2.7.88"></script>
+  <script src="assets/js/yard.js?v=2.7.88"></script>
+  <script src="assets/js/pets.js?v=2.7.88"></script>
+  <script src="assets/js/alien.js?v=2.7.88"></script>
+  <script src="assets/js/game.js?v=2.7.88"></script>
 </body>
 </html>

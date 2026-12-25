@@ -172,6 +172,13 @@
     { x: 1140, y: 700, r: 230, color: '255, 200, 110', intensity: 0.26, flicker: true },  // Lights Nook
   ];
 
+  // v2.7.66: north-wall window x positions (52 wide each).
+  // 415/700/820/940 = the yard facade windows shifted by the
+  // door offset (730 outside -> 600 inside); the rest continue
+  // the same 120 rhythm along the longer indoor wall.
+  const HOUSE_WINDOWS = [175, 295, 415, 700, 820, 940, 1060, 1180, 1300];
+  const FACADE_WINDOWS_INDOOR = [415, 700, 820, 940];
+
   const windowSnow = Array.from({ length: 28 }, () => ({
     x: Math.random(), y: Math.random(),
     r: 1.2 + Math.random() * 2.2,
@@ -379,12 +386,17 @@
       ctx.strokeRect(w.x, w.y, w.w, w.h);
     }
 
-    // 5. Big Snowy Winter Windows (Hallway + Kitchen!)
-    drawWinterWindow(ctx, 960, 4, 220, 34, time, dt);
-    drawWinterWindow(ctx, 330, 4, 118, 34, time, dt); // kitchen window, clear of the door
-    // v2.0.14: sidelights flanking the front door (x:600, left of centre)
-    drawWinterWindow(ctx, 476, 4, 62, 34, time, dt);
-    drawWinterWindow(ctx, 662, 4, 56, 34, time, dt);
+    // 5. v2.7.66: the north wall windows copy the FACADE layout
+    // seen from the yard, door-relative 1:1. Outside (yard.js
+    // FACADE_WINDOWS) the windows sit at x 545 / 830 / 950 / 1070
+    // (52 wide) around the door at 730 — one west of the porch,
+    // then three east of it, evenly spaced. Inside the door is at
+    // 600, exactly 130 west, so the same windows land at
+    // 415 / 700 / 820 / 940. No sidelights hugging the door any
+    // more. The 120 rhythm continues past the facade section to
+    // the longer indoor wall (kitchen windows over the counter,
+    // hallway windows east, one behind the hallway curtain).
+    for (const wx of HOUSE_WINDOWS) drawWinterWindow(ctx, wx, 4, 52, 34, time, dt);
 
     // 5b. Subtle twinkling Christmas garlands across the 4 interior doorways
     drawDoorwayGarland(ctx, 304, 492, 466, 492, time);
@@ -628,52 +640,128 @@
         ctx.fillRect(f.x + f.w - 8, f.y + 18 + idx * 46, 10, 5);
       });
     } else if (f.type === 'tree') {
+      // v2.7.77: a proper PERSPECTIVE Christmas tree, like the
+      // pines on the road to the shop (village.js drawTree) —
+      // trunk in a stand, three tapering tiers rising to a star
+      // on top — only smaller, house-sized. No more top-down
+      // concentric star-circles with the star in the middle.
+      // Footprint/hide spot unchanged (f.x..f.x+f.w, base at the
+      // bottom of the box), so hiding behind it works as before.
       const cx = f.x + f.w / 2;
-      const cy = f.y + f.h / 2;
-      const gifts = [
-        { dx: -44, dy: 28, w: 24, h: 20, c: '#d9383a', r: '#ffd24d' },
-        { dx: 24,  dy: 32, w: 26, h: 22, c: '#2e86de', r: '#ff6b6b' },
-        { dx: -38, dy: -40, w: 22, h: 20, c: '#f0932b', r: '#ffffff' },
-      ];
-      for (const g of gifts) {
-        ctx.fillStyle = g.c;
-        ctx.fillRect(cx + g.dx, cy + g.dy, g.w, g.h);
-        ctx.fillStyle = g.r;
-        ctx.fillRect(cx + g.dx + g.w / 2 - 2, cy + g.dy, 4, g.h);
-        ctx.fillRect(cx + g.dx, cy + g.dy + g.h / 2 - 2, g.w, 4);
-      }
+      const baseY = f.y + f.h - 6;          // floor line of the tree
       const lightsOff = !!global.GameMap.treeLightsOff;
-      [56, 44, 32, 20].forEach((rad, i) => {
+      // soft shadow pool under the branches
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY + 2, 46, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // trunk + stand
+      ctx.fillStyle = '#5e4028';
+      ctx.fillRect(cx - 5, baseY - 16, 10, 16);
+      ctx.fillStyle = '#8a2f2b';
+      drawRoundedRect(ctx, cx - 17, baseY - 5, 34, 8, 3);
+      ctx.fill();
+      ctx.fillStyle = '#ffd24d';
+      ctx.fillRect(cx - 17, baseY - 5, 34, 2.5);
+      // three perspective tiers, widest at the bottom (same
+      // curved-triangle language as the village pines)
+      const tiers = [
+        { w: 92, top: -58, h: 46 },
+        { w: 72, top: -84, h: 42 },
+        { w: 48, top: -106, h: 38 },
+      ];
+      tiers.forEach((tier, i) => {
+        const ty = baseY + tier.top;
         ctx.fillStyle = lightsOff
           ? (i % 2 === 0 ? '#0c361e' : '#124628')
           : (i % 2 === 0 ? '#145a32' : '#1e7a46');
         ctx.beginPath();
-        for (let a = 0; a < 12; a++) {
-          const ang = (a / 12) * Math.PI * 2 + i * 0.25;
-          const rr = a % 2 === 0 ? rad : rad * 0.8;
-          const px = cx + Math.cos(ang) * rr;
-          const py = cy + Math.sin(ang) * rr;
-          if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
+        ctx.moveTo(cx - tier.w / 2, ty + tier.h);
+        ctx.quadraticCurveTo(cx, ty - 7, cx + tier.w / 2, ty + tier.h);
+        ctx.quadraticCurveTo(cx, ty + tier.h - 11, cx - tier.w / 2, ty + tier.h);
+        ctx.fill();
+        // lighter front face so the tier reads as volume, not a
+        // flat cut-out (the dolny bok of the branches)
+        ctx.fillStyle = lightsOff ? 'rgba(255,255,255,0.05)' : 'rgba(140,255,180,0.13)';
+        ctx.beginPath();
+        ctx.moveTo(cx - tier.w * 0.36, ty + tier.h * 0.52);
+        ctx.quadraticCurveTo(cx, ty - 2, cx + tier.w * 0.36, ty + tier.h * 0.52);
+        ctx.quadraticCurveTo(cx, ty + tier.h * 0.4, cx - tier.w * 0.36, ty + tier.h * 0.52);
         ctx.fill();
       });
+      // garland swags across the tiers
+      ctx.strokeStyle = lightsOff ? '#3d4a3a' : '#ffd24d';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      for (const [gw, gy] of [[80, -34], [62, -58], [42, -80]]) {
+        ctx.beginPath();
+        ctx.moveTo(cx - gw / 2, baseY + gy);
+        ctx.quadraticCurveTo(cx, baseY + gy + 13, cx + gw / 2, baseY + gy);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      // baubles + twinkling lights hung on the tiers
       const ornCols = ['#ff4d4d', '#ffd93d', '#54a0ff', '#ff9ff3', '#ffffff'];
-      for (let i = 0; i < 10; i++) {
-        const ang = i * 0.65 + 0.3;
-        const dist = 16 + (i % 3) * 12;
-        const ox = cx + Math.cos(ang) * dist;
-        const oy = cy + Math.sin(ang) * dist;
+      const orns = [
+        [-30, -26], [-8, -20], [16, -28], [34, -22],
+        [-24, -50], [2, -44], [24, -52],
+        [-14, -72], [12, -76], [0, -92],
+      ];
+      orns.forEach(([ox, oy], i) => {
         const bright = !lightsOff && Math.sin(time * 4 + i * 1.3) > 0;
+        if (bright) {
+          ctx.fillStyle = ornCols[i % ornCols.length] + '44';
+          ctx.beginPath();
+          ctx.arc(cx + ox, baseY + oy, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.fillStyle = lightsOff ? '#2f3d34' : ornCols[i % ornCols.length];
         ctx.beginPath();
-        ctx.arc(ox, oy, lightsOff ? 3.2 : (bright ? 4.8 : 3.6), 0, Math.PI * 2);
+        ctx.arc(cx + ox, baseY + oy, lightsOff ? 3.2 : (bright ? 4.8 : 3.8), 0, Math.PI * 2);
+        ctx.fill();
+        if (!lightsOff) {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.beginPath();
+          ctx.arc(cx + ox - 1.4, baseY + oy - 1.4, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      // star on TOP, where a star belongs
+      const starY = baseY - 112;
+      if (!lightsOff) {
+        ctx.fillStyle = 'rgba(255,229,102,0.3)';
+        ctx.beginPath();
+        ctx.arc(cx, starY, 17 + Math.sin(time * 3) * 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.fillStyle = lightsOff ? '#5c5a44' : '#ffe566';
       ctx.beginPath();
-      ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
+      for (let a = 0; a < 10; a++) {
+        const ang = -Math.PI / 2 + (a / 10) * Math.PI * 2;
+        const rr = a % 2 === 0 ? 11 : 4.8;
+        const px = cx + Math.cos(ang) * rr;
+        const py = starY + Math.sin(ang) * rr;
+        if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
       ctx.fill();
+      // gifts at the foot of the tree, in front of the stand
+      const gifts = [
+        { dx: -48, dy: -20, w: 24, h: 20, c: '#d9383a', r: '#ffd24d' },
+        { dx: 26,  dy: -18, w: 26, h: 22, c: '#2e86de', r: '#ff6b6b' },
+        { dx: -34, dy: -34, w: 20, h: 17, c: '#f0932b', r: '#ffffff' },
+      ];
+      for (const g of gifts) {
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(cx + g.dx + 2, baseY + g.dy + g.h - 1, g.w, 3);
+        ctx.fillStyle = g.c;
+        ctx.fillRect(cx + g.dx, baseY + g.dy, g.w, g.h);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(cx + g.dx, baseY + g.dy, g.w, 4);
+        ctx.fillStyle = g.r;
+        ctx.fillRect(cx + g.dx + g.w / 2 - 2, baseY + g.dy, 4, g.h);
+        ctx.fillRect(cx + g.dx, baseY + g.dy + g.h / 2 - 2, g.w, 4);
+      }
     } else if (f.type === 'sofa') {
       drawRoundedRect(ctx, f.x, f.y, f.w, f.h, 14);
       ctx.fillStyle = '#1f6142';
@@ -1441,8 +1529,9 @@
   function drawExteriorDoor(ctx, time, near) {
     const cx = 600;
     ctx.save();
-    // v2.7.53: the porch behind the door first, then the door itself
-    drawHousePorch(ctx, time);
+    // v2.7.67: the porch behind the door is drawn by yard.js
+    // (_porch, the yard's own drawing cloned north of the wall);
+    // only the door itself is drawn here, over it.
     // warm porch-light glow spilling south into the foyer
     const g = ctx.createRadialGradient(cx, 42, 6, cx, 42, 105);
     g.addColorStop(0, 'rgba(255, 214, 130, 0.35)'); g.addColorStop(1, 'rgba(255, 214, 130, 0)');
@@ -1488,6 +1577,7 @@
   global.GameMap = {
     drawExteriorDoor,
     HOUSE_PORCH, // v2.7.53 QA: indoor porch copy geometry
+    HOUSE_WINDOWS, FACADE_WINDOWS_INDOOR, // v2.7.66 QA: window layout
     FRONT_DOOR, // v2.7.54 QA: unified front-door spec
     treeLightsOff: false,
     studyLampOff: false,

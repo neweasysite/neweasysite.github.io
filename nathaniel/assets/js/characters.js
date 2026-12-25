@@ -1475,7 +1475,27 @@
     ctx.restore();
   }
 
-  function drawSpeechBubble(ctx, text, x, y, style = 'normal') {
+  function drawSpeechBubble(ctx, text, x, y, style = 'normal', opts) {
+    if (!text) return false;
+    // v2.7.82: a speech bubble belongs to its speaker. The old
+    // clamp below dragged ANY bubble onto the screen, so Mr
+    // Fix-It talking on the yard popped his bubble up in the
+    // middle of the village (and yard dogs/hens, villagers and
+    // indoor adults did the same from off-screen). Now a bubble
+    // only draws while its speaker is on screen (a small edge
+    // margin keeps a half-visible speaker readable, and the
+    // clamp still tidies a bubble at the very edge). The one
+    // deliberate exception is opts.offscreen — the alien-town
+    // "Help! 🆘" rescue marker, which is a direction hint.
+    if (!(opts && opts.offscreen) && ctx.getTransform && ctx.canvas) {
+      const m0 = ctx.getTransform();
+      const s0 = Math.abs(m0.a) || 1;
+      const sx = m0.a * x + m0.c * y + m0.e;
+      const sy = m0.b * x + m0.d * y + m0.f;
+      const mg0 = 56 * s0;
+      if (sx < -mg0 || sx > ctx.canvas.width + mg0 ||
+          sy < -mg0 || sy > ctx.canvas.height + mg0) return false;
+    }
     ctx.save();
     ctx.font = '800 13.5px Nunito, sans-serif';
     const paddingX = 12;
@@ -1522,6 +1542,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5, bw - 12);
     ctx.restore();
+    return true; // v2.7.82 QA: drawn (false = speaker off-screen)
   }
 
   function renderStartPortraits() {

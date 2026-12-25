@@ -1510,7 +1510,9 @@
         if (r.state !== 'trapped') continue;
         if (Math.hypot(r.x - this.p.x, r.y - this.p.y) > 620) continue;
         if (global.Characters && global.Characters.drawSpeechBubble)
-          global.Characters.drawSpeechBubble(ctx, 'Help! 🆘', r.x, r.y - 86, 'normal');
+          // v2.7.82: the one off-screen bubble that stays — a
+          // rescue direction hint, clamped to the screen edge.
+          global.Characters.drawSpeechBubble(ctx, 'Help! 🆘', r.x, r.y - 86, 'normal', { offscreen: true });
       }
       ctx.font = '900 16px Nunito, sans-serif'; ctx.textAlign = 'center';
       for (const t2 of this.texts) {

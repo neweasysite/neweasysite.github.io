@@ -186,7 +186,18 @@
       if (this.fishBoostT > 0) this.fishBoostT -= dt;
       this.evePhase += dt * (this.eveBoostT > 0 ? 11 : 5);
       const fishMul = this.fishBoostT > 0 ? 2.6 : 1;
-      for (const f of this.fish) { f.x += f.d * f.v * fishMul * dt; if (f.x < 12) { f.x = 12; f.d = 1; } if (f.x > AQUA.w - 26) { f.x = AQUA.w - 26; f.d = -1; } f.ph += dt * 11; }
+      // v2.7.77: turn-around margin fits the WHOLE fish — body,
+      // wagging tail (drawn out to -15*s) and nose (+10*s) — so
+      // no tail ever pokes through the left or right glass when
+      // a fish turns at the end of the tank. (The old fixed
+      // 12 px margin was narrower than the biggest fish's tail.)
+      for (const f of this.fish) {
+        const m = 16 * (f.s || 1.2) + 3;
+        f.x += f.d * f.v * fishMul * dt;
+        if (f.x < m) { f.x = m; f.d = 1; }
+        if (f.x > AQUA.w - m) { f.x = AQUA.w - m; f.d = -1; }
+        f.ph += dt * 11;
+      }
       for (const b of this.airBubbles) { b.y -= b.v * dt; if (b.y < 4) { b.y = AQUA.h - 12; b.x = 20 + Math.floor(Math.random() * 4) * 10 + Math.random() * 6; } }
       for (let i = this.hearts.length - 1; i >= 0; i--) { const h = this.hearts[i]; h.life -= dt; h.y -= 26 * dt; if (h.life <= 0) this.hearts.splice(i, 1); }
       for (let i = this.bubbles.length - 1; i >= 0; i--) { const b = this.bubbles[i]; b.life -= dt; if (b.life <= 0) this.bubbles.splice(i, 1); }
@@ -284,13 +295,24 @@
     // v2.0.28: tap an animal in the house. Generous touch targets;
     // returns the animal id or null. Sky comes, Wednesday ignores,
     // Eve speeds up in her wheel, the fish dart about.
+    // v2.7.78: which animal is under the point (no side effects),
+    // so the tap handler can let a tap on Sky beat an overlapping
+    // adult ellipse. dist = finger-to-centre, for nearest-wins.
+    petAt(wx, wy) {
+      const dSky = Math.hypot(this.sky.x - wx, this.sky.y - (wy + 6));
+      if (dSky < 58) return { id: 'sky', dist: dSky };
+      const dWed = Math.hypot(this.wed.x - wx, this.wed.y - (wy + 6));
+      if (dWed < 54) return { id: 'wed', dist: dWed };
+      if (wx > CAGE.x - 18 && wx < CAGE.x + CAGE.w + 18 && wy > CAGE.y - 34 && wy < CAGE.y + CAGE.h + 18)
+        return { id: 'eve', dist: Math.hypot(CAGE.x + CAGE.w / 2 - wx, CAGE.y + CAGE.h / 2 - wy) };
+      if (wx > AQUA.x - 18 && wx < AQUA.x + AQUA.w + 18 && wy > AQUA.y - 30 && wy < AQUA.y + AQUA.h + 58)
+        return { id: 'fish', dist: Math.hypot(AQUA.x + AQUA.w / 2 - wx, AQUA.y + AQUA.h / 2 - wy) };
+      return null;
+    }
     callAt(wx, wy, player) {
       if (player) this.playerPos = { x: player.x, y: player.y };
-      let id = null;
-      if (Math.hypot(this.sky.x - wx, this.sky.y - (wy + 6)) < 58) id = 'sky';
-      else if (Math.hypot(this.wed.x - wx, this.wed.y - (wy + 6)) < 54) id = 'wed';
-      else if (wx > CAGE.x - 18 && wx < CAGE.x + CAGE.w + 18 && wy > CAGE.y - 34 && wy < CAGE.y + CAGE.h + 18) id = 'eve';
-      else if (wx > AQUA.x - 18 && wx < AQUA.x + AQUA.w + 18 && wy > AQUA.y - 30 && wy < AQUA.y + AQUA.h + 58) id = 'fish';
+      const hit = this.petAt(wx, wy);
+      const id = hit ? hit.id : null;
       if (!id) return null;
       if ((this.callCd[id] || 0) > 0) return id; // tap landed; voice on cooldown
       this.callCd[id] = 1.5;
@@ -362,7 +384,11 @@
       ctx.fillStyle = '#e8f4ff'; ctx.fillRect(A.x + 33, A.y + A.h - 13, 14, 4);
       ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.6;
       for (const b of this.airBubbles) { ctx.beginPath(); ctx.arc(A.x + b.x + Math.sin(t * 3 + b.y * 0.1) * 2.5, A.y + b.y, b.r, 0, 7); ctx.stroke(); }
-      // tropical fish with wagging tails
+      // tropical fish with wagging tails — clipped to the glass
+      // (v2.7.77 belt and braces: even a fish restored from an
+      // old save at the very edge can never draw outside)
+      ctx.save();
+      ctx.beginPath(); ctx.rect(A.x + 2, A.y + 2, A.w - 4, A.h - 4); ctx.clip();
       for (const f of this.fish) {
         ctx.save(); ctx.translate(A.x + f.x, A.y + f.y); ctx.scale(f.d * f.s, f.s);
         const wag = Math.sin(f.ph) * 4;
@@ -374,6 +400,7 @@
         ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(6, -1.5, 1, 0, 7); ctx.fill();
         ctx.restore();
       }
+      ctx.restore(); // v2.7.77 end of glass clip
       for (const b of this.bubbles) { ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y - (1.6 - b.life) * b.s * 2.4, 3.4, 0, 7); ctx.stroke(); }
       // glass frame + reflections + lid
       ctx.strokeStyle = '#e7fbff'; ctx.lineWidth = 4; ctx.strokeRect(A.x, A.y, A.w, A.h);

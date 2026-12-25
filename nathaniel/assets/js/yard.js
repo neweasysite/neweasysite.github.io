@@ -78,7 +78,14 @@
   // the west side, with a log pile, crates and a raised deck to climb on.
   // v2.0.25: the barn is BIGGER (220x256, grown west+north) with a
   // wider west door (gap y 500..566) and far more inside to smash.
-  const BARN = { x: 1262, y: 404, w: 220, h: 256 };
+  // v2.7.73: bigger again, stretched NORTH (220x336, y 324..660 —
+  // an 82 px lane stays between its roof and Kajtek's pen gate,
+  // wide enough to swing the candy cart round to the gate),
+  // with a much wider west exit (gap y 437..547, 110 px) level
+  // with the candy machine standing dead centre (1372,492) and
+  // smashables ringed around it. The coop keeps its own roof
+  // and the shared-wall passage at y 500..566.
+  const BARN = { x: 1262, y: 324, w: 220, h: 336 };
   const SHED = { x: 1300, y: 690, w: 182, h: 150 };
   // v2.0.29: chicken coop annexed to the EAST (right) side of the
   // barn — the upper farm building. There is no room for a separate
@@ -89,6 +96,100 @@
   const COOP = { x: 1482, y: 404, w: 264, h: 256 };
   const COOP_PASSAGE = { x: 1468, y: 500, w: 28, h: 66 }; // gap in the shared wall
   const WORLD_EAST = COOP.x + COOP.w + 14; // camera/tap world width incl. coop
+  // v2.7.66: THE VILLAGE west of the playground (village.js owns
+  // geometry + drawing; this module owns behaviour + save state).
+  const VIL = global.Village || null;
+  const WORLD_WEST = VIL ? VIL.WORLD_WEST : 0;
+  // Village props Nathaniel smashed with the sword stay smashed
+  // FOREVER: Mr Fix-It never goes to the village, a new round
+  // does not rebuild them, and the set lives in its own storage
+  // key as well as in the yard save (only RELOAD wipes it).
+  const VIL_DESTROYED_KEY = 'nath_village_destroyed_v1';
+  // v2.7.82: a used-up sugar bag is not gone for good any more.
+  // Jadzia Shop gets a fresh delivery 30 real minutes after the
+  // 30th floss sells (wall clock, saved with the run, so closing
+  // the game does not pause the delivery), the shop window counts
+  // it down live, and then Nathaniel buys the sugar and puts it
+  // in the machine again exactly like the first time.
+  // v2.7.83 (Castiel's rule, made explicit): the 30 minutes run
+  // from the moment selling ENDS — the 30th floss, when the
+  // sugar runs out — never from buying the bag, placing the
+  // machine or the first sale. That moment is stamped as
+  // shop.sugarSoldOutAt in _completeCandySale and the delivery
+  // time is always soldOutAt + SUGAR_RESTOCK_MS.
+  const SUGAR_RESTOCK_MS = 30 * 60 * 1000;
+  let VIL_DESTROYED = {};
+  try {
+    const rawDestroyed = global.localStorage && global.localStorage.getItem(VIL_DESTROYED_KEY);
+    if (rawDestroyed) VIL_DESTROYED = JSON.parse(rawDestroyed) || {};
+  } catch (e) { VIL_DESTROYED = {}; }
+  function vilSaveDestroyed() {
+    try {
+      if (global.localStorage) global.localStorage.setItem(VIL_DESTROYED_KEY, JSON.stringify(VIL_DESTROYED));
+    } catch (e) { /* storage full/blocked: the yard save still carries it */ }
+  }
+  // Moving village cars are solid for everyone on foot (a stopped
+  // car is a wall, never a ghost). The yard update refreshes this
+  // module-level list; free() reads it.
+  let VIL_CAR_SOLIDS = [];
+  // v2.7.75: the candy floss machine is a real object once it is
+  // unhitched (standing in the barn or placed as a stall): nobody
+  // walks through its middle any more — not Nathaniel, not Cioci,
+  // Mr Fix-It, the kids, villagers, dogs or boars. The solid is
+  // only the CORE of the little cart (34x26 against the drawn
+  // 50x42 box, handle excluded), so a body can still graze/slip
+  // past the edge, it just can never cross the centre. While
+  // Nathaniel pulls it (state 'carried') it is NOT solid: the rope
+  // physics already keeps it off his back, and its own footprint
+  // probes must not collide with itself. free() reads the live
+  // machine object through this reference, so placing, taking,
+  // crossing the village gate and loading a save all stay in sync
+  // with no refresh step to forget. Because the core lives in
+  // free(), every mover that already respects free() — player
+  // move(), steer() whiskers, Cioci/Mr Fix-It A* grids — routes
+  // around it automatically.
+  let MACHINE_REF = null;
+  const MACHINE_CORE_A = 17; // half length of the solid core (drawn 25)
+  const MACHINE_CORE_B = 13; // half width of the solid core (drawn 21)
+  function machineSolid() {
+    const m = MACHINE_REF;
+    return (m && m.state !== 'carried') ? m : null;
+  }
+  // Is a body of radius r at (x, y) inside the machine's core?
+  // Oriented box in the cart's own frame (parked it faces east or
+  // west, so this is the drawn box shrunk toward its centre).
+  function machineCoreHit(x, y, r) {
+    const m = machineSolid();
+    if (!m) return false;
+    const dx = x - m.x, dy = y - m.y;
+    if (dx > 72 || dx < -72 || dy > 72 || dy < -72) return false;
+    const a = (m.side < 0) ? Math.PI : 0;
+    const ca = Math.cos(-a), sa = Math.sin(-a);
+    const lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
+    return Math.abs(lx) < MACHINE_CORE_A + r && Math.abs(ly) < MACHINE_CORE_B + r;
+  }
+  // Push a point out of the core to the nearest face (for the one
+  // mover that walks a parametric lane: the road-verge villager).
+  function machinePushOut(x, y, r) {
+    const m = machineSolid();
+    if (!m || !machineCoreHit(x, y, r)) return null;
+    const a = (m.side < 0) ? Math.PI : 0;
+    const ca = Math.cos(-a), sa = Math.sin(-a);
+    const dx = x - m.x, dy = y - m.y;
+    let lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
+    const ex = MACHINE_CORE_A + r - Math.abs(lx);
+    const ey = MACHINE_CORE_B + r - Math.abs(ly);
+    if (ex < ey) lx = Math.sign(lx || 1) * (MACHINE_CORE_A + r);
+    else ly = Math.sign(ly || 1) * (MACHINE_CORE_B + r);
+    const cb = Math.cos(a), sb = Math.sin(a);
+    return { x: m.x + lx * cb - ly * sb, y: m.y + lx * sb + ly * cb };
+  }
+  // A* grid caches must rebuild when the machine is placed/taken/
+  // moved, or Cioci and Mr Fix-It would plan straight through it.
+  function machineSolidKey() {
+    const m = machineSolid();
+    return m ? '|M' + Math.round(m.x) + ',' + Math.round(m.y) + ',' + (m.side < 0 ? -1 : 1) : '';
+  }
   const COOP_WALLS = [
     { x: COOP.x, y: COOP.y, w: COOP.w, h: 14 },                       // north
     { x: COOP.x + COOP.w - 14, y: COOP.y, w: 14, h: COOP.h },         // east
@@ -103,10 +204,10 @@
   ];
   const EGG_BASKET = { x: 1536, y: 533 };
   const BARN_WALLS = [
-    { x: 1262, y: 404, w: 220, h: 14 },
-    { x: 1468, y: 404, w: 14, h: 96 }, { x: 1468, y: 566, w: 14, h: 94 }, // east wall, coop passage between (v2.0.29)
-    { x: 1262, y: 646, w: 220, h: 14 },
-    { x: 1262, y: 418, w: 14, h: 82 }, { x: 1262, y: 566, w: 14, h: 94 }, // west wall, door gap between
+    { x: 1262, y: 324, w: 220, h: 14 }, // north (v2.7.73 stretched up)
+    { x: 1468, y: 324, w: 14, h: 176 }, { x: 1468, y: 566, w: 14, h: 94 }, // east wall, coop passage y 500..566 between (v2.0.29)
+    { x: 1262, y: 646, w: 220, h: 14 }, // south
+    { x: 1262, y: 338, w: 14, h: 99 }, { x: 1262, y: 547, w: 14, h: 99 }, // west wall, wide door gap y 437..547 between (v2.7.73)
   ];
   const SHED_WALLS = [
     { x: 1300, y: 690, w: 182, h: 14 }, { x: 1468, y: 690, w: 14, h: 150 },
@@ -201,6 +302,16 @@
     ['Look at me sliding! ⛸️', 'nath_wheee_ice', 12],
     ['A golden star! ⭐', 'nath_golden_star', 3],
     ['Gotcha, boar!', 'nath_gotcha_boar', 4],
+    // v2.7.66: village + candy floss lines (bubble = clip text)
+    ['A candy floss machine! I can pull it like a sled! 🍭', 'nath_candy_machine', 0],
+    ['I need sugar from the village shop! 🍭', 'nath_candy_need_sugar', 8],
+    ['Sugar! Now the machine can make candy floss! 🍭', 'nath_candy_got_sugar', 0],
+    ['Candy floss! One euro! Come and get it! 🍭', 'nath_candy_placed', 6],
+    ['One euro! Thank you! 🍭', 'nath_candy_sold', 4],
+    ['All the sugar is gone! 🍭', 'nath_candy_soldout', 0],
+    ['The village! Look, Cioci, a shop! 🏘️', 'nath_village', 0],
+    ['A lollipop! Yummy! 🍭', 'nath_shop_lollipop', 4],
+    ['Look! A deer! 🦌', 'nath_deer', 10],
   ];
   const REMEK_SPOTS = [
     { x: 1400, y: 766, face: -Math.PI / 2 },      // at the deck, facing the log pile
@@ -292,9 +403,13 @@
   const FIXIT_PATROL = [
     { x: 560, y: 712 }, { x: 320, y: 838 }, { x: 700, y: 300 },
     { x: 1110, y: 300 }, { x: 1110, y: -70 }, { x: 880, y: -20 },
-    { x: 320, y: -140 }, { x: 320, y: -470 }, { x: 880, y: -20 },
-    { x: 1110, y: 300 }, { x: 1240, y: 533 }, { x: 1246, y: 765 },
-    { x: 1040, y: 742 }, { x: 700, y: 700 }, // v2.0.45: south of the raised court, clear of the girls
+    // v2.7.85: patrol points on clear ground — (320,-140) stood
+    // on the snowman (clearance 2, every leg there planned as a
+    // wedged r=2 squeeze over him) and (700,700) inside the Audi
+    // (no route at all). Both moved to open snow beside them.
+    { x: 360, y: -105 }, { x: 320, y: -470 }, { x: 880, y: -20 },
+    { x: 1110, y: 300 }, { x: 1240, y: 492 }, { x: 1246, y: 765 }, // v2.7.73 barn door moved up with the machine
+    { x: 1040, y: 742 }, { x: 860, y: 700 }, // east of the Audi, south of the court
   ];
   const RECT_SOLIDS = [
     ...BARN_WALLS, ...SHED_WALLS, ...COOP_WALLS,
@@ -310,15 +425,24 @@
   // Smashable barn/shed props (module state, reset on enter): round hay
   // bales + crates + a barrel. Solid while alive, gone once slashed.
   const PROPS = [
-    // v2.0.25: a proper demolition haul in the bigger barn...
-    { kind: 'hay', x: 1362, y: 468, r: 23, alive: true },
-    { kind: 'hay', x: 1312, y: 452, r: 23, alive: true }, // v2.0.29 moved out of the coop passage lane
-    { kind: 'hay', x: 1376, y: 612, r: 21, alive: true },
-    { kind: 'crate', x: 1438, y: 452, r: 19, alive: true },
-    { kind: 'barrel', x: 1312, y: 452, r: 16, alive: true },
-    { kind: 'crate', x: 1448, y: 614, r: 19, alive: true },
-    { kind: 'sack', x: 1424, y: 596, r: 17, alive: true },
-    { kind: 'barrel', x: 1318, y: 614, r: 16, alive: true },
+    // v2.7.83: barn props spread apart — crates no longer sit
+    // on the hay bales (NW crate was inside the NW bale, both
+    // NE crates overlapped the NE bale, SE/SW pairs touched).
+    // Every barn prop now clears its neighbours; the west
+    // pull-out lane and coop lane stay clear as before.
+    // v2.7.73: a demolition ring around the candy machine in
+    // the middle of the stretched barn — north row in the new
+    // stretch, east/south rows where they were, and the west
+    // pull-out lane (door y 437..547 to the machine) and the
+    // coop passage lane (y 500..566) kept completely clear.
+    { kind: 'hay', x: 1372, y: 378, r: 23, alive: true },    // north of the machine
+    { kind: 'hay', x: 1316, y: 404, r: 23, alive: true },    // north-west
+    { kind: 'hay', x: 1368, y: 606, r: 21, alive: true },    // south (v2.7.83 spread)
+    { kind: 'crate', x: 1454, y: 402, r: 19, alive: true },  // north-east (v2.7.83 off the hay)
+    { kind: 'barrel', x: 1292, y: 362, r: 16, alive: true }, // north-west corner
+    { kind: 'crate', x: 1452, y: 626, r: 19, alive: true },  // south-east corner (v2.7.83 spread)
+    { kind: 'sack', x: 1412, y: 584, r: 17, alive: true },   // v2.7.83 clear of crate + hay
+    { kind: 'barrel', x: 1296, y: 610, r: 16, alive: true }, // south-west corner
     // ...more in the shed (deck + floor, walk lanes kept clear)...
     { kind: 'crate', x: 1348, y: 806, r: 19, alive: true },
     { kind: 'hay', x: 1442, y: 802, r: 21, alive: true },
@@ -326,14 +450,40 @@
     { kind: 'crate', x: 1440, y: 736, r: 19, alive: true },  // up on the deck
     { kind: 'sack', x: 1388, y: 812, r: 17, alive: true },
     // ...and a demolition corner on the snow playground (v2.0.25)
-    { kind: 'crate', x: 150, y: -362, r: 19, alive: true, play: true },
+    { kind: 'crate', x: 150, y: -560, r: 19, alive: true, play: true }, // v2.7.69 moved north, out of the village entrance lane
     { kind: 'barrel', x: 472, y: -352, r: 16, alive: true, play: true },
-    { kind: 'hay', x: 315, y: -268, r: 21, alive: true, play: true },
+    { kind: 'hay', x: 315, y: -555, r: 21, alive: true, play: true }, // v2.7.69 moved north, entrance lane clear for the car
     { kind: 'crate', x: 545, y: -105, r: 19, alive: true, play: true }, // v2.7.63 moved SE, clear of the east snow wall (was overlapping it)
-    { kind: 'sack', x: 112, y: -302, r: 17, alive: true, play: true },
+    { kind: 'sack', x: 215, y: -565, r: 17, alive: true, play: true }, // v2.7.69 was ON the entrance spawn (112,-302)
     { kind: 'barrel', x: 422, y: -162, r: 16, alive: true, play: true },
+    // v2.7.72: more demolition on the playground and around the
+    // rink field (play:true = drawn in the open-world layer).
+    // Clear of the village gate lane, sled hill, forts, stalls,
+    // the rink ice and every gate/path.
+    { kind: 'barrel', x: 182, y: -502, r: 16, alive: true, play: true },
+    { kind: 'crate', x: 522, y: -472, r: 19, alive: true, play: true },
+    { kind: 'sack', x: 298, y: -94, r: 17, alive: true, play: true },
+    { kind: 'crate', x: 104, y: -104, r: 19, alive: true, play: true },
+    { kind: 'hay', x: 645, y: -402, r: 21, alive: true, play: true },
+    { kind: 'barrel', x: 642, y: -622, r: 16, alive: true, play: true },
+    { kind: 'crate', x: 1452, y: -122, r: 19, alive: true, play: true },
+    { kind: 'hay', x: 1452, y: -622, r: 21, alive: true, play: true },
+    // v2.7.79: was (640,-92) — dead centre of the 82 px corridor
+    // between the field fence and the burger stall, sealing
+    // Cioci's only way home around the rink (A* null, she wedged
+    // by the boar forest). On the playground it demolishes just
+    // as well and blocks no path.
+    { kind: 'sack', x: 470, y: -80, r: 17, alive: true, play: true },
+    // v2.7.73: more of the barn ring (appended: save-safe, the
+    // restore treats props past the saved array as alive)
+    { kind: 'crate', x: 1446, y: 356, r: 19, alive: true },  // barn NE corner (v2.7.83 spread)
+    { kind: 'hay', x: 1408, y: 430, r: 21, alive: true },    // barn east inner (v2.7.83: was under both NE crates)
+    { kind: 'crate', x: 1332, y: 350, r: 19, alive: true },  // barn north inner (v2.7.83: was inside the NW hay bale)
+    { kind: 'barrel', x: 1448, y: 452, r: 16, alive: true }, // barn east, north of coop lane
+    { kind: 'barrel', x: 1342, y: 570, r: 16, alive: true }, // barn south inner (v2.7.83 spread)
+    { kind: 'crate', x: 1332, y: 634, r: 19, alive: true },  // barn south-west inner (v2.7.83 off barrel + hay)
   ];
-  const TRAP_SPOTS = [{ x: 1312, y: 514 }, { x: 1312, y: 552 }]; // inside the barn, by the door
+  const TRAP_SPOTS = [{ x: 1298, y: 428 }, { x: 1298, y: 556 }]; // v2.7.73 inside the barn, flanking the wide door, out of the pull-out lane
   // v2.0.19: snow figures on the open snow between Shrek's pen
   // (x 740..952) and Kajtek's pen (x 1270..1482) — snowmen and snow
   // animals Nathaniel smashes apart with the sword. Solid while alive.
@@ -351,6 +501,11 @@
     { kind: 'snowcat', x: 524, y: -362, r: 16, alive: true },
     { kind: 'snowbunny', x: 92, y: -172, r: 17, alive: true },
     { kind: 'snowman', x: 332, y: -158, r: 19, scarf: '#7d3ff2', alive: true },
+    // v2.7.72: more snow figures to flatten (appended: save-safe)
+    { kind: 'snowbunny', x: 542, y: -562, r: 17, alive: true },
+    { kind: 'snowcat', x: 252, y: -468, r: 16, alive: true },
+    { kind: 'snowbear', x: 1448, y: -255, r: 20, alive: true },
+    { kind: 'snowman', x: 1450, y: -452, r: 19, scarf: '#e8762e', alive: true },
   ];
   const POOL = { x: 850, y: 405, r: 92 };
   // v2.0.25: picnic tables + benches in the middle of the yard.
@@ -362,14 +517,16 @@
   // of the squares — table west, long bench centre, nothing over
   // the court, nothing in the driveway lane to the barn (east of
   // square 10 / x>1180 stays completely clear).
+  // v2.7.84: the lowest table (952,584, closest to the girls'
+  // hopscotch court) is gone, and so is the vertical bench by
+  // the barn entrance (1204,356, 17x88) — it read as a stray
+  // plank Nathaniel was hiding behind, not a bench.
   const YARD_TABLES = [
     { x: 1062, y: 442, r: 30 },
     { x: 1158, y: 562, r: 30 },
-    { x: 952, y: 584, r: 28 },   // was 628: sat on the raised court
   ];
   const YARD_BENCHES = [
     { x: 1018, y: 592, w: 98, h: 17 }, // was 1092,648: right over squares 7-10
-    { x: 1204, y: 356, w: 17, h: 88 },
     { x: 864, y: 512, w: 88, h: 17 },  // was 880,540: nudged up with the table
   ];
   function onFurniture(x, y) {
@@ -533,10 +690,13 @@
     { x: 388, y: -446, w: 112, h: 32, rise: 14, hp: 3 }, // short, chunky, north-east
     { x: 116, y: -248, w: 22, h: 98,  rise: 16, hp: 3 }, // slim west side wall
     { x: 472, y: -268, w: 36, h: 134, rise: 12, hp: 3 }, // thick east side wall
-    { x: 252, y: -338, w: 116, h: 22, rise: 14, hp: 3 }, // low middle wall
+    { x: 268, y: -412, w: 116, h: 22, rise: 14, hp: 3 }, // low middle wall (v2.7.70: clear north of the whole village road lane, incl. its y=-370 edge)
   ];
   const PLAY_PINES = [];
-  for (let py = -742; py <= -84; py += 74) PLAY_PINES.push({ x: 66 + ((py * 7) % 13), y: py });
+  for (let py = -742; py <= -84; py += 74) {
+    if (py > -390 && py < -220) continue; // v2.7.70: keep the whole village gate mouth clear (the -372 pine sat in it)
+    PLAY_PINES.push({ x: 66 + ((py * 7) % 13), y: py });
+  }
   for (let px = 120; px <= 540; px += 76) PLAY_PINES.push({ x: px, y: -756 + ((px * 3) % 11) });
   function inPlayground(x, y) { return x < 600 && y < -30 && x > 30 && y > -792; }
   const ICE_FIELD = [
@@ -630,8 +790,13 @@
     { x: FIELD.x - 8, y: FIELD.top, w: 16, h: PLAY_GAP_WEST.y0 - FIELD.top },
     { x: FIELD.x - 8, y: PLAY_GAP_WEST.y1, w: 16, h: FIELD.bottom - PLAY_GAP_WEST.y1 },
     { x: FIELD.right - 8, y: FIELD.top, w: 16, h: FIELD.bottom - FIELD.top }, // field east fence
-    // playground fences: west + north solid, south with the road gate
-    { x: 28, y: -786, w: 16, h: 756 },
+    // playground fences: west split by the OPEN village gate
+    // (v2.7.69: no pink button, no loading fade — Nathaniel just
+    // walks through the gate on the asphalt apron, smoothly,
+    // and a car can drive in the same way), north solid, south
+    // with the road gate
+    { x: 28, y: -786, w: 16, h: 414 },
+    { x: 28, y: -228, w: 16, h: 198 },
     { x: 28, y: -794, w: 580, h: 16 },
     { x: 28, y: -38, w: ROAD_GAP.x0 - 28, h: 16 },
     { x: ROAD_GAP.x1, y: -38, w: 608 - ROAD_GAP.x1, h: 16 },
@@ -655,7 +820,7 @@
   // clear of pines/pool/driveway), so Nathaniel can pick it up BEFORE walking
   // into the boars on their road — not right at the door either.
   const SWORD_HOME = { x: 560, y: 712 }; // v2.0.14: west of the Audi, still in front of the house, before the boars
-  const BARN_DOOR = { x: 1236, y: 533 }; // v2.0.25: bigger barn, door gap y 500..566
+  const BARN_DOOR = { x: 1236, y: 492 }; // v2.7.73: wide door gap y 437..547, level with the machine
   // diagonal forest road into the top-left corner: centre, along-vector (down-right), perpendicular (up-right)
   const SQ = Math.SQRT1_2;
   const RC = { x: 300, y: 300 }, RU = { x: SQ, y: SQ }, RN = { x: SQ, y: -SQ };
@@ -731,7 +896,7 @@
   })();
   const GRAVEL_DRIVE_PTS = [
     [560, 560, 580, 680, 620, 770, 700, 788],
-    [800, 786, 950, 700, 1170, 650, 1240, 545],
+    [800, 786, 950, 690, 1160, 585, 1240, 492],
   ].map((P) => {
     const pts = [];
     for (let i = 0; i <= 32; i++) {
@@ -752,6 +917,9 @@
     for (const pts of GRAVEL_DRIVE_PTS) {
       if (distToPolyline(x, y, pts) <= ROAD_HALF) return true;
     }
+    // v2.7.66: the village road is bare asphalt — no snow to scoop
+    // on it; the snowy verges and fields either side scoop fine.
+    if (VIL && x < 200 && y < -170 && y > -560 && VIL.onRoad(x, y, -3)) return true;
     return false;
   }
   // v2.0.27: ONE gravel texture for the whole road. The old speckle
@@ -811,7 +979,7 @@
   // v2.0.8: pines are solid trees, not a carpet — trunk/foliage circle blocks
   // Nathaniel and the boars alike (everyone who can enter the yard uses free()).
   const PINE_R = 15;
-  function free(x, y, r, allowPool) {
+  function free(x, y, r, allowPool, ignoreMachine) {
     // v2.0.21: the world is the yard (0..W, 0..H) plus the public field
     // north of the fence; the only way between them is the gate behind
     // the snowmen (FENCE_SOLIDS blocks every other crossing).
@@ -825,8 +993,51 @@
     // keep everyone in; the only way in/out is the barn passage)
     const inCoop = x >= BARN.x && x <= COOP.x + COOP.w - 6 - r &&
       y >= COOP.y + 8 + r && y <= COOP.y + COOP.h - 8 - r;
-    if (!inYard && !inField && !inPlay && !inCoop) return false;
+    // v2.7.73: the barn stretched north past the yard's east
+    // bound — its interior is walkable ground in its own right
+    // (the walls in RECT_SOLIDS still block everywhere but the
+    // wide west door and the coop passage)
+    const inBarn = x >= BARN.x - 24 && x <= BARN.x + BARN.w &&
+      y >= BARN.y && y <= BARN.y + BARN.h;
+    // v2.7.67: the village, its own scene west of the playground
+    // fence — road, snowy verges, fields between the houses,
+    // yards, churchyard. In/out only through the scene gate
+    // (pink button), never by walking through the fence.
+    const inVillage = !!VIL && x >= VIL.AREA.x + 16 + r && x <= 48 - r &&
+      y >= VIL.AREA.y + 16 + r && y <= VIL.AREA.y + VIL.AREA.h - 10 - r;
+    // v2.7.70: the gate corridor. inPlay starts at x>=55 and
+    // inVillage ends at x<=33 (body radius 15), so the strip
+    // between them belonged to NO region and free() refused
+    // every step into it — an invisible wall across the open
+    // gate, exactly as reported ("ściana bez przycisku"). The
+    // asphalt lane through the fence gap is walkable ground in
+    // its own right; the fence solids still block everywhere
+    // except the gap itself.
+    const inGateLane = !!VIL && x >= -90 && x <= 150 && y >= -384 && y <= -216;
+    if (!inYard && !inField && !inPlay && !inCoop && !inBarn && !inVillage && !inGateLane) return false;
+    // v2.7.75: the unhitched candy machine's core blocks everyone
+    // (its own footprint probes pass ignoreMachine — a cart never
+    // collides with itself).
+    if (!ignoreMachine && machineCoreHit(x, y, r)) return false;
     if (y < 42) for (const s of FENCE_SOLIDS) if (circRect(x, y, r, s)) return false;
+    if (VIL && x < 90 && y < -10) { // village solids, area-guarded
+      for (const s of VIL.SOLIDS) if (circRect(x, y, r, s)) return false;
+      for (const pr of VIL.PROPS) {
+        if (VIL_DESTROYED[pr.id]) continue; // smashed forever: rubble only
+        const dx = x - pr.x; if (dx > 70 || dx < -70) continue;
+        const dy = y - pr.y; if (dy > 70 || dy < -70) continue;
+        const prr = (VIL.PROP_R[pr.kind] || 18) + r;
+        if (dx * dx + dy * dy < prr * prr) return false;
+      }
+      for (const cs of VIL_CAR_SOLIDS) {
+        const dx = x - cs.x; if (dx > 80 || dx < -80) continue;
+        const dy = y - cs.y; if (dy > 80 || dy < -80) continue;
+        // oriented box: project into the car's frame
+        const ca = Math.cos(-cs.ang), sa = Math.sin(-cs.ang);
+        const lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
+        if (Math.abs(lx) < 40 + r && Math.abs(ly) < 16 + r) return false; // v2.7.67 slim core: always room to pass
+      }
+    }
     if (y < 0) { // field-only obstacles (v2.0.22 area guard: steer() probes free() a lot)
       for (const s of STALLS) if (circRect(x, y, r, s)) return false;
       for (const par of PARENTS) if (Math.hypot(x - par.x, y - par.y) < 15 + r) return false;
@@ -904,8 +1115,33 @@
     return true;
   }
   function move(o, dx, dy, r, allowPool) {
-    if (free(o.x + dx, o.y, r, allowPool)) o.x += dx;
-    if (free(o.x, o.y + dy, r, allowPool)) o.y += dy;
+    // v2.7.68: already inside a solid's margin at FULL body radius
+    // (e.g. a car braked to a stop with its bumper inside
+    // Nathaniel's circle) — always let the body walk out, in any
+    // direction, never wedge it inside the obstacle forever. The
+    // old check used r=0, so a body 44 px from a car centre (box
+    // half-length 40 + radius 15 = 55) counted as "free" yet every
+    // step at full radius was refused: total wedge in front of
+    // the car, exactly as reported.
+    if (!free(o.x, o.y, r, allowPool)) { o.x += dx; o.y += dy; return; }
+    if (free(o.x + dx, o.y + dy, r, allowPool)) { o.x += dx; o.y += dy; return; }
+    let moved = false;
+    if (dx && free(o.x + dx, o.y, r, allowPool)) { o.x += dx; moved = true; }
+    if (dy && free(o.x, o.y + dy, r, allowPool)) { o.y += dy; moved = true; }
+    if (moved) return;
+    // v2.7.68: corner slide — pushing along a face (the car's
+    // front bumper, a wall end) used to catch on the sharp
+    // oriented-box corner and stop dead. Try the same step
+    // rotated either way, smallest turn first; the destination
+    // must still be fully free, so nothing tunnels or squeezes
+    // through a gap, the body just slips around the corner.
+    const step = Math.hypot(dx, dy);
+    if (!step) return;
+    const base = Math.atan2(dy, dx);
+    for (const turn of [0.55, -0.55, 1.05, -1.05, 1.57, -1.57]) {
+      const nx = Math.cos(base + turn) * step, ny = Math.sin(base + turn) * step;
+      if (free(o.x + nx, o.y + ny, r, allowPool)) { o.x += nx; o.y += ny; return; }
+    }
   }
   function dirOf(a) {
     const c = Math.cos(a), s = Math.sin(a);
@@ -1067,7 +1303,7 @@
     const key = r + '|' + PROPS.map((p) => (p.alive ? 1 : 0)).join('') +
       SNOW_FIGURES.map((p) => (p.alive ? 1 : 0)).join('') +
       PEN_GATES.map((g) => (g.open ? 1 : 0)).join('') +
-      FORTS.map((f) => f.hp).join(''); // v2.0.23 gates / v2.0.25 forts change the walkable grid
+      FORTS.map((f) => f.hp).join('') + machineSolidKey(); // v2.0.23 gates / v2.0.25 forts / v2.7.75 machine core
     if (gridCache && gridCache.key === key) return gridCache.walk;
     const walk = new Uint8Array(GRID.cols * GRID.rows);
     for (let j = 0; j < GRID.rows; j++) for (let i = 0; i < GRID.cols; i++) {
@@ -1082,18 +1318,31 @@
   // steered blind at hand-placed waypoints everywhere else — she
   // looped forever along the ice edge, at the road gate and by the
   // barn, and never got home after saying she was cold.
-  const CIOCI_GRID = { x0: 24, y0: -772, cell: 22, cols: 67, rows: 85 };
+  // v2.7.79: cols 185 -> 212. The village extension shifted x0
+  // west but never widened the grid, so it ended at x=876 — the
+  // snowmen gate (x 1066..1154), her ONLY way around the boar
+  // road, was outside her own map. A* returned null from the
+  // playground/village, she steered straight at home and wedged
+  // on the fences by the boar forest, never getting back.
+  const CIOCI_GRID = { x0: -3540, y0: -772, cell: 24, cols: 212, rows: 79 }; // spans village + field + yard
   let ciociGridCache = null;
   function ciociWalkGrid(r) {
     const key = r + '|' + PROPS.map((p) => (p.alive ? 1 : 0)).join('') +
       SNOW_FIGURES.map((p) => (p.alive ? 1 : 0)).join('') +
       PEN_GATES.map((g) => (g.open ? 1 : 0)).join('') +
-      FORTS.map((f) => f.hp).join('');
+      FORTS.map((f) => f.hp).join('') + machineSolidKey(); // v2.7.75 machine core
     if (ciociGridCache && ciociGridCache.key === key) return ciociGridCache.walk;
     const walk = new Uint8Array(CIOCI_GRID.cols * CIOCI_GRID.rows);
     for (let j = 0; j < CIOCI_GRID.rows; j++) for (let i = 0; i < CIOCI_GRID.cols; i++) {
       walk[j * CIOCI_GRID.cols + i] =
-        ciociPassable(CIOCI_GRID.x0 + i * CIOCI_GRID.cell, CIOCI_GRID.y0 + j * CIOCI_GRID.cell, r + 5) ? 1 : 0;
+        // v2.7.79: r+2, not r+5 — the fat grid sealed the only
+        // way home: the strip between the food stalls (bottom
+        // y=-48) and the yard fence (y=6) south of the rink is
+        // 54 px, and at r+5=21 every grid row through it was
+        // blocked, so A* from the playground/village was null
+        // and she wedged on the boar-forest fence. Her feet
+        // still collide at her real radius in steer().
+        ciociPassable(CIOCI_GRID.x0 + i * CIOCI_GRID.cell, CIOCI_GRID.y0 + j * CIOCI_GRID.cell, r + 2) ? 1 : 0;
     }
     ciociGridCache = { key, walk };
     return walk;
@@ -1104,20 +1353,41 @@
   // (fixitPassable), same as Cioci.
   const FIXIT_GRID = { x0: 24, y0: -772, cell: 8, cols: 184, rows: 234 }; // fine enough for the shed gaps
   let fixitGridCache = null;
-  function fixitWalkGrid(r) {
+  // v2.7.85: how much room he has at a point, as the biggest body
+  // radius that still fits there. His sprite is ~38 px wide, so a
+  // route planned at his slim r=11 alone hugs every hay bale and
+  // reads as walking ON the obstacles. Routes now pay for tight
+  // cells and prefer the middle of the gap between obstacles;
+  // squeezing through a tight gap is only the wedged fallback.
+  function fixitClearance(x, y) {
+    for (const r of [19, 16, 13, 11, 8, 5, 2, 0])
+      if (fixitPassable(x, y, r)) return r;
+    return -1;
+  }
+  function fixitGridData(r) {
     const key = r + '|' + PROPS.map((p) => (p.alive ? 1 : 0)).join('') +
       SNOW_FIGURES.map((p) => (p.alive ? 1 : 0)).join('') +
       PEN_GATES.map((g) => (g.open ? 1 : 0)).join('') +
-      FORTS.map((f) => f.hp).join('');
-    if (fixitGridCache && fixitGridCache.key === key) return fixitGridCache.walk;
+      FORTS.map((f) => f.hp).join('') + machineSolidKey(); // v2.7.75 machine core
+    if (fixitGridCache && fixitGridCache.key === key) return fixitGridCache;
     const walk = new Uint8Array(FIXIT_GRID.cols * FIXIT_GRID.rows);
+    const cost = new Float32Array(FIXIT_GRID.cols * FIXIT_GRID.rows);
     for (let j = 0; j < FIXIT_GRID.rows; j++) for (let i = 0; i < FIXIT_GRID.cols; i++) {
       const x = FIXIT_GRID.x0 + i * FIXIT_GRID.cell, y = FIXIT_GRID.y0 + j * FIXIT_GRID.cell;
-      walk[j * FIXIT_GRID.cols + i] = fixitPassable(x, y, r + 1) ? 1 : 0;
+      const idx = j * FIXIT_GRID.cols + i;
+      if (!fixitPassable(x, y, r + 1)) continue;
+      walk[idx] = 1;
+      // v2.7.85 clearance price per cell: open ground is free,
+      // grazing an obstacle is dear, so A* centres him between
+      // obstacles and takes the wide gap over the tight one.
+      cost[idx] = fixitPassable(x, y, 19) ? 0 :
+        fixitPassable(x, y, 16) ? 0.4 :
+        fixitPassable(x, y, 13) ? 1.6 : 4.5;
     }
-    fixitGridCache = { key, walk };
-    return walk;
+    fixitGridCache = { key, walk, cost };
+    return fixitGridCache;
   }
+  function fixitWalkGrid(r) { return fixitGridData(r).walk; }
   function findCiociPath(sx, sy, tx, ty, r) {
     return findPath(sx, sy, tx, ty, r,
       { grid: CIOCI_GRID, walk: ciociWalkGrid(r), seg: ciociSegmentFree });
@@ -1125,7 +1395,14 @@
   function findPath(sx, sy, tx, ty, r, opts) {
     const G = (opts && opts.grid) || GRID;
     const segFree = (opts && opts.seg) || segmentFree;
-    if (segFree(sx, sy, tx, ty, r + 1)) return [{ x: sx, y: sy }, { x: tx, y: ty }];
+    // v2.7.85: opts.directR / opts.smoothR / opts.cost let Mr
+    // Fix-It demand real clearance on the shortcut legs and pay
+    // for tight cells, so he walks between obstacles, not over
+    // their edges. Other callers keep the old radii and no cost.
+    const directR = (opts && opts.directR != null) ? opts.directR : r + 1;
+    const smoothR = (opts && opts.smoothR != null) ? opts.smoothR : r + 3;
+    const cellCost = (opts && opts.cost) || null;
+    if (segFree(sx, sy, tx, ty, directR)) return [{ x: sx, y: sy }, { x: tx, y: ty }];
     const walk = (opts && opts.walk) || walkGrid(r), cols = G.cols, rows = G.rows;
     const nearest = (x, y) => {
       const ci = Math.max(0, Math.min(cols - 1, Math.round((x - G.x0) / G.cell)));
@@ -1185,7 +1462,8 @@
         // legs are still segment-checked before he walks them)
         if (di && dj && !(opts && opts.cornerCut) && (!walk[cj * cols + ni] || !walk[nj * cols + ci])) continue;
         const nIdx = nj * cols + ni;
-        const ng = gScore[cur] + (di && dj ? 1.414 : 1);
+        const ng = gScore[cur] + (di && dj ? 1.414 : 1) *
+          (cellCost ? 1 + cellCost[nIdx] : 1); // v2.7.85 tight cells cost more
         if (ng < gScore[nIdx]) {
           gScore[nIdx] = ng; came[nIdx] = cur;
           push(ng + Math.hypot(gi - ni, gj - nj), nIdx);
@@ -1206,7 +1484,7 @@
       // v2.0.32: cap the lookahead so a world-spanning Cioci route
       // stays cheap to plan on a phone (legs are still long).
       let j = Math.min(pts.length - 1, i + 28);
-      while (j > i + 1 && !segFree(pts[i].x, pts[i].y, pts[j].x, pts[j].y, r + 3)) j--;
+      while (j > i + 1 && !segFree(pts[i].x, pts[i].y, pts[j].x, pts[j].y, smoothR)) j--;
       smooth.push(pts[j]);
       i = j;
     }
@@ -1308,7 +1586,7 @@
       this.cam = { x: SPAWN.x, y: SPAWN.y };
       this.time = 0;
       this.onExit = null;
-      this.flakes = Array.from({ length: 55 }, () => ({ x: Math.random() * W, y: FIELD.top + Math.random() * (H - FIELD.top), v: 24 + Math.random() * 34, r: 1 + Math.random() * 2.2, ph: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 })); // v2.0.27 rare soft snowfall outdoors
+      this.flakes = Array.from({ length: 90 }, () => ({ x: WORLD_WEST + Math.random() * (WORLD_EAST - WORLD_WEST), y: FIELD.top + Math.random() * (H - FIELD.top), v: 24 + Math.random() * 34, r: 1 + Math.random() * 2.2, ph: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 })); // v2.0.27 rare soft snowfall outdoors
     }
     enter() {
       // v2.0.39: the yard is built ONCE per round and then kept
@@ -1327,6 +1605,7 @@
         this.snowballs = []; this.snowHeld = false; this.scoopT = 0;
         this.inSnowZone = false; this.snowLineArmed = false; // v2.0.59
         this.cam.x = SPAWN.x; this.cam.y = SPAWN.y;
+        this._wasVillage = false; // v2.7.69 gate crossing state
         this.say("It's snowy out here!");
         return;
       }
@@ -1464,12 +1743,14 @@
       this.speedBoostT = 0; this.warmT = 0; this.stallCd = 0; this.purchases = 0;
       this.mushrooms = []; this.mushroomActive = false; this.mushroomPicked = 0;
       this.mushroomMistakes = 0; this.mushroomCd = 0; this.mushroomWins = 0;
+      this._initVillage(); // v2.7.66 villagers, dogs, deer, cars, candy machine
       // v2.0.39: Mr Fix-It starts by the driveway, toolbox in hand
       this.fixit = { id: 'fixit', x: 1180, y: 690, ang: Math.PI, walk: 0, r: 15,
         state: 'idle', idleT: 2.5, path: null, job: null, workT: 0, clankT: 0,
         bubble: '', bubbleT: 0, lastVoice: null, tapCd: 0, tapIdx: 0,
         greeted: false, remekCd: 0, voiceCd: 0, repairs: 0, patrolI: 0,
-        progT: 0, progX: 1180, progY: 690, skip: {} };
+        progT: 0, progX: 1180, progY: 690, progLen: null, skip: {},
+        escape: false, escapeR: null, escapeTried: false, pathEndsAtDoor: false, goal: null };
       // v2.0.43: hidden Kamils — found ones stay found across
       // rounds/reopening (ids from browser storage via game.js).
       const savedKamils = new Set(this.kamilFoundIds || this.kamilSavedIds || []);
@@ -1568,6 +1849,18 @@
         mushroomCd: this.mushroomCd, mushroomWins: this.mushroomWins,
         kamilFoundIds: [...(this.kamilFoundIds || [])],
         admin: this.admin || null, // v2.7.49 game-admin invitation state
+        // v2.7.66: the whole village — machine, sugar, sales,
+        // shop, treats, villagers, dogs, deer, cars, flags and
+        // the forever-smashed props (also in their own storage).
+        village: {
+          machine: this.machine || null, candy: this.candy || null,
+          shop: this.shop || null, treats: this.treats || null,
+          villagers: this.villagers || [], vdogs: this.vdogs || [],
+          deer: this.deer || null, deer2: this.deer2 || null, cars: this.cars || [],
+          carTimer: this.carTimer || 0,
+          flags: this.villageFlags || {},
+          destroyed: { ...VIL_DESTROYED },
+        },
         snowballs: this.snowballs, snowHeld: !!this.snowHeld,
         inSnowZone: !!this.inSnowZone, snowLineArmed: !!this.snowLineArmed, // v2.0.59
         scoopT: this.scoopT, throwCd: this.throwCd,
@@ -1604,8 +1897,9 @@
       put('boarSledDeliveries', s.boarSledDeliveries);
       put('snowSlowT', s.snowSlowT); put('sledCd', s.sledCd);
       put('snowHits', s.snowHits); put('trapsReused', s.trapsReused);
-      if (Array.isArray(s.propsAlive)) PROPS.forEach((pr, i) => { pr.alive = !!s.propsAlive[i]; });
-      if (Array.isArray(s.snowAlive)) SNOW_FIGURES.forEach((sf, i) => { sf.alive = !!s.snowAlive[i]; });
+      // props/figures appended after the save was written start alive
+      if (Array.isArray(s.propsAlive)) PROPS.forEach((pr, i) => { pr.alive = i < s.propsAlive.length ? !!s.propsAlive[i] : true; });
+      if (Array.isArray(s.snowAlive)) SNOW_FIGURES.forEach((sf, i) => { sf.alive = i < s.snowAlive.length ? !!s.snowAlive[i] : true; });
       if (Array.isArray(s.forts)) FORTS.forEach((f, i) => {
         if (s.forts[i]) { f.hp = s.forts[i].hp; f.fallT = s.forts[i].fallT || 0; }
       });
@@ -1670,6 +1964,7 @@
         // His current job's apply() cannot be saved; he re-picks the
         // same broken thing on his next scan from exactly this spot.
         this.fixit = { ...s.fixit, job: null, path: null, pathGoal: null,
+          escape: false, escapeR: null, escapeTried: false, pathEndsAtDoor: false, goal: null,
           state: 'idle', idleT: Math.min(s.fixit.idleT || 0.4, 0.4) };
       }
       this.cioci = s.cioci || null;
@@ -1699,6 +1994,136 @@
       else if (this.kamilCount() >= (this.kamils || []).length && this.kamils.length)
         this.admin = { mode: 'home', x: ADMIN_HOME.x, y: ADMIN_HOME.y, bubble: '', bubbleT: 0, appearT: 0, promptDelayT: 0, promptKind: null, revealId: null };
       this._syncAdminSolid();
+      if (s.village && typeof s.village === 'object') { // v2.7.66
+        const vg = s.village;
+        if (vg.machine) { this.machine = vg.machine; MACHINE_REF = this.machine; } // v2.7.75
+        if (this.machine && this.machine.dispAng == null)
+          this.machine.dispAng = this.machine.side < 0 ? Math.PI : 0;
+        // v2.7.73: a machine a pre-2.7.73 save left in the barn
+        // re-seats dead centre of the stretched barn
+        if (this.machine && this.machine.state === 'barn') {
+          this.machine.x = BARN.x + BARN.w / 2;
+          this.machine.y = BARN.y + BARN.h / 2;
+          this.machine.side = -1; this.machine.ang = Math.PI; this.machine.dispAng = Math.PI;
+        }
+        if (vg.candy) this.candy = vg.candy;
+        if (vg.shop) this.shop = vg.shop;
+        // v2.7.82: a delivery that came due while the game was
+        // closed is already on the shelf; a pre-2.7.82 save with
+        // the sugar used up (no delivery time) restocks at once.
+        this._sugarRestockCheck();
+        if (vg.treats) this.treats = vg.treats;
+        if (Array.isArray(vg.villagers) && vg.villagers.length) this.villagers = vg.villagers;
+        if (Array.isArray(vg.vdogs) && vg.vdogs.length) this.vdogs = vg.vdogs;
+        if (vg.deer) this.deer = vg.deer;
+        if (vg.deer2) this.deer2 = vg.deer2;
+        if (Array.isArray(vg.cars)) this.cars = vg.cars;
+        if (typeof vg.carTimer === 'number') this.carTimer = vg.carTimer;
+        if (vg.flags) this.villageFlags = vg.flags;
+        if (vg.destroyed && typeof vg.destroyed === 'object') {
+          VIL_DESTROYED = { ...VIL_DESTROYED, ...vg.destroyed };
+          vilSaveDestroyed();
+        }
+        // a customer mid-errand in the save keeps walking; the
+        // kid objects themselves were restored above
+        if (this.candy && this.candy.customerId) {
+          const cust = (this.iceKids || []).concat(this.playKids || [])
+            .concat(this.villagers || [])
+            .find((k) => k.candy && k.candy.id === this.candy.customerId);
+          if (!cust) this.candy.customerId = null;
+        }
+        // v2.7.67: the village was rebuilt far bigger — anyone a
+        // pre-2.7.67 save left inside a building/fence (or with a
+        // job that no longer exists) goes back to their new home.
+        if (VIL) {
+          const freshV = {}; for (const d of VIL.VILLAGERS) freshV[d.id] = d;
+          this.villagers = (this.villagers || [])
+            .filter((v) => freshV[v.id])
+            .map((v) => {
+              const d = freshV[v.id];
+              v.job = d.job; v.home = { x: d.x, y: d.y };
+              v.name = d.name; v.coat = d.coat; v.hat = d.hat; v.skin = d.skin;
+              if (!free(v.x, v.y, 15) || v.candy) {
+                v.x = d.x; v.y = d.y; v.candy = null;
+                v.crossPhase = null; v.crossDir = 0; // v2.7.81
+                if (v.job === 'walkRoad') {
+                  // back on his verge lane at his saved s, so
+                  // the next update does not snap him there
+                  if (v.s < 900 || v.s > 2600) v.s = 1500;
+                  v.laneOff = (v.dir < 0 ? -84 : 84);
+                  const rp = VIL.roadPointAt(v.s);
+                  v.x = rp.x + Math.cos(rp.ang + Math.PI / 2) * v.laneOff;
+                  v.y = rp.y + Math.sin(rp.ang + Math.PI / 2) * v.laneOff;
+                }
+              }
+              if (v.job === 'walkRoad' && (v.s < 900 || v.s > 2600)) v.s = 1500;
+              // v2.7.81: a crossing saved mid-road resumes as a
+              // crossing; anything malformed settles to strolling
+              // (laneOff itself is derived from his spot if absent,
+              // so an old save never jumps him across the street).
+              if (v.crossPhase !== 'wait' && v.crossPhase !== 'cross') {
+                v.crossPhase = null; v.crossDir = 0;
+              }
+              return v;
+            });
+          for (const d of VIL.VILLAGERS)
+            if (!this.villagers.some((v) => v.id === d.id))
+              this.villagers.push({ ...d, home: { x: d.x, y: d.y }, tx: d.x, ty: d.y,
+                vx: 0, vy: 0, ang: Math.PI / 2, facing: Math.PI / 2, walkPhase: 0,
+                seed: 0.3, phase: 'work', phaseT: 3, routeI: 0, bubble: '', bubbleT: 0,
+                tapCd: 0, pose: 'stand', avoidSide: 0, avoidT: 0, curSp: 0, r: 15,
+                s: 1500, dir: 1, stopT: 0, candy: null,
+                laneOff: 84, crossPhase: null, crossDir: 0, crossWaitT: 0 });
+          const freshD = {}; for (const d of VIL.DOGS) freshD[d.id] = d;
+          this.vdogs = (this.vdogs || []).filter((d) => freshD[d.id]).map((d) => {
+            const f = freshD[d.id];
+            d.home = { ...f.home }; d.pal = f.pal; d.dir = d.dir || 'right';
+            // v2.7.78: a village dog saved east of the gate (it
+            // used to follow Nathaniel onto the yard) goes home —
+            // village dogs never leave the village.
+            if (!free(d.x, d.y, 13) || d.x > -112) {
+              d.x = f.x; d.y = f.y; d.tx = f.x; d.ty = f.y;
+              d.mode = 'home'; d.sniffT = 0; d.goalT = 0; d.curSp = 0;
+            }
+            return d;
+          });
+          for (const d of VIL.DOGS)
+            if (!this.vdogs.some((x) => x.id === d.id))
+              this.vdogs.push({ ...d, name: 'Village dog', vx: 0, vy: 0, ang: 0, facing: 0,
+                walkPhase: 0, seed: 0.2, tx: d.x, ty: d.y, goalT: 2, barkT: 0, barkCd: 2,
+                bubbleT: 0, curSp: 0, avoidSide: 0, avoidT: 0, r: 13, dir: 'right' });
+          for (const dr of [this.deer, this.deer2]) {
+            if (!dr) continue;
+            if (!dr.home) dr.home = { x: VIL.DEER_HOME.x, y: VIL.DEER_HOME.y };
+            if (!free(dr.x, dr.y, 16)) {
+              dr.x = dr.home.x; dr.y = dr.home.y;
+              dr.tx = dr.x; dr.ty = dr.y; dr.mode = 'graze'; dr.curSp = 0;
+            }
+          }
+          this.cars = (this.cars || []).slice(0, 1).filter((c) =>
+            c.s > 120 && c.s < VIL.ROAD_LEN - 60);
+          if (this.machine && this.machine.state === 'placed' &&
+              this.inVillage(this.machine.x, this.machine.y) &&
+              !this._machineFootprintFree(this.machine.x, this.machine.y, this.machine.ang || 0)) {
+            this.machine.x = -300; this.machine.y = -218; // safe verge by the gate road
+          }
+          // v2.7.81 BUGFIX (teleport to the village start after
+          // loading): _wasVillage used to be restored only when
+          // Nathaniel stood in the gate lane (y -392..-198). A
+          // save left deep in the village — north field, south
+          // side, by the shop — loaded with _wasVillage=false,
+          // so his first westward step in the road lane fired
+          // crossVillageGate('toVillage') and dumped him back
+          // at GATE.spawn, the start of the village. The side
+          // is simply where he stands: anywhere in the village
+          // area counts, not just the gate mouth.
+          this._wasVillage = !!(this.p && this.inVillage(this.p.x, this.p.y));
+          if (this.p && this.inVillage(this.p.x, this.p.y) && !free(this.p.x, this.p.y, 15)) {
+            this.p.x = VIL.GATE.spawn.x; this.p.y = VIL.GATE.spawn.y;
+            this.cam.x = this.p.x; this.cam.y = this.p.y;
+          }
+        }
+      }
       put('snowballs', s.snowballs);
       this.snowHeld = !!s.snowHeld;
       this.inSnowZone = !!s.inSnowZone; this.snowLineArmed = !!s.snowLineArmed; // v2.0.59
@@ -2122,6 +2547,7 @@
     takeYardSled() {
       const sl = this.yardSled;
       if (!sl || (sl.state !== 'yard' && sl.state !== 'parkedLoaded') || !this.p) return false;
+      if (this.machineAttached()) { this.say('Place the candy machine first! 🍭'); return false; } // v2.7.66 one tow at a time
       // v2.0.43: re-attaching a parked boar sled resumes the drag
       // exactly where it was left, boar still lying on top.
       const withBoar = sl.state === 'parkedLoaded';
@@ -2484,6 +2910,12 @@
     // clip itself is not replayed.
     _npcSay(ent, line, opts = {}) {
       if (!ent || !line) return false;
+      // v2.7.82: Remek, the girls and Mr Fix-It are YARD people.
+      // While Nathaniel is in the village they do not start a
+      // line at all — no bubble, no voice queued up to greet him
+      // from another scene. (Cioci has her own path: she walks
+      // to the village with him, so her lines stay legitimate.)
+      if (this.p && this.inVillage(this.p.x, this.p.y)) return false;
       const showBubble = () => {
         ent.bubble = line.bubble; ent.bubbleT = opts.bubbleT || 3.6;
         ent.lastVoice = line.voice;
@@ -2569,12 +3001,33 @@
         const sp = REMEK_SPOTS[r.spot];
         const dx = sp.x - r.x, dy = sp.y - r.y, d = Math.hypot(dx, dy);
         r.working = false;
-        if (d < 5) { r.x = sp.x; r.y = sp.y; r.state = 'work'; r.workT = 11 + Math.random() * 6; }
+        // v2.7.75: steer() with free() — Remek walks around the
+        // unhitched candy machine instead of through its middle;
+        // parked on his work spot, he works beside it. Watchdog:
+        // wedged in a pocket by the spot (machine + hay + shed
+        // wall) he works from where he stands instead of grinding
+        // against the cart forever.
+        r.progT = (r.progT || 0) + dt;
+        if (r.progX == null) { r.progX = r.x; r.progY = r.y; }
+        let remekWedged = false;
+        if (r.progT >= 2.5) {
+          remekWedged = Math.hypot(r.x - r.progX, r.y - r.progY) < 7 && d < 56;
+          r.progT = 0; r.progX = r.x; r.progY = r.y;
+        }
+        if ((d < 8 && !machineCoreHit(r.x, r.y, 14)) ||
+            (d < 48 && machineCoreHit(sp.x, sp.y, 14)) ||
+            (remekWedged && !machineCoreHit(r.x, r.y, 14))) {
+          if (d < 8 && free(sp.x, sp.y, 14)) { r.x = sp.x; r.y = sp.y; }
+          const remekPushed = machinePushOut(r.x, r.y, 14);
+          if (remekPushed) { r.x = remekPushed.x; r.y = remekPushed.y; }
+          r.curSp = 0; r.progX = null; r.state = 'work'; r.workT = 11 + Math.random() * 6;
+        }
         else if (distP > 40) { // never shoves through Nathaniel
-          r.ang = Math.atan2(dy, dx);
-          r.x += (dx / d) * 58 * dt; r.y += (dy / d) * 58 * dt;
+          steer(r, Math.atan2(dy, dx),
+            machineCoreHit(r.x, r.y, 14) ? 112 : Math.min(58, 22 + d * 1.6),
+            dt, 14, (x, y, rr) => free(x, y, rr), { turn: 3.0, accel: 520, look: 68 });
           r.walk += dt * 9;
-        } else this._facePlayer(r);
+        } else { r.curSp = 0; this._facePlayer(r); }
       } else { // work: hammering/sawing at his spot, glances at Nathaniel up close
         r.working = true;
         const sp = REMEK_SPOTS[r.spot];
@@ -2599,6 +3052,7 @@
     }
     _girlWalkTo(g, x, y, after) {
       g.tx = x; g.ty = y; g.after = after || null; g.state = 'walkTo';
+      g.progX = null; g.progT = 0; g.curSp = 0; // v2.7.75 fresh steer + watchdog
     }
     _girlsResume() {
       // back to their own game: Oliwia hops from square 1, Lena watches
@@ -2692,13 +3146,29 @@
         g.bounce = 0;
         if (g.state === 'walkTo') {
           const dx = g.tx - g.x, dy = g.ty - g.y, d = Math.hypot(dx, dy);
-          if (d < 5) {
-            g.x = g.tx; g.y = g.ty;
+          // v2.7.75: steer() with free() — she arcs around the
+          // unhitched candy machine (and every other solid) instead
+          // of walking straight through its middle. If the machine
+          // is parked on her spot she stops beside it, never inside.
+          g.progT = (g.progT || 0) + dt;
+          if (g.progX == null) { g.progX = g.x; g.progY = g.y; }
+          let girlWedged = false;
+          if (g.progT >= 2.5) {
+            girlWedged = Math.hypot(g.x - g.progX, g.y - g.progY) < 7 && d < 64;
+            g.progT = 0; g.progX = g.x; g.progY = g.y;
+          }
+          if ((d < 9 && !machineCoreHit(g.x, g.y, 12)) ||
+              (d < 46 && machineCoreHit(g.tx, g.ty, 12)) ||
+              (girlWedged && !machineCoreHit(g.x, g.y, 12))) {
+            if (d < 9 && free(g.tx, g.ty, 12)) { g.x = g.tx; g.y = g.ty; }
+            const girlPushed = machinePushOut(g.x, g.y, 12);
+            if (girlPushed) { g.x = girlPushed.x; g.y = girlPushed.y; }
+            g.curSp = 0; g.progX = null;
             const after = g.after; g.after = null;
             if (after) after(); else g.state = 'watch';
           } else {
-            g.ang = Math.atan2(dy, dx);
-            g.x += (dx / d) * 98 * dt; g.y += (dy / d) * 98 * dt;
+            steer(g, Math.atan2(dy, dx), Math.min(98, 26 + d * 2.4),
+              dt, 12, (x, y, r) => free(x, y, r), { turn: 3.2, accel: 620, look: 72 });
             g.walk += dt * 11;
           }
         } else if (g.state === 'hopPause') {
@@ -2715,9 +3185,16 @@
               this._girlWalkTo(other, st1.x, st1.y,
                 () => { other.state = 'hopPause'; other.pauseT = 0.8; other.ang = 0; });
             } else {
-              g.fromX = g.x; g.fromY = g.y;
-              const stN = hopStand(HOP_SQUARES[nextSq]); g.tx = stN.x; g.ty = stN.y; // v2.0.45 land feet-centre
-              g.hopT = 0; g.state = 'hopping'; g.pendingSq = nextSq;
+              const stN = hopStand(HOP_SQUARES[nextSq]);
+              // v2.7.75: the candy machine parked on the court
+              // blocks the square — she waits (bouncing) instead of
+              // hopping into/through it; moving it unblocks her.
+              if (machineCoreHit(stN.x, stN.y, 10)) { g.pauseT = 0.45; }
+              else {
+                g.fromX = g.x; g.fromY = g.y;
+                g.tx = stN.x; g.ty = stN.y; // v2.0.45 land feet-centre
+                g.hopT = 0; g.state = 'hopping'; g.pendingSq = nextSq;
+              }
             }
           }
         } else if (g.state === 'hopping') {
@@ -2727,6 +3204,8 @@
           g.y = g.fromY + (g.ty - g.fromY) * f;
           g.ang = Math.atan2(g.ty - g.fromY, g.tx - g.fromX);
           if (f >= 1) {
+            const pushed = machinePushOut(g.x, g.y, 12); // v2.7.75 never land inside the machine
+            if (pushed) { g.x = pushed.x; g.y = pushed.y; }
             g.sq = g.pendingSq;
             if (g.sq === HOP_SQUARES.length - 1) {
               g.dir = -1; g.pauseT = 1.1; // ten! turn around
@@ -2766,17 +3245,37 @@
       return this._npcSay(f, line, { hearingGate: true, bubbleT: opts.bubbleT || 3.8, ambient: !!opts.ambient });
     }
     // A free standing spot beside a round thing he has to repair.
-    _fixitStand(tx, ty, rad, inside) {
+    _fixitStand(tx, ty, rad, inside, bodyR) {
       // inside: barn/shed rect — he stands IN the building he is
       // rebuilding, never poking his hammer through the wall.
-      for (let k = 0; k < 16; k++) {
-        const a = (k / 16) * Math.PI * 2 + 0.4;
+      // v2.7.84: of all the free spots around the thing, prefer
+      // the one on the DOOR side of a building (and near him
+      // outdoors) instead of the first angle that fits — the old
+      // first-fit spot kept putting him in the far corner pocket
+      // behind the prop, and once the prop was solid again the
+      // pocket sealed him in (see _fixitEscapePath).
+      const f = this.fixit;
+      const door = inside === BARN ? { x: 1236, y: 492 } :
+        inside === SHED ? { x: 1246, y: 765 } : null;
+      let best = null, bestScore = Infinity;
+      for (let k = 0; k < 32; k++) {
+        const a = (k / 32) * Math.PI * 2 + 0.4;
         const x = tx + Math.cos(a) * rad, y = ty + Math.sin(a) * rad;
         if (inside && !(x > inside.x + 16 && x < inside.x + inside.w - 16 &&
             y > inside.y + 16 && y < inside.y + inside.h - 16)) continue;
-        if (fixitPassable(x, y, 11)) return { x, y }; // slim: squeezes between repaired props
+        if (!fixitPassable(x, y, bodyR || 11)) continue; // slim: squeezes between repaired props
+        // v2.7.85: a roomy stand spot beats a wedged one — he
+        // works beside the thing with air around him, not
+        // squeezed onto the neighbouring bale/crate.
+        const room = fixitPassable(x, y, 17) ? -34 :
+          fixitPassable(x, y, 14) ? -16 : 0;
+        const score = room + (door
+          ? Math.hypot(x - door.x, y - door.y) * 0.7 +
+            (f ? Math.hypot(x - f.x, y - f.y) * 0.3 : 0)
+          : (f ? Math.hypot(x - f.x, y - f.y) : 0));
+        if (score < bestScore) { bestScore = score; best = { x, y }; }
       }
-      return null;
+      return best;
     }
     // Everything currently broken, as repair jobs. The €2 rewards
     // stay once-per-round (remekPaid/hopPaid), so rebuilding can
@@ -2787,23 +3286,30 @@
         if (pr.alive) return;
         const inside = (pr.x > SHED.x && pr.x < SHED.x + SHED.w && pr.y > SHED.y && pr.y < SHED.y + SHED.h) ? SHED :
           (pr.x > BARN.x && pr.x < BARN.x + BARN.w && pr.y > BARN.y && pr.y < BARN.y + BARN.h) ? BARN : null;
+        // v2.7.84: corner props (the NW barn barrel) can end up
+        // with NO r=11 standing spot once their neighbours are
+        // rebuilt — the job then never existed and the barrel
+        // stayed smashed forever. A squeezed r=5 stand spot in
+        // the corner still counts; he escape-routes to it.
         const st = this._fixitStand(pr.x, pr.y, pr.r + 36, inside) ||
-          (inside && this._fixitStand(pr.x, pr.y, pr.r + 24, inside));
-        if (st) jobs.push({ key: 'prop' + i, kind: 'prop', x: st.x, y: st.y, tx: pr.x, ty: pr.y,
+          (inside && this._fixitStand(pr.x, pr.y, pr.r + 24, inside)) ||
+          (inside && this._fixitStand(pr.x, pr.y, pr.r + 28, inside, 5)) ||
+          (inside && this._fixitStand(pr.x, pr.y, pr.r + 20, inside, 5));
+        if (st) jobs.push({ key: 'prop' + i, kind: 'prop', x: st.x, y: st.y, tx: pr.x, ty: pr.y, tr: pr.r,
           shed: pr.x > SHED.x && pr.x < SHED.x + SHED.w && pr.y > SHED.y && pr.y < SHED.y + SHED.h,
           apply: () => { pr.alive = true; this.propsSmashed = Math.max(0, this.propsSmashed - 1); } });
       });
       SNOW_FIGURES.forEach((sf, i) => {
         if (sf.alive) return;
         const st = this._fixitStand(sf.x, sf.y, sf.r + 36);
-        if (st) jobs.push({ key: 'snow' + i, kind: 'snow', x: st.x, y: st.y, tx: sf.x, ty: sf.y,
+        if (st) jobs.push({ key: 'snow' + i, kind: 'snow', x: st.x, y: st.y, tx: sf.x, ty: sf.y, tr: sf.r,
           apply: () => { sf.alive = true; this.snowSmashed = Math.max(0, this.snowSmashed - 1); } });
       });
       FORTS.forEach((ft, i) => {
         if (ft.hp >= 3) return;
         const cx = ft.x + ft.w / 2, cy = ft.y + ft.h / 2;
         const st = this._fixitStand(cx, cy, Math.max(ft.w, ft.h) / 2 + 40);
-        if (st) jobs.push({ key: 'fort' + i, kind: 'fort', x: st.x, y: st.y, tx: cx, ty: cy,
+        if (st) jobs.push({ key: 'fort' + i, kind: 'fort', x: st.x, y: st.y, tx: cx, ty: cy, tr: Math.max(ft.w, ft.h) / 2,
           apply: () => { ft.hp = 3; ft.fallT = 0; } });
       });
       (this.laundry || []).forEach((line, li) => {
@@ -2811,7 +3317,7 @@
           if (!it.cut) return;
           const pos = laundryItemPos(line, k);
           const st = this._fixitStand(pos.x, pos.y + 58, 26) || { x: pos.x, y: pos.y + 84 };
-          jobs.push({ key: 'laundry' + li + '-' + k, kind: 'laundry', x: st.x, y: st.y, tx: pos.x, ty: pos.y,
+          jobs.push({ key: 'laundry' + li + '-' + k, kind: 'laundry', x: st.x, y: st.y, tx: pos.x, ty: pos.y, tr: 10,
             apply: () => {
               it.cut = false;
               this.laundryCut = Math.max(0, this.laundryCut - 1);
@@ -2822,31 +3328,195 @@
       });
       return jobs;
     }
-    _fixitGoTo(x, y) {
+    // v2.7.84: which farm building is a point inside, and where
+    // is its door? (barn wide west door / shed open west side)
+    _fixitBuildingAt(x, y) {
+      if (x > BARN.x && x < BARN.x + BARN.w && y > BARN.y && y < BARN.y + BARN.h)
+        return { name: 'barn', rect: BARN, door: { x: 1236, y: 492 } };
+      if (x > SHED.x && x < SHED.x + SHED.w && y > SHED.y && y < SHED.y + SHED.h)
+        return { name: 'shed', rect: SHED, door: { x: 1246, y: 765 } };
+      return null;
+    }
+    // Dense segment check (5 px samples) at an exact body radius.
+    _fixitSegDense(x1, y1, x2, y2, r) {
+      const d = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(d / 5));
+      for (let i = 1; i <= n; i++) {
+        const t = i / n;
+        if (!fixitPassable(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, r)) return false;
+      }
+      return true;
+    }
+    // Normal whole-world route at his slim r=11, validated end to
+    // end. findPath snaps start/goal to the nearest walkable grid
+    // cell up to 72 px away — when repaired props seal the pocket
+    // he stands in, that cell can be on the OTHER side of a hay
+    // bale, the "route" looks fine on the grid and he then walks
+    // straight into the bale and wedges there forever (the barn
+    // wedge Castiel reported: six repairs in, stuck at the sack
+    // for good). The first and last legs are therefore checked in
+    // continuous space; a route that fails them is no route.
+    _fixitNormalPath(x, y, fromX, fromY) {
       const f = this.fixit;
-      // Whole-world A* (Cioci's grid: no rink ice, no boar road —
-      // Mr Fix-It walks the proper gates like everyone else).
-      f.path = findPath(f.x, f.y, x, y, 11,
-        { grid: FIXIT_GRID, walk: fixitWalkGrid(11), seg: fixitSegmentFree, cornerCut: true });
-      if (!f.path) {
-        // v2.0.39: repaired props are solid again and can seal the
-        // grid pocket he is standing in (shed/barn). Head for the
-        // building door first — continuous space still fits him —
-        // then plan from outside.
-        const exits = [
-          { inside: SHED, x: 1246, y: 765 },
-          { inside: BARN, x: 1236, y: 533 },
-        ];
-        for (const ex of exits) {
-          if (!(f.x > ex.inside.x && f.x < ex.inside.x + ex.inside.w &&
-              f.y > ex.inside.y && f.y < ex.inside.y + ex.inside.h)) continue;
-          const rest = findPath(ex.x, ex.y, x, y, 11,
-            { grid: FIXIT_GRID, walk: fixitWalkGrid(11), seg: fixitSegmentFree, cornerCut: true });
-          if (rest) { f.path = [{ x: ex.x, y: ex.y }].concat(rest); break; }
+      const sx = fromX == null ? f.x : fromX, sy = fromY == null ? f.y : fromY;
+      // v2.7.85: the normal route is a proper found path between
+      // the obstacles — tight cells cost extra (fixitGridData),
+      // the direct shortcut and the string-pull legs must clear
+      // obstacles by a real body margin, not graze them at r=11.
+      const gd = fixitGridData(11);
+      const path = findPath(sx, sy, x, y, 11,
+        { grid: FIXIT_GRID, walk: gd.walk, cost: gd.cost,
+          seg: fixitSegmentFree, cornerCut: true,
+          directR: 17, smoothR: 16 });
+      if (!path || path.length < 2) return path;
+      // v2.7.85: snap legs validated at r=8 (was 10) — still far
+      // from crossing a prop, but a stand spot in the barn's
+      // south pocket (clearance ~11) no longer fails validation
+      // and drops him into the wedged squeeze for no reason.
+      if (!this._fixitSegDense(sx, sy, path[1].x, path[1].y, 8)) return null;
+      const prev = path[path.length - 2];
+      if (!this._fixitSegDense(prev.x, prev.y, x, y, 8)) return null;
+      return path;
+    }
+    // v2.7.84 escape route: a fine local grid (4 px cells) around
+    // start+target, so he can thread the real gaps between
+    // repaired props — hay to sack is an 11 px gap, impassable
+    // at r=11 — and squeeze out of the barn/shed between the
+    // obstacles instead of wedging against them.
+    // v2.7.85: the squeeze is the WEDGED fallback only, and even
+    // then he takes the widest gap that exists: radii are tried
+    // from a near-normal body down to r=2, tight cells cost
+    // extra so he centres himself between the obstacles, and
+    // every leg of the chosen route is validated at that radius
+    // before he walks it (walkPath then steps at f.escapeR).
+    // Walking over/through an obstacle edge at r=2 happens only
+    // when no wider way out exists at all.
+    // Returns { path, r } or null.
+    _fixitEscapePath(x, y) {
+      const f = this.fixit;
+      const margin = 110;
+      const x0 = Math.min(f.x, x) - margin, y0 = Math.min(f.y, y) - margin;
+      const w = Math.abs(x - f.x) + margin * 2, h = Math.abs(y - f.y) + margin * 2;
+      if (w > 920 || h > 920) return null; // local squeeze only, not a world route
+      const cell = Math.max(4, Math.ceil(Math.max(w, h) / 190));
+      const cols = Math.ceil(w / cell) + 1, rows = Math.ceil(h / cell) + 1;
+      // Clearance per cell once (biggest fitting radius), then
+      // every tried radius reads walk/cost off it — no re-probing
+      // the whole grid seven times on a phone.
+      const clear = new Int8Array(cols * rows).fill(-1);
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const px = x0 + i * cell, py = y0 + j * cell;
+        for (const rr of [20, 17, 14, 13, 11, 9, 7, 5, 3, 2, 0])
+          if (fixitPassable(px, py, rr)) { clear[j * cols + i] = rr; break; }
+      }
+      for (const r of [13, 11, 9, 7, 5, 3, 2]) {
+        const walk = new Uint8Array(cols * rows);
+        const cost = new Float32Array(cols * rows);
+        for (let idx = 0; idx < cols * rows; idx++) {
+          if (clear[idx] < r) continue;
+          walk[idx] = 1;
+          cost[idx] = clear[idx] >= r + 7 ? 0 :
+            clear[idx] >= r + 4 ? 0.6 :
+            clear[idx] >= r + 2 ? 2 : 5;
+        }
+        const seg = (ax, ay, bx, by, rr) => {
+          const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / 4));
+          for (let i = 1; i <= n; i++) {
+            const t = i / n;
+            if (!fixitPassable(ax + (bx - ax) * t, ay + (by - ay) * t, rr)) return false;
+          }
+          return true;
+        };
+        for (const cornerCut of [false, true]) {
+          const path = findPath(f.x, f.y, x, y, r,
+            { grid: { x0, y0, cell, cols, rows }, walk, cost,
+              seg: (ax, ay, bx, by, rr) => seg(ax, ay, bx, by, rr),
+              cornerCut, directR: r + 4, smoothR: r + 3 });
+          if (!path || path.length < 2) continue;
+          // No snapped first/last leg through a prop, no diagonal
+          // corner clip: every walked leg clears at radius r.
+          let ok = true;
+          for (let i = 0; i + 1 < path.length && ok; i++)
+            ok = seg(path[i].x, path[i].y, path[i + 1].x, path[i + 1].y, r);
+          if (ok) return { path, r };
         }
       }
+      return null;
+    }
+    _fixitProgReset() {
+      const f = this.fixit;
       f.progT = 0; f.progX = f.x; f.progY = f.y;
+      f.progLen = null;
+      if (f.path && f.path.length) {
+        let remain = 0, px = f.x, py = f.y;
+        for (const pt of f.path) { remain += Math.hypot(pt.x - px, pt.y - py); px = pt.x; py = pt.y; }
+        f.progLen = remain;
+      }
+    }
+    _fixitGoTo(x, y) {
+      const f = this.fixit;
+      f.goal = { x, y };
+      f.escape = false; f.escapeR = null; f.pathEndsAtDoor = false;
+      // Whole-world A* (Cioci's grid: no rink ice, no boar road —
+      // Mr Fix-It walks the proper gates like everyone else).
+      f.path = this._fixitNormalPath(x, y);
+      if (!f.path) {
+        // Repaired props are solid again and can seal the pocket
+        // he is standing in (barn/shed). The old fallback was a
+        // single straight waypoint at the door — he walked into
+        // the props, slid a little and wedged for good. Now he
+        // squeezes out between the obstacles on the fine escape
+        // grid to the door, then plans normally from outside.
+        const b = this._fixitBuildingAt(f.x, f.y);
+        const tb = this._fixitBuildingAt(x, y);
+        if (b && !(tb && tb.name === b.name)) {
+          const esc = this._fixitEscapePath(b.door.x, b.door.y);
+          if (esc) {
+            const rest = this._fixitNormalPath(x, y, b.door.x, b.door.y);
+            f.escape = true; f.escapeR = esc.r; // v2.7.85 widest squeeze that exists
+            if (rest) f.path = esc.path.concat(rest.slice(1));
+            else { f.path = esc.path; f.pathEndsAtDoor = true; }
+          }
+        }
+        if (!f.path) {
+          // Same building, or a stand spot inside a sealed pocket
+          // seen from outside: squeeze straight to the target.
+          const esc = this._fixitEscapePath(x, y);
+          if (esc) { f.path = esc.path; f.escape = true; f.escapeR = esc.r; }
+        }
+      }
+      this._fixitProgReset();
       return !!f.path;
+    }
+    // v2.7.84: he detected he is wedged mid-route (walkPath
+    // stuck). Keep the job, replan as an escape squeeze — out of
+    // the building to its door first when the goal is elsewhere,
+    // otherwise straight between the obstacles to the goal.
+    _fixitEscapeRetry() {
+      const f = this.fixit;
+      const goal = f.goal || (f.job ? { x: f.job.x, y: f.job.y } : null);
+      const b = this._fixitBuildingAt(f.x, f.y);
+      const tb = goal ? this._fixitBuildingAt(goal.x, goal.y) : null;
+      if (b && !(tb && tb.name === b.name)) {
+        const esc = this._fixitEscapePath(b.door.x, b.door.y);
+        if (esc) {
+          f.escape = true; f.escapeR = esc.r; f.escapeTried = true; f.pathEndsAtDoor = false;
+          const rest = goal ? this._fixitNormalPath(goal.x, goal.y, b.door.x, b.door.y) : null;
+          if (rest) f.path = esc.path.concat(rest.slice(1));
+          else { f.path = esc.path; f.pathEndsAtDoor = !!goal; }
+          this._fixitProgReset();
+          return true;
+        }
+      }
+      if (goal) {
+        const esc = this._fixitEscapePath(goal.x, goal.y);
+        if (esc) {
+          f.path = esc.path; f.escape = true; f.escapeR = esc.r; f.escapeTried = true;
+          f.pathEndsAtDoor = false;
+          this._fixitProgReset();
+          return true;
+        }
+      }
+      return false;
     }
     _fixitPickJob() {
       const f = this.fixit;
@@ -2854,7 +3524,7 @@
         .filter((j) => !(f.skip[j.key] > this.time))
         .sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y));
       for (const job of jobs) {
-        if (this._fixitGoTo(job.x, job.y)) { f.job = job; f.state = 'toJob'; return true; }
+        if (this._fixitGoTo(job.x, job.y)) { f.job = job; f.state = 'toJob'; f.escapeTried = false; return true; }
         f.skip[job.key] = this.time + 45; // unreachable for now, try the next
       }
       return false;
@@ -2887,45 +3557,87 @@
         this._fixitSay(FIXIT_LINES.remek, { bubbleT: 4.2 });
         if (r.bubbleT <= 0) { r.bubble = 'Thanks, Mr Fix-It! 🔨'; r.bubbleT = 3; }
       }
-      const walkPath = (speed) => {
+      const walkPath = (speedIn) => {
         if (!f.path || !f.path.length) return true;
+        // v2.7.84: squeezing between repaired props is slower and
+        // tighter than a normal walk — same radius the escape
+        // route was planned at, waypoints taken closer so he
+        // does not cut the corner of a hay bale in an 11 px gap.
+        const squeezing = !!f.escape &&
+          (!!this._fixitBuildingAt(f.x, f.y) || (f.escapeR != null && f.escapeR < 9));
+        const speed = squeezing ? 50 : speedIn;
         // close enough to the repair spot counts as arrived — he
         // does not need the exact pixel to swing his hammer.
         // v2.0.40: but never while standing in the smashed thing's
         // own footprint — he once stopped 46px short inside a dead
         // barrel, rebuilt it around himself and wedged forever.
-        if (f.job && Math.hypot(f.job.x - f.x, f.job.y - f.y) < 46 &&
-            Math.hypot(f.job.tx - f.x, f.job.ty - f.y) >= 34) { f.path = []; return true; }
+        // v2.7.84: the clearance is the thing's own radius + 14,
+        // so a big hay bale (r 23) is never rebuilt around him.
+        if (f.job && !f.pathEndsAtDoor &&
+            Math.hypot(f.job.x - f.x, f.job.y - f.y) < 46 &&
+            Math.hypot(f.job.tx - f.x, f.job.ty - f.y) >= (f.job.tr || 20) + 14) {
+          f.path = []; return true;
+        }
         const wp = f.path[0];
         const dx = wp.x - f.x, dy = wp.y - f.y, d = Math.hypot(dx, dy);
-        if (d < Math.max(9, speed * dt + 2)) { f.path.shift(); return !f.path.length; }
+        // v2.7.85: waypoints taken closer (was 9) so he does not
+        // cut the corner over the obstacle the route went around.
+        if (d < (f.escape ? Math.max(4, speed * dt + 1) : Math.max(6, speed * dt + 2))) {
+          f.path.shift(); return !f.path.length;
+        }
         f.ang = Math.atan2(dy, dx);
         // step straight, sliding around corners instead of wedging
         // axis-by-axis into door frames and log piles
         const step = Math.min(d, speed * dt);
-        // v2.0.40 escape: if he somehow stands inside a solid (a
-        // prop rebuilt around him, a gate shut on him), slim steps
-        // out are allowed — point-passable still forbids walls,
-        // fences, ice and the boar road, so he squeezes out of
-        // the prop, never through a building.
-        const stepR = fixitPassable(f.x, f.y, 11) ? 11 : 0;
+        // v2.7.85: he steps at the radius his route was planned
+        // at — r=11 on a normal found path between the obstacles,
+        // f.escapeR on a wedged squeeze (the widest gap that
+        // existed, see _fixitEscapePath). Only if he somehow
+        // stands inside a solid's margin (a prop rebuilt around
+        // him, a gate shut on him) do slim steps out apply, and
+        // then he picks the step with the MOST room around it,
+        // heading back between the obstacles — never deeper over
+        // one. Point-passable still forbids walls, fences, ice
+        // and the boar road, so he squeezes out of the prop,
+        // never through a building.
+        const bodyR = f.escape ? (f.escapeR != null ? f.escapeR : 2) : 11;
+        const inMargin = !fixitPassable(f.x, f.y, bodyR);
+        const stepR = inMargin ? 0 : bodyR;
         let stepped = false;
-        for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6]) {
-          const a = f.ang + off;
-          const nx = f.x + Math.cos(a) * step, ny = f.y + Math.sin(a) * step;
-          if (fixitPassable(nx, ny, stepR)) { f.x = nx; f.y = ny; stepped = true; break; }
+        if (!inMargin && fixitPassable(f.x + (dx / d) * step, f.y + (dy / d) * step, stepR)) {
+          f.x += (dx / d) * step; f.y += (dy / d) * step; stepped = true;
+        } else {
+          // Blocked (or in a margin): among the angled steps that
+          // stay passable, take the one with the most clearance,
+          // then the smallest turn, then the most progress.
+          let best = null, bestScore = -Infinity;
+          for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
+            const a = f.ang + off;
+            const nx = f.x + Math.cos(a) * step, ny = f.y + Math.sin(a) * step;
+            if (!fixitPassable(nx, ny, stepR)) continue;
+            const score = fixitClearance(nx, ny) * 10 - Math.abs(off) * 14 -
+              Math.hypot(wp.x - nx, wp.y - ny) * 0.05;
+            if (score > bestScore) { bestScore = score; best = { x: nx, y: ny }; }
+          }
+          if (best) { f.x = best.x; f.y = best.y; stepped = true; }
         }
         if (!stepped) { // axis slide, same passable rule (v2.0.40)
           if (fixitPassable(f.x + (dx / d) * step, f.y, stepR)) f.x += (dx / d) * step;
           if (fixitPassable(f.x, f.y + (dy / d) * step, stepR)) f.y += (dy / d) * step;
         }
         f.walk += dt * 8.5;
-        // stuck? give the job a rest and move on to the next one
+        // Wedged? Two tells over a 4 s window: he barely moved,
+        // OR the route still ahead of him did not get any shorter
+        // (sliding sideways along a prop face moves plenty and
+        // gets nowhere — displacement alone missed that).
         f.progT += dt;
         if (f.progT > 4) {
           const moved = Math.hypot(f.x - f.progX, f.y - f.progY);
-          f.progT = 0; f.progX = f.x; f.progY = f.y;
-          if (moved < 14) return 'stuck';
+          let remain = 0, px = f.x, py = f.y;
+          for (const pt of f.path) { remain += Math.hypot(pt.x - px, pt.y - py); px = pt.x; py = pt.y; }
+          const progressed = f.progLen == null ? Infinity : f.progLen - remain;
+          f.progT = 0; f.progX = f.x; f.progY = f.y; f.progLen = remain;
+          if (moved < 14 || progressed < 10) return 'stuck';
         }
         return false;
       };
@@ -2938,17 +3650,29 @@
           } else if (!f.job) {
             const pt = FIXIT_PATROL[f.patrolI % FIXIT_PATROL.length];
             f.patrolI++;
-            if (this._fixitGoTo(pt.x, pt.y)) { f.job = null; f.state = 'patrol'; }
+            if (this._fixitGoTo(pt.x, pt.y)) { f.job = null; f.state = 'patrol'; f.escapeTried = false; }
             else f.idleT = 3;
           }
         }
       } else if (f.state === 'toJob' || f.state === 'patrol') {
         const res = walkPath(62); // slow, steady handyman pace
-        if (res === 'stuck') {
+        if (res === 'stuck' && !f.escapeTried && this._fixitEscapeRetry()) {
+          // v2.7.84: wedged — he detected it and replanned as a
+          // squeeze between the obstacles, job kept. Only if the
+          // escape itself wedges does he give the job a rest.
+        } else if (res === 'stuck') {
           if (f.job) f.skip[f.job.key] = this.time + 45;
-          f.job = null; f.path = null; f.state = 'idle'; f.idleT = 1.5;
+          f.job = null; f.path = null; f.escape = false;
+          f.pathEndsAtDoor = false; f.state = 'idle'; f.idleT = 1.5;
         } else if (res === true) {
-          if (f.state === 'toJob' && f.job) {
+          f.escape = false;
+          if (f.pathEndsAtDoor) {
+            // Squeezed out to the door; the goal itself was not
+            // plannable from there a moment ago — re-pick from
+            // outside, where normal routes work again.
+            f.pathEndsAtDoor = false; f.job = null;
+            f.state = 'idle'; f.idleT = 0.4;
+          } else if (f.state === 'toJob' && f.job) {
             f.state = 'work'; f.workT = 2.4 + Math.random() * 1.4; f.clankT = 0.2;
             f.ang = Math.atan2(f.job.ty - f.y, f.job.tx - f.x);
             if (f.job.kind === 'laundry' && f.voiceCd <= 0) {
@@ -2973,6 +3697,7 @@
           job.apply();
           f.repairs++;
           f.job = null; f.state = 'idle'; f.idleT = 1.2;
+          f.escape = false; f.escapeTried = false; f.pathEndsAtDoor = false;
           if (this.active && distP < 520) {
             this.float(job.tx, job.ty - 34, '🔧 FIXED!', '#8be28b');
             this.stars(job.tx, job.ty - 10, '#ffe866', 10);
@@ -2983,17 +3708,1840 @@
             this._fixitSay(left === 0 ? FIXIT_LINES.done :
               FIXIT_LINES[['work1', 'work2', 'work3'][f.repairs % 3]]);
           }
+          // v2.7.84: the thing he just rebuilt is solid again —
+          // did it seal him into the barn/shed pocket? If no
+          // normal route to the door exists any more, he squeezes
+          // out between the props right away (and comes back in
+          // through the door for the next job), instead of
+          // repairing on until he cannot get out at all.
+          const b = this._fixitBuildingAt(f.x, f.y);
+          if (b && !this._fixitNormalPath(b.door.x, b.door.y)) {
+            const esc = this._fixitEscapePath(b.door.x, b.door.y);
+            if (esc) {
+              f.path = esc.path; f.escape = true; f.escapeR = esc.r; f.escapeTried = true;
+              f.goal = { x: b.door.x, y: b.door.y };
+              f.state = 'patrol'; // arrival at the door -> idle, re-pick
+              this._fixitProgReset();
+            }
+          }
         }
       }
-      // soft separation: Nathaniel never stands inside Mr Fix-It
-      if (this.active && !this.fleeing && distP > 0.01 && distP < 33)
-        move(p, ((p.x - f.x) / distP) * (33 - distP), ((p.y - f.y) / distP) * (33 - distP), p.r, true);
+      // v2.7.85 soft separation, exactly like the household in
+      // the house (game.js): Nathaniel pushes Mr Fix-It aside,
+      // Mr Fix-It NEVER pushes Nathaniel. The old rule shoved
+      // the player out of him; now he makes room instead — the
+      // same gentle push the adults get, resolved against the
+      // obstacles so he is never shoved onto/into one. If he has
+      // nowhere to step (backed into a corner), Nathaniel simply
+      // slips past him: no collision on the player, ever, and
+      // the depth-sorted drawing (ents by y) layers them
+      // normally, in front or behind.
+      const distNow = (this.active && p) ? Math.hypot(p.x - f.x, p.y - f.y) : Infinity;
+      if (this.active && !this.fleeing && distNow < 34) {
+        let ux = (f.x - p.x), uy = (f.y - p.y), dd = distNow;
+        if (dd < 0.01) { ux = Math.cos(f.ang || 0); uy = Math.sin(f.ang || 0); dd = 1; }
+        else { ux /= dd; uy /= dd; }
+        const push = (34 - Math.min(dd, 34)) * Math.min(1, dt * 6) + 0.3;
+        // Walking into Nathaniel head-on, a straight push-back
+        // exactly cancels his step and he grinds to a halt in
+        // front of the boy. Like a household adult making room,
+        // he slides AROUND him instead: most of the push goes
+        // sideways, on the side his route is already taking.
+        if ((f.state === 'patrol' || f.state === 'toJob') && f.path && f.path.length) {
+          const hx = Math.cos(f.ang), hy = Math.sin(f.ang);
+          if (hx * -ux + hy * -uy > 0.45) { // heading at the boy
+            const cross = ux * hy - uy * hx;
+            const side = cross > 0.08 ? 1 : cross < -0.08 ? -1 :
+              ((f.path[0].y - f.y) * ux - (f.path[0].x - f.x) * uy) >= 0 ? 1 : -1;
+            const tx = -uy * side, ty = ux * side;
+            const mx = ux * 0.5 + tx * 0.95, my = uy * 0.5 + ty * 0.95;
+            const ml = Math.hypot(mx, my) || 1;
+            ux = mx / ml; uy = my / ml;
+          }
+        }
+        // He steps aside at whatever radius his current spot
+        // allows, so a squeeze in the barn is not shoved into
+        // the bale behind him.
+        const roomR = [11, 8, 5, 2, 0].find((rr) => fixitPassable(f.x, f.y, rr));
+        const rNow = roomR == null ? 0 : roomR;
+        let movedAside = false;
+        for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+          const ca = Math.cos(off), sa = Math.sin(off);
+          const nx = f.x + (ux * ca - uy * sa) * push;
+          const ny = f.y + (ux * sa + uy * ca) * push;
+          if (fixitPassable(nx, ny, rNow)) { f.x = nx; f.y = ny; movedAside = true; break; }
+        }
+        if (!movedAside) {
+          // Axis slide along whatever is behind him.
+          if (fixitPassable(f.x + ux * push, f.y, rNow)) f.x += ux * push;
+          if (fixitPassable(f.x, f.y + uy * push, rNow)) f.y += uy * push;
+        }
+      }
+    }
+    // ---------- v2.7.67: THE VILLAGE (separate scene) ----------
+    // Through the playground gate like out of the house: one long
+    // smoothly curving road, cottages set back with fields
+    // between them, church + graveyard, a handful of villagers,
+    // two dogs, a deer, the odd car, Jadzia Shop far away
+    // at the west end, candy machine from the barn. All saves.
+    _initVillage() {
+      // v2.7.73: dead centre of the bigger barn, handle west
+      // toward the wide door, smashables ringed around it
+      this.machine = { state: 'barn', x: BARN.x + BARN.w / 2, y: BARN.y + BARN.h / 2,
+        ang: Math.PI, dispAng: Math.PI, vx: 0, vy: 0, trail: [], side: -1, wheel: 0 };
+      MACHINE_REF = this.machine; // v2.7.75: free() reads its core live
+      this.candy = { found: false, hasSugar: false, sugarBought: false,
+        sold: 0, timer: 16 + Math.random() * 10, customerId: null, nextId: 1 };
+      // v2.7.82 delivery clock; v2.7.83 sugarSoldOutAt = the
+      // moment the 30th floss sold and selling ended
+      this.shop = { sugarGone: false, sugarSoldOutAt: null, sugarRestockAt: null, visits: 0 };
+      this.treats = { lollipop: 0, cocoa: 0, cookie: 0, sticker: 0, balloon: 0 };
+      this.villageFlags = {};
+      this.villagers = VIL ? VIL.VILLAGERS.map((d, i) => ({
+        ...d, home: { x: d.x, y: d.y }, tx: d.x, ty: d.y, vx: 0, vy: 0,
+        ang: Math.PI / 2, facing: Math.PI / 2, walkPhase: Math.random() * 6,
+        seed: i * 0.37 + 0.11, phase: 'work', phaseT: 1 + Math.random() * 4,
+        routeI: 0, bubble: '', bubbleT: 0, tapCd: 0, pose: 'stand',
+        avoidSide: 0, avoidT: 0, curSp: 0, r: 15,
+        // v2.7.81: Sean's signed verge offset + crossing state
+        s: 1500, dir: 1, stopT: 0, candy: null,
+        laneOff: 84, crossPhase: null, crossDir: 0, crossWaitT: 0,
+      })) : [];
+      // v2.7.81: Sean starts ON his verge lane, not at his map
+      // home spot 167 px away — the first update used to snap
+      // him across that gap in one frame.
+      if (VIL) for (const v of this.villagers) {
+        if (v.job !== 'walkRoad') continue;
+        const rp = VIL.roadPointAt(v.s);
+        v.x = rp.x + Math.cos(rp.ang + Math.PI / 2) * v.laneOff;
+        v.y = rp.y + Math.sin(rp.ang + Math.PI / 2) * v.laneOff;
+        v.tx = v.x; v.ty = v.y;
+      }
+      this.vdogs = VIL ? VIL.DOGS.map((d, i) => ({
+        ...d, name: 'Village dog', vx: 0, vy: 0, ang: Math.random() * 6.28,
+        facing: 0, walkPhase: Math.random() * 6, seed: i * 0.53 + 0.07,
+        tx: d.x, ty: d.y, goalT: Math.random() * 2, barkT: 0, barkCd: 1 + i,
+        bubbleT: 0, curSp: 0, avoidSide: 0, avoidT: 0, r: 13, dir: 'right',
+      })) : [];
+      const mkDeer = (hx2, hy2, seed) => ({ x: hx2, y: hy2, vx: 0, vy: 0,
+        home: { x: hx2, y: hy2 },
+        ang: Math.PI, facing: Math.PI, walkPhase: seed * 3, mode: 'graze',
+        modeT: 3 + seed * 4, tx: hx2, ty: hy2, curSp: 0, grazeAmt: 0,
+        seed, avoidSide: 0, avoidT: 0, r: 16, saidLine: false });
+      this.deer = VIL ? mkDeer(VIL.DEER_HOME.x, VIL.DEER_HOME.y, 0.31) : null;
+      // v2.7.76: a second deer grazes the same field
+      this.deer2 = VIL ? mkDeer(VIL.DEER_HOME.x + 168, VIL.DEER_HOME.y - 34, 0.73) : null;
+      this.cars = [];
+      this.carTimer = 16; // v2.7.67: cars are rare visitors now
+      VIL_CAR_SOLIDS = [];
+    }
+    inVillage(x, y) {
+      return !!VIL && x < 24 && x > VIL.AREA.x && y > VIL.AREA.y - 10 && y < 10;
+    }
+    // v2.7.67 scene gate, exactly like the front door: stand by
+    // the playground fence (east side) or by the gate posts on
+    // the village road (west side) and the pink button crosses.
+    nearVillageGate() {
+      if (!VIL || !this.p) return null;
+      const p = this.p;
+      if (p.x > 36 && p.x < 190 && p.y > -392 && p.y < -198) return 'toVillage';
+      if (this.inVillage(p.x, p.y) &&
+          Math.hypot(p.x - VIL.GATE.x, p.y - VIL.GATE.y) < 128) return 'toPlayground';
+      return null;
+    }
+    crossVillageGate(dir) {
+      if (!VIL || !this.p) return false;
+      const p = this.p;
+      dir = dir || this.nearVillageGate();
+      if (!dir) return false;
+      const toVillage = dir === 'toVillage';
+      this._wasVillage = toVillage; // v2.7.70 touch crossing sets the side
+      const dest = toVillage ? VIL.GATE.spawn : VIL.GATE.playSpawn;
+      const dx = dest.x - p.x, dy = dest.y - p.y;
+      p.x = dest.x; p.y = dest.y;
+      p.vx = 0; p.vy = 0;
+      p.facing = toVillage ? Math.PI : 0;
+      p.ang = p.facing;
+      // whatever he pulls crosses with him, still hitched
+      for (const it of [this.yardSled, this.machine]) {
+        if (it && it.state === 'carried') {
+          it.x += dx; it.y += dy; it.vx = 0; it.vy = 0;
+          it.trail = [{ x: p.x, y: p.y }, { x: it.x, y: it.y }];
+        }
+      }
+      this.cam.x = p.x; this.cam.y = p.y; // snap, like the front door
+      this.sceneFadeT = 0; // v2.7.70: touch crossing, no loading fade, no button
+      this.stars(p.x, p.y - 18, '#cfe8ff', 12);
+      // v2.7.82: bubbles stay in their own scene. Crossing the
+      // gate clears the other side's speech bubbles on the spot,
+      // so a line somebody started just before Nathaniel left
+      // disappears instead of following him into the village
+      // (or back onto the yard). Cioci is excluded: she crosses
+      // with him and her greeting below is meant to be seen.
+      if (toVillage) {
+        for (const ent of [this.remek, this.fixit, this.admin, ...(this.girls || [])])
+          if (ent) ent.bubbleT = 0;
+        for (const d of this.dogs || []) d.bubbleT = 0;
+        for (const h of this.chickens || []) h.bubbleT = 0;
+      } else {
+        for (const v of this.villagers || []) v.bubbleT = 0;
+        for (const d of this.vdogs || []) d.barkT = 0;
+      }
+      if (toVillage) {
+        this._ciociVillageArrive();
+        if (!this.villageFlags.villageSeen) {
+          this.villageFlags.villageSeen = true;
+          this.say('The village! Look, Cioci, a shop! 🏘️');
+        }
+      } else if (this.cioci && this.cioci.phase === 'village') {
+        // Cioci crosses back with him, then heads home
+        const c = this.cioci;
+        c.x = dest.x - 54; c.y = dest.y + 30; c.vx = 0; c.vy = 0; c.curSp = 0;
+        this._ciociSay(c, { text: 'That was fun! Time to head back now. 🧣', voice: 'cioci_home_time' }, 3.8);
+        c.phase = 'return';
+        this._ciociRouteHome(c);
+      }
+      if (this.onSceneChange) this.onSceneChange();
+      return true;
+    }
+    // --- candy floss machine: pulled like the sled, placed anywhere
+    nearMachine() {
+      const m = this.machine;
+      return !!(m && (m.state === 'barn' || m.state === 'placed') && this.p &&
+        Math.hypot(m.x - this.p.x, m.y - this.p.y) < 106); // v2.7.70 cart + handle reach
+    }
+    machineAttached() { return !!(this.machine && this.machine.state === 'carried'); }
+    takeMachine() {
+      const m = this.machine;
+      if (!m || (m.state !== 'barn' && m.state !== 'placed') || !this.p) return false;
+      if (this.sledAttached()) { this.say('Park the sled first! 🛷'); return false; }
+      const firstFind = m.state === 'barn' && !this.candy.found;
+      m.state = 'carried'; m.vx = 0; m.vy = 0;
+      // v2.7.73: the handle points at Nathaniel from the grab —
+      // the cart then rolls round behind him as he pulls, in
+      // all eight directions. dispAng eases over so the swing
+      // reads instead of snapping.
+      if (m.dispAng == null) m.dispAng = m.side < 0 ? Math.PI : 0;
+      m.ang = Math.atan2(this.p.y - m.y, this.p.x - m.x);
+      if (Math.abs(Math.cos(m.ang)) > 0.2) m.side = Math.cos(m.ang) >= 0 ? 1 : -1;
+      m.trail = [{ x: this.p.x, y: this.p.y }, { x: m.x, y: m.y }];
+      if (firstFind) {
+        this.candy.found = true;
+        this.say('A candy floss machine! I can pull it like a sled! 🍭');
+        this.stars(m.x, m.y - 16, '#ffb7d9', 16);
+        if (this.audio.sfxCoin) this.audio.sfxCoin(true);
+        setTimeout(() => {
+          if (this.active && !this.candy.hasSugar && !this.candy.sugarBought)
+            this.say('I need sugar from the village shop! 🍭');
+        }, 3400);
+      } else {
+        this.say('Got the candy machine! 🍭');
+      }
+      this.float(m.x, m.y - 44, '🍭', '#ffb7d9');
+      return true;
+    }
+    placeMachine() {
+      const m = this.machine;
+      if (!m || m.state !== 'carried') return false;
+      this._sugarRestockCheck(); // v2.7.82 a landed delivery counts here too
+      m.state = 'placed'; m.vx = 0; m.vy = 0; m.trail = [];
+      // v2.7.73: parked as a stall he swings it round to face
+      // the customers (counter front south, handle on the
+      // nearer side) — dispAng eases there in _updateVillage
+      if (Math.abs(Math.cos(m.ang || 0)) > 0.2) m.side = Math.cos(m.ang) >= 0 ? 1 : -1;
+      m.ang = m.side < 0 ? Math.PI : 0;
+      if (this.candy.hasSugar && this.candy.sold < 30) {
+        this.say('Candy floss! One euro! Come and get it! 🍭');
+        this.candy.timer = Math.min(this.candy.timer, 9 + Math.random() * 6);
+      } else if (!this.candy.hasSugar && !this.candy.sugarBought) {
+        this.say('I need sugar from the village shop! 🍭');
+      } else {
+        this.say('All the sugar is gone! 🍭');
+      }
+      this.float(m.x, m.y - 74, '🍭 €1', '#ffb7d9'); // v2.7.74 above the little dome
+      return true;
+    }
+    tapMachineAt(wx, wy) {
+      if (!this.p || this.fleeing || this._isPlayerDown() || !this.machine) return false;
+      const m = this.machine;
+      if (Math.hypot(m.x - wx, m.y - wy) > 62) return false;
+      if (m.state === 'carried') { this.placeMachine(); return true; }
+      if (Math.hypot(m.x - this.p.x, m.y - this.p.y) < 160) this.takeMachine();
+      else this.say('The candy machine! Get closer! 🍭');
+      return true;
+    }
+    _machineFootprintFree(x, y, ang) {
+      // v2.7.74: the footprint turns WITH the cart — an oriented
+      // rectangle matching the small drawn box (50x42, handle
+      // excluded, it swings over low fences). Across the pull it
+      // is 42 px, so it threads the 56 px pen gates, the porch
+      // opening and the barn door whichever way he drags it.
+      const fx = Math.cos(ang || 0), fy = Math.sin(ang || 0);
+      const px = -fy, py = fx;
+      for (const [a, b] of [[0, 0], [22, 0], [-22, 0], [0, 15], [0, -15],
+        [22, 15], [22, -15], [-22, 15], [-22, -15], [11, 15], [-11, -15]]) {
+        // v2.7.75: ignoreMachine — the cart's own core (solid once
+        // unhitched) must never make its own footprint "blocked",
+        // or a placed machine would fail the load-time check and
+        // teleport to the verge.
+        if (!free(x + fx * a + px * b, y + fy * a + py * b, 6, true, true)) return false;
+      }
+      return true;
+    }
+    _updateMachine(dt) {
+      const m = this.machine, p = this.p;
+      if (!m || !p || m.state !== 'carried') return;
+      // v2.7.70 rope physics like the empty sled, a touch
+      // heavier, on a longer string: cart half-width 36 +
+      // handle to the grip at 54 + ~45 of visible rope +
+      // Nathaniel's mitten — centre to centre 110 when taut,
+      // so the string reads clearly even pulling east-west.
+      const rope = 110, spring = 34, maxAccel = 1050, damp = 1.12, grip = 4.4, turn = 4.6, maxSp = 232;
+      if (m.vx == null) { m.vx = 0; m.vy = 0; }
+      if (Math.abs(Math.cos(m.ang || 0)) > 0.2) m.side = Math.cos(m.ang) >= 0 ? 1 : -1;
+      // wheels roll with travel along the cart's own axis,
+      // whichever of the eight directions it is rolling
+      m.wheel = (m.wheel || 0) +
+        (m.vx * Math.cos(m.ang || 0) + m.vy * Math.sin(m.ang || 0)) * dt / 12.6;
+      const steps = 2, h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const dx = p.x - m.x, dy = p.y - m.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        if (dist > rope) {
+          const pull = Math.min(maxAccel, spring * (dist - rope));
+          m.vx += (dx / dist) * pull * h;
+          m.vy += (dy / dist) * pull * h;
+        }
+        const fx = Math.cos(m.ang), fy = Math.sin(m.ang);
+        const vFwd = m.vx * fx + m.vy * fy;
+        const latX = m.vx - vFwd * fx, latY = m.vy - vFwd * fy;
+        const gripK = 1 - Math.exp(-grip * h);
+        m.vx -= latX * gripK; m.vy -= latY * gripK;
+        // rolling resistance: once the rope goes slack the
+        // cart brakes instead of coasting up Nathaniel's back,
+        // so it settles at string's length with the rope still
+        // visibly strung between grip and mitten
+        const slackK = dist < rope ? (rope - dist) / rope : 0;
+        // v2.7.70: brake hard on approach too — a cart rolling
+        // at Nathaniel inside string length sheds speed fast,
+        // so when he stops it settles at ~rope length with the
+        // string still visibly strung, never parked on his back
+        const closing = (m.vx * dx + m.vy * dy) / dist;
+        const playerSp = Math.hypot(p.vx || 0, p.vy || 0);
+        const approachK = dist < rope + 16 && closing > 0 && playerSp < 90
+          ? closing * 0.07 : 0; // only when he slows/stops, not mid-pull
+        const dampK = Math.exp(-(damp + slackK * 20 + approachK) * h);
+        m.vx *= dampK; m.vy *= dampK;
+        const sp = Math.hypot(m.vx, m.vy);
+        if (sp > maxSp) { m.vx *= maxSp / sp; m.vy *= maxSp / sp; }
+        if (sp < 9 && dist <= rope + 6) { m.vx = 0; m.vy = 0; }
+        const nx = m.x + m.vx * h, ny = m.y + m.vy * h;
+        if (this._machineFootprintFree(nx, ny, m.ang)) { m.x = nx; m.y = ny; }
+        else if (this._machineFootprintFree(nx, m.y, m.ang)) { m.x = nx; m.vy *= 0.3; }
+        else if (this._machineFootprintFree(m.x, ny, m.ang)) { m.y = ny; m.vx *= 0.3; }
+        else { m.vx *= 0.25; m.vy *= 0.25; }
+        // v2.7.73: the cart turns WITH the movement — heading
+        // chases the travel direction, and while the rope is
+        // stretched it also lines up on Nathaniel himself, so
+        // a cart snagged at a gate mouth swings end-on to the
+        // gap instead of staying broadside and wedged. Turning
+        // never swings a corner into a wall: full turn, half
+        // turn, or keep the heading this step.
+        const want = sp > 14 ? Math.atan2(m.vy, m.vx)
+          : (dist > rope * 0.55 ? Math.atan2(dy, dx) : null);
+        if (want != null) {
+          const cand = wrapAng(turnToward(m.ang, want, turn * h));
+          if (this._machineFootprintFree(m.x, m.y, cand)) m.ang = cand;
+          else {
+            const half = wrapAng(m.ang + wrapAng(cand - m.ang) * 0.5);
+            if (this._machineFootprintFree(m.x, m.y, half)) m.ang = half;
+            else {
+              // v2.7.73 pivot like a trailer on its handle: in a
+              // tight mouth the cart cannot spin in place, so it
+              // turns WITH a small shift of its centre — toward
+              // Nathaniel, sideways, or backing off — whichever
+              // first frees the corners. This is what lets it
+              // line up end-on to a gate instead of wedging
+              // broadside across it.
+              const ux2 = dx / dist, uy2 = dy / dist;
+              let pivoted = false;
+              for (const [ox, oy] of [[ux2 * 10, uy2 * 10], [-uy2 * 10, ux2 * 10],
+                [uy2 * 10, -ux2 * 10], [-ux2 * 10, -uy2 * 10],
+                [ux2 * 18, uy2 * 18], [-uy2 * 18, ux2 * 18], [uy2 * 18, -ux2 * 18]]) {
+                if (this._machineFootprintFree(m.x + ox, m.y + oy, cand)) {
+                  m.x += ox; m.y += oy; m.ang = cand; pivoted = true; break;
+                }
+                if (this._machineFootprintFree(m.x + ox, m.y + oy, half)) {
+                  m.x += ox; m.y += oy; m.ang = half; pivoted = true; break;
+                }
+              }
+              if (!pivoted && dist > rope) { /* snagged: rope stretches, he repositions */ }
+            }
+          }
+        }
+      }
+      // rope hard limit (like the sled): snagged on a fence it
+      // stretches, never snaps or drags the cart through a wall
+      {
+        const hx = p.x - m.x, hy = p.y - m.y, hd = Math.hypot(hx, hy);
+        const hardMax = rope + 58;
+        if (hd > hardMax) {
+          const cx = p.x - (hx / hd) * hardMax, cy = p.y - (hy / hd) * hardMax;
+          if (this._machineFootprintFree(cx, cy, m.ang)) { m.x = cx; m.y = cy; }
+          else if (this._machineFootprintFree(cx, m.y, m.ang)) m.x = cx;
+          else if (this._machineFootprintFree(m.x, cy, m.ang)) m.y = cy;
+          else {
+            // snagged on a corner: slide the cart sideways
+            // round it at full stretch instead of letting the
+            // string stretch across the map
+            const px2 = -hy / hd, py2 = hx / hd;
+            for (const off of [20, -20, 40, -40]) {
+              const sx = cx + px2 * off, sy = cy + py2 * off;
+              if (this._machineFootprintFree(sx, sy, m.ang)) { m.x = sx; m.y = sy; break; }
+            }
+          }
+        }
+      }
+      // never slide under Nathaniel: cart edge + his body + air
+      const dx = m.x - p.x, dy = m.y - p.y, dist = Math.hypot(dx, dy);
+      if (dist < 70 && dist > 0.01) {
+        const tx = p.x + dx / dist * 70, ty = p.y + dy / dist * 70;
+        if (this._machineFootprintFree(tx, ty, m.ang)) { m.x = tx; m.y = ty; }
+      }
+    }
+    // --- Jadzia Shop (Pani Jadzia, v2.7.80)
+    nearShop() {
+      if (!VIL || !this.p) return false;
+      return Math.hypot(this.p.x - VIL.SHOP.doorX, this.p.y - VIL.SHOP.doorY) < 78;
+    }
+    // v2.7.82: the sugar delivery. Once the bag is used up the
+    // shop waits for the next delivery (SUGAR_RESTOCK_MS of real
+    // time from the 30th sale); when it lands the whole cycle
+    // resets like the beginning — sugar back on the shelf for
+    // €2, sold count back to 0/30, Nathaniel puts it in the
+    // machine again. A pre-2.7.82 save that already used the
+    // sugar up has no delivery time recorded, so its delivery
+    // is treated as long due instead of starting a fresh wait.
+    // v2.7.83: the delivery time is anchored to sugarSoldOutAt
+    // (the moment selling ended). If a save ever holds a
+    // restock time earlier than soldOutAt + 30 min — or none
+    // at all while the sold-out moment is known — it is
+    // corrected to soldOutAt + 30 min, never sooner.
+    _sugarRestockCheck(nowMs) {
+      if (!this.candy || !this.shop) return false;
+      if (!this.shop.sugarGone && this.candy.sold < 30) return false;
+      const soldOutAt = this.shop.sugarSoldOutAt;
+      if (typeof soldOutAt === 'number') {
+        const dueAt = soldOutAt + SUGAR_RESTOCK_MS;
+        if (typeof this.shop.sugarRestockAt !== 'number' ||
+            this.shop.sugarRestockAt < dueAt)
+          this.shop.sugarRestockAt = dueAt;
+      }
+      const at = this.shop.sugarRestockAt;
+      if (typeof at === 'number' && at > (nowMs || Date.now())) return false;
+      this.shop.sugarGone = false;
+      this.shop.sugarSoldOutAt = null;
+      this.shop.sugarRestockAt = null;
+      this.candy.sugarBought = false;
+      this.candy.hasSugar = false;
+      this.candy.sold = 0;
+      this.candy.customerId = null;
+      return true;
+    }
+    sugarRestockInSec(nowMs) {
+      this._sugarRestockCheck(nowMs);
+      const at = this.shop && this.shop.sugarRestockAt;
+      if (typeof at !== 'number') return 0;
+      return Math.max(0, Math.ceil((at - (nowMs || Date.now())) / 1000));
+    }
+    shopState() {
+      const restockInSec = this.sugarRestockInSec();
+      return {
+        foundMachine: !!this.candy.found,
+        hasSugar: !!this.candy.hasSugar,
+        sugarBought: !!this.candy.sugarBought,
+        sugarGone: !!this.shop.sugarGone || this.candy.sold >= 30,
+        // v2.7.83 QA: sold-out moment + delivery = soldOut + 30 min
+        sugarSoldOutAt: (typeof this.shop.sugarSoldOutAt === 'number')
+          ? this.shop.sugarSoldOutAt : null,
+        sugarRestockAt: (typeof this.shop.sugarRestockAt === 'number')
+          ? this.shop.sugarRestockAt : null,
+        sugarRestockInSec: restockInSec,
+        sold: this.candy.sold,
+        treats: { ...this.treats },
+      };
+    }
+    // Returns { ok, reason } — game.js owns the euros, yard owns
+    // the effects. Sugar: €2, only after the machine is found,
+    // one bag (30 flosses) at a time; a used-up bag comes back
+    // with the next delivery 30 minutes later (v2.7.82).
+    buyShopItem(id) {
+      const spend = (cost) => this.onSpendEuros ? this.onSpendEuros(cost) : false;
+      if (id === 'sugar') {
+        if (!this.candy.found) return { ok: false, reason: 'needMachine' };
+        const restockInSec = this.sugarRestockInSec();
+        if (this.shop.sugarGone || this.candy.sold >= 30)
+          return { ok: false, reason: 'noSugar', restockInSec };
+        if (this.candy.sugarBought) return { ok: false, reason: 'haveSugar' };
+        if (!spend(2)) return { ok: false, reason: 'noMoney' };
+        // v2.7.83: buying starts NO clock — the 30 minutes only
+        // start when this bag sells out (30th floss)
+        this.shop.sugarSoldOutAt = null;
+        this.shop.sugarRestockAt = null;
+        this.candy.sugarBought = true;
+        this.candy.hasSugar = true;
+        this.say('Sugar! Now the machine can make candy floss! 🍭');
+        return { ok: true };
+      }
+      const goods = {
+        lollipop: { cost: 1 }, cocoa: { cost: 1 }, cookie: { cost: 1 },
+        sticker: { cost: 1 }, balloon: { cost: 2 },
+      };
+      const g = goods[id];
+      if (!g) return { ok: false, reason: 'unknown' };
+      if (!spend(g.cost)) return { ok: false, reason: 'noMoney' };
+      this.treats[id] = (this.treats[id] || 0) + 1;
+      if (id === 'lollipop') { this.speedBoostT = Math.max(this.speedBoostT || 0, 25); this.say('A lollipop! Yummy! 🍭'); }
+      else if (id === 'cocoa') { this.warmT = Math.max(this.warmT || 0, 60); this.energy = Math.min(100, this.energy + 15); this.say('Warm cocoa! ☕🧣'); }
+      else if (id === 'cookie') { this.energy = Math.min(100, this.energy + 25); this.say("I'm full! ⚡100%"); }
+      else if (id === 'sticker') { this.say('A sticker for my sled! ⭐'); this.stars(this.p.x, this.p.y - 24, '#ffe866', 10); }
+      else if (id === 'balloon') { this.say('A balloon! 🎈'); this.stars(this.p.x, this.p.y - 30, '#ff8ad6', 12); }
+      return { ok: true };
+    }
+    // --- sword vs village props: smashed FOREVER, Fix-It never comes
+    _slashVillageProps() {
+      if (!VIL || !this.p || this.p.x > 90) return 0;
+      let smashed = 0;
+      for (const pr of VIL.PROPS) {
+        if (VIL_DESTROYED[pr.id]) continue;
+        const dx = pr.x - this.p.x, dy = pr.y - this.p.y, d = Math.hypot(dx, dy);
+        if (d > 92) continue;
+        let da = Math.atan2(dy, dx) - this.p.facing;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) > 1.2 && d > 38) continue;
+        VIL_DESTROYED[pr.id] = 1;
+        vilSaveDestroyed();
+        smashed++;
+        this._snap({ x: pr.x, y: pr.y });
+        this.stars(pr.x, pr.y - 14, pr.kind === 'snowman' ? '#ffffff' : '#e8cc7e', 14);
+        this.float(pr.x, pr.y - 44, '💥', '#ffe866');
+      }
+      if (smashed) {
+        const left = VIL.PROPS.filter((pr) => !VIL_DESTROYED[pr.id]).length;
+        this.say(left === 0 ? 'Everything is SMASHED! 😈' : 'Smash it all! ⚔️');
+        if (this.onVillageSmash) this.onVillageSmash(smashed, left);
+      }
+      return smashed;
+    }
+    // --- villagers at work
+    _villagerSay(v, text) {
+      v.bubble = text; v.bubbleT = 3.2;
+      v.facing = Math.atan2(this.p.y - v.y, this.p.x - v.x);
+      v.ang = v.facing;
+    }
+    tapVillagerAt(wx, wy) {
+      if (!this.p || this.fleeing) return false;
+      for (const v of this.villagers || []) {
+        if (Math.hypot(v.x - wx, v.y - wy) > 52) continue;
+        if (Math.hypot(v.x - this.p.x, v.y - this.p.y) > 190) {
+          this.say('Hello! 👋');
+          return true;
+        }
+        if (v.tapCd > 0) return true;
+        v.tapCd = 4;
+        const lines = {
+          shovel: 'Mind the path, lad — just cleared it! ❄️',
+          carryWood: 'Cold day for firewood, eh? 🪵',
+          sweep: 'Pani Jadzia keeps a fine shop, dear! 🧹',
+          walkRoad: 'Grand day for a walk! 🚶',
+          chop: 'Stand back from the axe, boy! 🪓',
+          hens: 'The hens lay best in the cold! 🐔',
+          decorate: 'The tree needs more tinsel! 🎄',
+          grave: 'Quiet here. Merry Christmas, lad. 🕯️',
+          barrow: 'Coming through with the barrow! 🛒',
+          postman: 'Letters for the whole village! ✉️',
+        };
+        this._villagerSay(v, lines[v.job] || 'Merry Christmas! 🎄');
+        this.float(v.x, v.y - 52, '💬', '#dff2ff');
+        return true;
+      }
+      for (const d of this.vdogs || []) {
+        if (Math.hypot(d.x - wx, d.y - wy) > 52) continue;
+        d.barkT = 1.4; d.barkCd = Math.max(d.barkCd, 14); // v2.7.72 long quiet after
+        this._bark(d);
+        this.float(d.x, d.y - 42, '❤️', '#ff6fa5');
+        if (Math.hypot(d.x - this.p.x, d.y - this.p.y) < 170) this.say('Good dog! 🐕');
+        return true;
+      }
+      return false;
+    }
+    _updateVillagers(dt) {
+      // v2.7.67: five villagers spread along the whole village,
+      // each in their own yard — nobody crowds the road.
+      const routes = {
+        shovel: [{ x: -560, y: -438, pose: 'shovel', t: 7 }, { x: -612, y: -424, pose: 'shovel', t: 6 }],
+        carryWood: [{ x: -1568, y: -512, pose: 'carry', t: 2.4 }, { x: -1612, y: -468, pose: 'stand', t: 2 }],
+        // v2.7.77: Mrs Byrne sweeps the shop's side yard — her old
+        // spots sat in the westbound lane at the shop end and
+        // held the car standing there honking
+        sweep: [{ x: -3178, y: -512, pose: 'sweep', t: 6 }, { x: -3178, y: -578, pose: 'sweep', t: 6 }],
+        hens: [{ x: -2414, y: -38, pose: 'scatter', t: 6 }, { x: -2358, y: -34, pose: 'scatter', t: 5 }],
+      };
+      const roadJobs = { walkRoad: [900, 2600, 88] };
+      // v2.7.78: a villager in (or too near) a car's path STEPS
+      // ASIDE and lets it pass — the car no longer stands there
+      // honking at a man by his cottage who never moves. The
+      // trigger reaches well past the car's brake cone (Mr Doyle
+      // shovels 63-76 px from the westbound lane centre: outside
+      // the cone, inside the old proximity freeze), and the
+      // aside spot is a real walkable point clear of the road,
+      // reached by a clear segment, never through a fence.
+      const carThreat = (v) => {
+        let best = null;
+        for (const car of this.cars || []) {
+          const dx = v.x - car.x, dy = v.y - car.y;
+          const fx = Math.cos(car.ang), fy = Math.sin(car.ang);
+          const ahead = dx * fx + dy * fy;
+          const side = Math.abs(-dx * fy + dy * fx);
+          const dist = Math.hypot(dx, dy);
+          const near = (ahead > -50 && ahead < 280 && side < 92) ||
+            ((car.stopped || car.hornT > 0) && dist < 230 && ahead > -70);
+          if (near && (!best || dist < best.dist))
+            best = { car, ahead, side, dist };
+        }
+        return best;
+      };
+      const asidePoint = (v) => {
+        const rd = VIL.roadDist(v.x, v.y);
+        const c = VIL.roadPointAt(rd.s);
+        let ux = v.x - c.x, uy = v.y - c.y;
+        const ul = Math.hypot(ux, uy);
+        if (ul < 18) { // standing in the road: step to the nearer verge
+          const nx = Math.cos(c.ang + Math.PI / 2), ny = Math.sin(c.ang + Math.PI / 2);
+          const sgn = (ux * nx + uy * ny) >= 0 ? 1 : -1;
+          ux = nx * sgn; uy = ny * sgn;
+        } else { ux /= ul; uy /= ul; }
+        const txv = Math.cos(c.ang), tyv = Math.sin(c.ang);
+        // Candidate spots: radial steps away from the road plus a
+        // ring search around the villager (Mr Doyle's cottage
+        // wall, fence and crate leave only the gate gap beside
+        // him — a pure radial step lands in the house). Scored by
+        // distance, with a clear walking segment strongly
+        // preferred; steer() whiskers handle the rest, and an
+        // aside timeout (below) prevents any wedge.
+        const cands = [];
+        for (const extra of [84, 104, 126, 52, 64, 40])
+          for (const along of [0, 72, -72, 130, -130, 190, -190])
+            cands.push([c.x + ux * (rd.w + extra) + txv * along,
+                        c.y + uy * (rd.w + extra) + tyv * along]);
+        for (const dist of [44, 62, 84, 112])
+          for (let k = 0; k < 16; k++) {
+            const a = k / 16 * Math.PI * 2;
+            cands.push([v.x + Math.cos(a) * dist, v.y + Math.sin(a) * dist]);
+          }
+        let best = null, bestScore = 1e9;
+        for (const [gx, gy] of cands) {
+          if (gx < VIL.AREA.x + 30 || gx > -120) continue;
+          if (!free(gx, gy, v.r || 15)) continue;
+          const gd = VIL.roadDist(gx, gy).d;
+          if (gd < rd.w + 34 || gd < rd.d + 16) continue; // truly clear of the road
+          const segLen = Math.hypot(gx - v.x, gy - v.y);
+          // clear segment, ignoring the first steps: Mr Doyle
+          // shovels inside a crate's collision margin, so a
+          // strict segment test from his boots fails everywhere
+          const sx = v.x + (gx - v.x) * Math.min(1, 38 / Math.max(segLen, 1));
+          const sy = v.y + (gy - v.y) * Math.min(1, 38 / Math.max(segLen, 1));
+          const clear = segmentFree(sx, sy, gx, gy, 13);
+          const score = segLen + (clear ? 0 : 110);
+          if (score < bestScore) { bestScore = score; best = { x: gx, y: gy }; }
+        }
+        return best;
+      };
+      for (const v of this.villagers || []) {
+        if (v.bubbleT > 0) v.bubbleT -= dt;
+        if (v.tapCd > 0) v.tapCd -= dt;
+        if (v.candy) { this._updateCandyVillager(v, dt); continue; } // v2.7.67
+        const dp = Math.hypot(this.p.x - v.x, this.p.y - v.y);
+        const threat = VIL ? carThreat(v) : null;
+        if (roadJobs[v.job]) {
+          const [s0, s1, sp] = roadJobs[v.job];
+          // v2.7.81: Sean CROSSES the road on foot at each end of
+          // his stroll. The old code flipped the verge lane's
+          // sign the frame his direction reversed, so he
+          // teleported ~170 px to the other side of the street.
+          // Now his signed lane offset (laneOff) is a real
+          // position that only ever moves at walking speed:
+          //   wait  — stands on the verge, looks for the car,
+          //           steps off only when the road is clear;
+          //   cross — walks straight across to the far verge,
+          //           hurrying if a car bears down mid-road
+          //           (the car brakes for him too), stepping
+          //           back to wait if it comes while he is
+          //           still on the snow at the edge.
+          // v2.7.78: while a car passes he also steps well out
+          // onto the snow (asideLane) instead of strolling the
+          // verge 62 px from its lane centre and holding it up.
+          v.asideLane = v.asideLane || 0;
+          const laneWant = threat ? 88 : 26;
+          v.asideLane += Math.max(-140 * dt, Math.min(140 * dt, laneWant - v.asideLane));
+          v.pose = 'bag';
+          if (v.crossPhase !== 'wait' && v.crossPhase !== 'cross') v.crossPhase = null;
+          // A car that matters for crossing: approaching his
+          // crossing point along the road (either lane), close
+          // enough to reach him while he is on the asphalt.
+          const carApproach = (range) => {
+            let best = null;
+            for (const car of this.cars || []) {
+              if (car.mode === 'turn' || car.mode === 'shopTurn') continue;
+              const along = (v.s - car.s) * car.dir; // >0: crossing ahead of the car
+              const dist = Math.hypot(car.x - v.x, car.y - v.y);
+              const approaching = along > -70 && along < range;
+              if ((approaching || dist < 190) && (!best || dist < best.dist))
+                best = { car, along, dist };
+            }
+            return best;
+          };
+          let moving = 0; // px/s actually walked this frame (legs)
+          if (v.crossPhase === 'wait') {
+            v.crossWaitT = (v.crossWaitT || 0) + dt;
+            const near = carApproach(460);
+            // Clear = nobody approaching, or a long wait behind
+            // a car that is itself stopped far off (held up by
+            // Nathaniel): crossing in front of a standing car
+            // 260+ px away cannot deadlock.
+            const clear = !near ||
+              (v.crossWaitT > 12 && near.dist > 260 &&
+                (near.car.stopped || near.car.speed < 8));
+            if (v.crossWaitT > 0.7 && clear) {
+              v.crossPhase = 'cross'; v.crossWaitT = 0;
+            }
+          }
+          if (v.crossPhase === 'cross') {
+            const rp0 = VIL.roadPointAt(v.s);
+            const target = (v.crossDir > 0 ? 1 : -1) * (rp0.w + 26);
+            const near = carApproach(320);
+            const onRoad = Math.abs(v.laneOff || 0) <= rp0.w + 6;
+            // Still on the snow edge of the START side only —
+            // past the centre he is committed: stepping "back"
+            // from the far edge would walk him across the road
+            // again in front of the car.
+            const startEdge = (v.laneOff || 0) * (-v.crossDir) > rp0.w + 6;
+            if (near && startEdge && near.dist < 330 &&
+                near.car.speed > 24) {
+              // Car coming and he is still on the snow edge:
+              // step back and wait for it like a person.
+              v.crossPhase = 'wait'; v.crossWaitT = 0;
+            } else {
+              // On the asphalt with a car bearing down: hurry
+              // across, never freeze in the middle of the road.
+              const hurry = near && onRoad && near.dist < 340;
+              const crossSp = hurry ? 128 : 84;
+              const dLane = target - (v.laneOff || 0);
+              const step = Math.max(-crossSp * dt,
+                Math.min(crossSp * dt, dLane));
+              v.laneOff = (v.laneOff || 0) + step;
+              moving = Math.abs(step) / Math.max(dt, 0.001);
+              if (Math.abs(target - v.laneOff) < 1.5) {
+                v.laneOff = target;
+                v.dir = v.crossDir; // now stroll the far verge
+                v.crossPhase = null; v.crossDir = 0;
+                v.stopT = 0.9; // a breath on the other side
+              }
+            }
+          }
+          if (!v.crossPhase) {
+            if (v.stopT > 0 || threat) {
+              if (v.stopT > 0) v.stopT -= dt;
+              v.curSp = 0;
+            } else {
+              v.s += v.dir * sp * dt;
+              moving = sp;
+              // End of the stroll: do NOT flip dir (that was
+              // the teleport) — wait, look, cross, then walk
+              // back along the other verge.
+              if (v.s >= s1 && v.dir > 0) {
+                v.s = s1; v.crossPhase = 'wait';
+                v.crossDir = -1; v.crossWaitT = 0; moving = 0;
+              } else if (v.s <= s0 && v.dir < 0) {
+                v.s = s0; v.crossPhase = 'wait';
+                v.crossDir = 1; v.crossWaitT = 0; moving = 0;
+              }
+            }
+          }
+          const rp = VIL.roadPointAt(v.s);
+          const nx = Math.cos(rp.ang + Math.PI / 2), ny = Math.sin(rp.ang + Math.PI / 2);
+          // laneOff is his real signed offset from the centreline.
+          // Old saves have none: derive it from where he stands,
+          // so loading never jumps him across the street either.
+          if (typeof v.laneOff !== 'number' || Number.isNaN(v.laneOff))
+            v.laneOff = (v.x - rp.x) * nx + (v.y - rp.y) * ny;
+          if (v.crossPhase !== 'cross') {
+            // Strolling / waiting: ease toward the verge lane of
+            // the side he is on (deepening while a car passes),
+            // at walking speed — the offset never snaps.
+            const side = v.crossPhase === 'wait'
+              ? (v.crossDir > 0 ? -1 : 1) // still on the old side
+              : (v.dir > 0 ? 1 : -1);
+            const target = side * (rp.w + v.asideLane);
+            const dLane = target - v.laneOff;
+            const maxStep = 90 * dt; // brisk step aside, never a snap
+            const step = Math.max(-maxStep, Math.min(maxStep, dLane));
+            v.laneOff += step;
+            if (!moving && Math.abs(step) > 0.01)
+              moving = Math.abs(step) / Math.max(dt, 0.001);
+          }
+          let tx = rp.x + nx * v.laneOff, ty = rp.y + ny * v.laneOff;
+          // v2.7.75: the verge lane steps around the unhitched
+          // candy machine's core instead of through its middle
+          const pushed = machinePushOut(tx, ty, v.r || 15);
+          if (pushed) { tx = pushed.x; ty = pushed.y; }
+          v.vx = (tx - v.x) / Math.max(dt, 0.001); v.vy = (ty - v.y) / Math.max(dt, 0.001);
+          v.x = tx; v.y = ty;
+          v.curSp = moving;
+          if (moving > 1) v.walkPhase += dt * (4 + moving * 0.075);
+          if (v.crossPhase === 'cross') {
+            // Face across the road, the way his feet go.
+            v.facing = rp.ang + (v.crossDir > 0 ? Math.PI / 2 : -Math.PI / 2);
+          } else if (v.crossPhase === 'wait') {
+            const near = carApproach(560);
+            v.facing = near
+              ? Math.atan2(near.car.y - v.y, near.car.x - v.x)
+              : rp.ang + (v.crossDir > 0 ? Math.PI / 2 : -Math.PI / 2);
+          } else {
+            v.facing = threat
+              ? Math.atan2(threat.car.y - v.y, threat.car.x - v.x)
+              : (v.dir > 0 ? rp.ang : rp.ang + Math.PI);
+          }
+          v.ang = v.facing;
+          continue;
+        }
+        // v2.7.78: step aside for the car, wait on the snow until
+        // it has passed, then walk back to the job.
+        if (threat && !v.aside) { v.aside = asidePoint(v); v.asideT = 9; }
+        if (v.aside) {
+          v.asideT = (v.asideT == null ? 9 : v.asideT) - dt;
+          if (v.asideT <= 0 && !threat) { v.aside = null; v.phase = 'walk'; }
+          const ad = v.aside ? Math.hypot(v.aside.x - v.x, v.aside.y - v.y) : 0;
+          if (!v.aside) { /* timed out: fall through to the job */ }
+          else if (!threat && ad < 20) {
+            v.aside = null; v.phase = 'walk'; v.curSp = 0;
+          } else {
+            v.pose = v.job === 'carryWood' ? 'carry' : 'stand';
+            if (ad > 14) {
+              steer(v, Math.atan2(v.aside.y - v.y, v.aside.x - v.x),
+                Math.min(126, 40 + ad * 1.8), dt, v.r,
+                (x, y, r) => free(x, y, r), { turn: 3.2, accel: 620, look: 80 });
+              v.facing = v.ang;
+              v.walkPhase += dt * (4 + v.curSp * 0.09);
+            } else {
+              v.curSp = Math.max(0, v.curSp - 520 * dt);
+              if (threat) v.facing = Math.atan2(threat.car.y - v.y, threat.car.x - v.x);
+              v.ang = v.facing;
+            }
+            v.vx = Math.cos(v.ang) * v.curSp; v.vy = Math.sin(v.ang) * v.curSp;
+            continue;
+          }
+        }
+        const route = routes[v.job] || [{ x: v.home.x, y: v.home.y, pose: 'stand', t: 5 }];
+        const goal = route[v.routeI % route.length];
+        const d = Math.hypot(goal.x - v.x, goal.y - v.y);
+        if (v.phase === 'work') {
+          v.pose = goal.pose;
+          v.vx = 0; v.vy = 0; v.curSp = 0;
+          if (dp < 120 && v.bubbleT <= 0) v.facing = Math.atan2(this.p.y - v.y, this.p.x - v.x);
+          else if (v.job === 'shovel' || v.job === 'sweep') v.facing = Math.PI / 2;
+          else if (v.job === 'carryWood') v.facing = Math.atan2(-545 - v.y, -1568 - v.x);
+          v.phaseT -= dt;
+          if (v.phaseT <= 0 && route.length > 1) {
+            v.routeI = (v.routeI + 1) % route.length;
+            v.phase = 'walk';
+          } else if (v.phaseT <= 0) v.phaseT = goal.t;
+        } else {
+          v.pose = v.job === 'carryWood' ? 'carry' : 'stand';
+          steer(v, Math.atan2(goal.y - v.y, goal.x - v.x), Math.min(84, 30 + d * 1.4),
+            dt, v.r, (x, y, r) => free(x, y, r), { turn: 2.8, accel: 520, look: 80 });
+          v.facing = v.ang;
+          v.vx = Math.cos(v.ang) * v.curSp; v.vy = Math.sin(v.ang) * v.curSp;
+          v.walkPhase += dt * (4 + v.curSp * 0.09);
+          if (d < 16) { v.phase = 'work'; v.phaseT = goal.t; v.curSp = 0; }
+        }
+      }
+    }
+    _updateVillageDogs(dt) {
+      // v2.7.78: dogs that behave like dogs. The old logic chased
+      // a point ORBITING Nathaniel (right-up, right-down, sprite
+      // flickering between facings) and flipped to a home-wander
+      // goal the moment he got close — two contradictory orders,
+      // exactly as reported. Now one calm state machine:
+      //   follow — Nathaniel is walking: trot at his heel, each
+      //     dog its own side, slot swung by his smoothed heading;
+      //   roam/sniff — he stands: pick ONE spot around him, walk
+      //     there, sniff a while, pick another. No re-aiming
+      //     every frame, no orbiting target.
+      //   home — he has left the village or gone far away: wander
+      //     around their own home. Village dogs NEVER cross the
+      //     gate into the playground/yard (hard boundary below).
+      const dogs = this.vdogs || [];
+      const p = this.p;
+      const GATE_X = -112; // west of the gate posts: village side only
+      const pSpeed = Math.hypot(p.vx || 0, p.vy || 0);
+      if (pSpeed > 55) {
+        this._vilPlayerMoveT = 0.7;
+        const want = Math.atan2(p.vy, p.vx);
+        this._vilPlayerAng = this._vilPlayerAng == null ? want
+          : wrapAng(turnToward(this._vilPlayerAng, want, 1.7 * dt));
+      } else if (this._vilPlayerMoveT > 0) this._vilPlayerMoveT -= dt;
+      const playerMoving = (this._vilPlayerMoveT || 0) > 0;
+      const playerInVillage = p.x < -40 && p.y < 10 && p.y > -800;
+      const ciociHere = this.cioci && this.cioci.phase === 'village';
+      dogs.forEach((d, di) => {
+        if (d.barkT > 0) d.barkT -= dt;
+        if (d.barkCd > 0) d.barkCd -= dt;
+        if (!d.mode) d.mode = 'home';
+        const dp = Math.hypot(p.x - d.x, p.y - d.y);
+        const nearThreat = dp < 140 || (ciociHere &&
+          Math.hypot(this.cioci.x - d.x, this.cioci.y - d.y) < 130);
+        // v2.7.72: dogs bark rarely — one greeting, then quiet
+        if (nearThreat && d.barkCd <= 0) {
+          d.barkCd = 16 + Math.random() * 12;
+          d.barkT = 1.5;
+          this._bark(d);
+        }
+        // engage / disengage with hysteresis, never per-frame flip
+        if (d.mode === 'home') {
+          if (playerInVillage && dp < 300) { d.mode = 'follow'; d.goalT = 0; }
+        } else if (!playerInVillage || dp > 460) {
+          d.mode = 'home'; d.goalT = 0; d.sniffT = 0;
+        }
+        // the boundary is part of collision: a dog already east of
+        // it (old save) may only walk back west through the lane
+        const dogFree = (x, y, r) => free(x, y, r) &&
+          (x <= GATE_X || (d.x > GATE_X && x <= d.x + 1));
+        const clearOfPeople = (x, y) =>
+          Math.hypot(x - p.x, y - p.y) > 58 &&
+          (!ciociHere || Math.hypot(x - this.cioci.x, y - this.cioci.y) > 72) &&
+          dogs.every((o) => o === d || Math.hypot(x - o.x, y - o.y) > 62);
+        const pickSpot = (cx, cy, rMin, rMax) => {
+          for (let i = 0; i < 16; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const rr = rMin + Math.random() * (rMax - rMin);
+            const gx = cx + Math.cos(a) * rr, gy = cy + Math.sin(a) * rr;
+            if (gx > GATE_X - 8 || gy < -770 || gy > -24) continue;
+            if (!dogFree(gx, gy, d.r)) continue;
+            if (VIL.onRoad(gx, gy, 2)) continue;
+            if (!clearOfPeople(gx, gy)) continue;
+            if (dogs.some((o) => o !== d && o.tx != null &&
+                Math.hypot(gx - o.tx, gy - o.ty) < 66)) continue;
+            d.tx = gx; d.ty = gy; return true;
+          }
+          return false;
+        };
+        let tx = null, ty = null, sp = 110, sniffing = false;
+        if (d.x > GATE_X) {
+          // east of the gate (old save / shoved): straight back west
+          tx = -210; ty = -304 + (di ? 44 : -44); sp = 190; d.mode = 'home';
+        } else if (d.mode === 'follow' && playerMoving) {
+          d.sniffT = 0;
+          const base = (this._vilPlayerAng || 0) + Math.PI + (di ? -0.82 : 0.82);
+          const slotR = di ? 104 : 92;
+          // first slot clear of Cioci / the other dog / solids wins;
+          // candidates step around Nathaniel, never onto anybody
+          for (const off of [0, 0.75, -0.75, 1.5, -1.5, 2.3, -2.3]) {
+            const gx = p.x + Math.cos(base + off) * slotR;
+            const gy = p.y + Math.sin(base + off) * slotR;
+            if (gx > GATE_X - 6) continue;
+            if (!dogFree(gx, gy, d.r)) continue;
+            if (ciociHere && Math.hypot(gx - this.cioci.x, gy - this.cioci.y) < 72) continue;
+            if (dogs.some((o) => o !== d && Math.hypot(gx - o.x, gy - o.y) < 58)) continue;
+            tx = gx; ty = gy; break;
+          }
+          if (tx == null) { tx = Math.min(p.x - 70, GATE_X - 20); ty = p.y + (di ? 56 : -56); }
+          d.tx = tx; d.ty = ty;
+          const dd0 = Math.hypot(tx - d.x, ty - d.y);
+          sp = dd0 > 190 ? 258 : dd0 > 90 ? 214 : 172;
+        } else {
+          // roam around Nathaniel (standing) or around home
+          const anchor = d.mode === 'follow' ? p : d.home;
+          const rMin = d.mode === 'follow' ? 78 : 30;
+          const rMax = d.mode === 'follow' ? 172 : 150;
+          d.goalT = (d.goalT || 0) - dt;
+          if (d.sniffT > 0) {
+            d.sniffT -= dt; sniffing = true;
+            if (d.sniffT <= 0) d.goalT = 0; // next spot after the sniff
+          } else {
+            const ddGoal = Math.hypot((d.tx || d.x) - d.x, (d.ty || d.y) - d.y);
+            const anchorMoved = d.anchorX == null ||
+              Math.hypot(anchor.x - d.anchorX, anchor.y - d.anchorY) > 84;
+            if (d.goalT <= 0 || anchorMoved) {
+              if (pickSpot(anchor.x, anchor.y, rMin, rMax)) {
+                d.anchorX = anchor.x; d.anchorY = anchor.y;
+                d.goalT = 8; // committed: no new orders mid-walk
+              } else { d.goalT = 1.2; d.sniffT = 1.4; sniffing = true; }
+            } else if (ddGoal < 18) {
+              d.sniffT = 1.7 + Math.random() * 1.9; sniffing = true;
+            }
+            if (!sniffing) { tx = d.tx; ty = d.ty; sp = 112; }
+          }
+        }
+        if (tx != null) {
+          const dd = Math.hypot(tx - d.x, ty - d.y);
+          if (dd > 13) {
+            steer(d, Math.atan2(ty - d.y, tx - d.x),
+              Math.min(sp, 42 + dd * 1.9), dt, d.r, dogFree,
+              { turn: 3.1, accel: 680, look: 74 });
+            d.facing = wrapAng(turnToward(d.facing == null ? d.ang : d.facing, d.ang, 5.2 * dt));
+            d.walkPhase += dt * (5 + d.curSp * 0.11);
+          } else {
+            d.curSp = Math.max(0, d.curSp - 520 * dt);
+            if (d.mode === 'follow')
+              d.facing = wrapAng(turnToward(d.facing, Math.atan2(p.y - d.y, p.x - d.x), 2.6 * dt));
+            d.ang = d.facing;
+            d.walkPhase += dt * 3;
+          }
+        } else { // sniffing: stand, nose down, look about slowly
+          d.curSp = Math.max(0, d.curSp - 560 * dt);
+          const look = d.mode === 'follow'
+            ? Math.atan2(p.y - d.y, p.x - d.x)
+            : (d.facing || 0) + Math.sin((this.time || 0) * 0.7 + (d.seed || 0) * 9) * dt * 0.8;
+          d.facing = wrapAng(turnToward(d.facing == null ? d.ang : d.facing, look, 2.2 * dt));
+          d.ang = d.facing;
+          d.walkPhase += dt * 2.2;
+        }
+        d.vx = Math.cos(d.ang) * d.curSp; d.vy = Math.sin(d.ang) * d.curSp;
+        // v2.7.78: sprite facing with diagonal dead zone + hold
+        // (faceHeading, the yard dogs' anti-flicker rule) instead
+        // of raw dirFrom, which blinked right-up-right-down.
+        faceHeading(d, dt, 0.22);
+      });
+      // v2.7.77 separation, gentled in v2.7.78: the dog steps
+      // aside at walking pace (capped step, boundary respected)
+      // instead of teleporting the full overlap in one frame.
+      const stepAside = (d, ox, oy, minD) => {
+        let dx = d.x - ox, dy = d.y - oy;
+        let dist = Math.hypot(dx, dy);
+        if (dist >= minD) return;
+        if (dist < 0.01) { dx = Math.cos((d.seed || 0) * 9); dy = Math.sin((d.seed || 0) * 9); dist = 1; }
+        const ux = dx / dist, uy = dy / dist;
+        const need = Math.min(minD - dist, 96 * dt);
+        for (const rot of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]) {
+          const ca = Math.cos(rot), sa = Math.sin(rot);
+          const nx = d.x + (ux * ca - uy * sa) * need;
+          const ny = d.y + (ux * sa + uy * ca) * need;
+          if (nx > GATE_X && d.x <= GATE_X) continue;
+          if (free(nx, ny, d.r)) { d.x = nx; d.y = ny; return; }
+        }
+      };
+      for (let pass = 0; pass < 2; pass++) {
+        for (const d of dogs) {
+          if (ciociHere) stepAside(d, this.cioci.x, this.cioci.y, 56);
+          if (playerInVillage) stepAside(d, p.x, p.y, 46);
+          for (const o of dogs) if (o !== d) stepAside(d, o.x, o.y, 54);
+        }
+      }
+    }
+    // v2.7.76: deer that behave like deer. Graze with the head
+    // down, wander a few steps, graze again; freeze and stare at
+    // whatever startled them (turning smoothly, never snapping
+    // around); then gallop AWAY from the threat across the
+    // fields, look back, and trot home when it is quiet. Two of
+    // them graze the field together.
+    _updateDeer(dt) {
+      if (!VIL) return;
+      // v2.7.77: ONE shared "look, a deer" per sighting of the
+      // pair — it re-arms only once Nathaniel has gone well away
+      // from BOTH deer, so coming back is a fresh sighting.
+      const farFromBoth = [this.deer, this.deer2].every((dr) =>
+        !dr || Math.hypot(this.p.x - dr.x, this.p.y - dr.y) > 620);
+      if (farFromBoth) this.deerLineSaid = false;
+      if (this.deer) this._updateOneDeer(dt, this.deer, true);
+      if (this.deer2) this._updateOneDeer(dt, this.deer2, true);
+    }
+    _updateOneDeer(dt, d, voice) {
+      const threats = [this.p];
+      if (this.cioci) threats.push(this.cioci);
+      for (const dg of this.vdogs || []) threats.push(dg);
+      for (const car of this.cars || []) threats.push(car);
+      let nearest = 1e9, threat = null;
+      for (const th of threats) {
+        const dist = Math.hypot(th.x - d.x, th.y - d.y);
+        if (dist < nearest) { nearest = dist; threat = th; }
+      }
+      const home = d.home || VIL.DEER_HOME;
+      // head down only while standing and grazing, eased both ways
+      const grazeWant = (d.mode === 'graze' && (d.curSp || 0) < 8) ? 1 : 0;
+      d.grazeAmt = Math.max(0, Math.min(1,
+        (d.grazeAmt || 0) + (grazeWant ? dt * 1.4 : -dt * 3.2)));
+      const moveTo = (tx, ty, sp, turn) => {
+        const dd = Math.hypot(tx - d.x, ty - d.y);
+        if (dd < 12) { d.curSp = Math.max(0, d.curSp - 600 * dt); d.vx = 0; d.vy = 0; return dd; }
+        steer(d, Math.atan2(ty - d.y, tx - d.x),
+          Math.min(sp, 46 + dd * 1.7), dt, d.r,
+          (x, y, r) => free(x, y, r), { turn: turn || 2.4, accel: 700, look: 80 });
+        // the pose follows the heading smoothly, never snaps
+        d.facing = turnToward(d.facing, d.ang, 3.8 * dt);
+        d.vx = Math.cos(d.ang) * d.curSp; d.vy = Math.sin(d.ang) * d.curSp;
+        d.walkPhase += dt * (1 + d.curSp * 0.048);
+        return dd;
+      };
+      const stand = () => {
+        d.curSp = Math.max(0, (d.curSp || 0) - 700 * dt);
+        d.vx = 0; d.vy = 0;
+      };
+      const lookAt = (tx, ty, rate) => {
+        d.facing = turnToward(d.facing, Math.atan2(ty - d.y, tx - d.x), rate * dt);
+        d.ang = d.facing;
+      };
+      const enterFlee = () => {
+        d.mode = 'flee'; d.fleeT = 0;
+        // one fixed bolt destination: away from the threat,
+        // kept inside the open field north of the road, so she
+        // runs a clean line instead of orbiting a moving target
+        let away = threat ? Math.atan2(d.y - threat.y, d.x - threat.x) : d.facing;
+        const alongField = Math.atan2(-700 - d.y, (d.x > home.x ? -1620 : -800) - d.x);
+        away += Math.max(-0.65, Math.min(0.65, wrapAng(alongField - away))) * 0.5;
+        d.fleeTx = Math.max(-1780, Math.min(-680, d.x + Math.cos(away) * 560));
+        d.fleeTy = Math.max(-752, Math.min(-588, d.y + Math.sin(away) * 560));
+      };
+      d.modeT -= dt;
+      if (d.mode === 'graze') {
+        if (nearest < 230) {
+          d.mode = 'alert'; d.modeT = 0.85; stand();
+          // v2.7.77: Nathaniel OR Cioci says it — one of the two,
+          // never both one after the other. (Cioci trailing behind
+          // used to chime in 1.5 s after Nathaniel every time.)
+          const playerDist = Math.hypot(this.p.x - d.x, this.p.y - d.y);
+          if (voice && !this.deerLineSaid && playerDist < 430) {
+            this.deerLineSaid = true;
+            d.saidLine = true;
+            const ciociSpeaks = this.cioci && this.cioci.phase === 'village' &&
+              Math.random() < 0.5;
+            if (ciociSpeaks)
+              this._ciociSay(this.cioci, { text: 'Look, a deer! 🦌', voice: 'cioci_deer' }, 3.4);
+            else
+              this.say('Look! A deer! 🦌');
+          }
+        } else if (Math.hypot(d.tx - d.x, d.ty - d.y) > 16) {
+          moveTo(d.tx, d.ty, 48, 2.0); // amble to the next patch
+        } else {
+          stand();
+          if (d.modeT <= 0) {
+            // graze a while, then pick a nearby patch (or stay)
+            d.modeT = 3.5 + Math.random() * 4.5;
+            if (Math.random() < 0.8) {
+              const gx = home.x + (Math.random() - 0.5) * 260;
+              const gy = home.y + (Math.random() - 0.5) * 110;
+              if (free(gx, gy, d.r)) { d.tx = gx; d.ty = gy; }
+            }
+          }
+        }
+      } else if (d.mode === 'alert') {
+        stand();
+        if (threat) lookAt(threat.x, threat.y, 2.6); // ears up, stare
+        if (nearest > 340) { d.mode = 'graze'; d.modeT = 2.5; d.tx = d.x; d.ty = d.y; }
+        else if (d.modeT <= 0) enterFlee();
+      } else if (d.mode === 'flee') {
+        d.fleeT = (d.fleeT || 0) + dt;
+        if (d.fleeTx == null) enterFlee();
+        const dd = moveTo(d.fleeTx, d.fleeTy, 268, 3.2);
+        if (dd < 46 && nearest < 430 && d.fleeT < 8) enterFlee(); // still chased: bolt again
+        else if ((d.fleeT > 2.2 && nearest > 430) || d.fleeT > 9 || dd < 30) {
+          d.mode = 'hide'; d.modeT = 3.5 + Math.random() * 3; d.fleeTx = null;
+        }
+      } else if (d.mode === 'hide') {
+        stand();
+        if (threat && nearest < 460) lookAt(threat.x, threat.y, 2.2);
+        if (nearest < 210) enterFlee();
+        else if (d.modeT <= 0) { d.mode = 'return'; d.modeT = 40; }
+      } else if (d.mode === 'return') {
+        if (nearest < 215) { d.mode = 'alert'; d.modeT = 0.7; stand(); }
+        else {
+          const dd = moveTo(home.x, home.y, 98, 2.6); // trot home
+          if (dd < 36 || d.modeT <= 0) {
+            d.mode = 'graze'; d.modeT = 3 + Math.random() * 3;
+            d.saidLine = false; d.tx = d.x; d.ty = d.y;
+          }
+        }
+      } else { d.mode = 'graze'; d.modeT = 3; }
+    }
+    // --- cars: drive the winding road, STOP for pedestrians, wait,
+    // honk, never run anyone over
+    _updateCars(dt) {
+      if (!VIL) return;
+      const playerNearVillage = this.inVillage(this.p.x, this.p.y);
+      this.carTimer -= dt;
+      // v2.7.68: ONE car at a time and only once in a while —
+      // it comes from the far (shop) end, drives to the turning
+      // area in front of the yard entrance, turns around there
+      // and drives back. Long quiet gaps between visits.
+      if (playerNearVillage && this.carTimer <= 0 && (this.cars || []).length < 1) {
+        const spawnS = VIL.ROAD_LEN - 90;
+        const spawnPt = VIL.roadPointAt(spawnS);
+        if (Math.hypot(spawnPt.x - this.p.x, spawnPt.y - this.p.y) < 420) {
+          this.carTimer = 4; // never materialise on top of Nathaniel
+        } else {
+        this.carTimer = 58 + Math.random() * 36;
+        const cols = ['#b43a2e', '#2e5a8a', '#3a7a4f', '#c2852e', '#6b4a8a', '#8a8f96'];
+        this.cars.push({
+          s: spawnS,
+          dir: -1, mode: 'road', turned: false,
+          speed: 0, cruise: 128 + Math.random() * 30,
+          color: cols[Math.floor(Math.random() * cols.length)],
+          x: 0, y: 0, ang: 0, stopped: false, waitT: 0, hornT: 0, hornCd: 0,
+          seed: Math.random(), shopTurns: 0, leaving: false,
+        });
+        }
+      } else if (this.carTimer <= 0) {
+        this.carTimer = 5;
+      }
+      const peds = [this.p];
+      if (this.cioci) peds.push(this.cioci);
+      for (const v of this.villagers || []) peds.push(v);
+      for (const d of this.vdogs || []) peds.push(d);
+      if (this.machine && this.machine.state !== 'barn') peds.push(this.machine);
+      if (this.yardSled && this.yardSled.state !== 'gone') peds.push(this.yardSled);
+      for (let i = this.cars.length - 1; i >= 0; i--) {
+        const car = this.cars[i];
+        if (car.hornT > 0) car.hornT -= dt;
+        if (car.hornCd > 0) car.hornCd -= dt;
+        // v2.7.68: position by mode — road lane, the turning
+        // loop on the plac manewrowy, or blending back onto the
+        // westbound lane after the turn.
+        if (!car.mode) car.mode = 'road'; // pre-2.7.68 saves
+        if (car.mode === 'road' && car.dir < 0 && !car.turned && car.s <= 245) {
+          if (car.s < 150) { this.cars.splice(i, 1); continue; } // old save past the gate
+          car.mode = 'turn'; car.turnD = 0; car.turned = true;
+        }
+        // v2.7.78: the shop end. A westbound car no longer
+        // VANISHES at the end of the road by the shop — it drives
+        // out onto the snow south of the shop, swings round in a
+        // wide arc and heads back east. It only leaves for good
+        // at that end when Nathaniel is far away AND it has
+        // already made the snow turn at least once, so nobody
+        // ever watches it disappear.
+        if (car.mode === 'road' && car.dir > 0 && !car.leaving &&
+            car.s >= VIL.ROAD_LEN - 215) {
+          const farFromPlayer = Math.hypot(this.p.x - car.x, this.p.y - car.y) > 920;
+          if ((car.shopTurns || 0) >= 1 && farFromPlayer) {
+            car.leaving = true; // unseen exit, long quiet gap follows
+          } else if (car.s > VIL.ROAD_LEN - 66) {
+            this.cars.splice(i, 1); continue; // old save past the turn
+          } else {
+            car.mode = 'shopTurn'; car.turnD = 0;
+            car.shopS = car.s; car.shopTurns = (car.shopTurns || 0) + 1;
+            car.uturning = true;
+          }
+        }
+        const lanePos = () => {
+          const rp = VIL.roadPointAt(car.s);
+          const lane = car.dir > 0 ? 24 : -24; // v2.7.67 wide road, slim car core
+          const nx = Math.cos(rp.ang + Math.PI / 2), ny = Math.sin(rp.ang + Math.PI / 2);
+          return { x: rp.x + nx * lane, y: rp.y + ny * lane,
+            ang: car.dir > 0 ? rp.ang : rp.ang + Math.PI };
+        };
+        // U-turn path across the turning bulb: east along the
+        // south lane, swing round the east end, back west on the
+        // north lane (cubic Bezier, sampled by arc length).
+        const turnPath = () => {
+          const P = [[-218, -279], [-82, -279], [-82, -323], [-218, -323]];
+          const pts = [];
+          for (let k = 0; k <= 48; k++) {
+            const t = k / 48, u = 1 - t;
+            pts.push({
+              x: u*u*u*P[0][0] + 3*u*u*t*P[1][0] + 3*u*t*t*P[2][0] + t*t*t*P[3][0],
+              y: u*u*u*P[0][1] + 3*u*u*t*P[1][1] + 3*u*t*t*P[2][1] + t*t*t*P[3][1],
+            });
+          }
+          let len = 0; pts[0].d = 0;
+          for (let k = 1; k < pts.length; k++) {
+            len += Math.hypot(pts[k].x - pts[k-1].x, pts[k].y - pts[k-1].y);
+            pts[k].d = len;
+          }
+          return { pts, len };
+        };
+        // v2.7.78: snow U-turn by the shop — off the westbound
+        // lane, west past the road end, south onto the snowfield,
+        // east along the packed snow, merging back onto the
+        // eastbound lane. Catmull-Rom through hand-placed points
+        // (clear of the shop door, Mrs Byrne, props, cemetery).
+        const shopTurnPath = () => {
+          const s0 = car.shopS || (VIL.ROAD_LEN - 215);
+          const rp = VIL.roadPointAt(s0);
+          const nx = Math.cos(rp.ang + Math.PI / 2), ny = Math.sin(rp.ang + Math.PI / 2);
+          const wx = Math.cos(rp.ang), wy = Math.sin(rp.ang); // westbound unit
+          const A = { x: rp.x + nx * 24, y: rp.y + ny * 24 };
+          const offs = [[0, 0], [96, 4], [186, 42], [200, 102],
+            [136, 148], [6, 158], [-92, 132]];
+          const ctrl = offs.map(([along, south]) => ({
+            x: A.x + wx * along - nx * south,
+            y: A.y + wy * along - ny * south,
+          }));
+          const rp2 = VIL.roadPointAt(Math.max(160, s0 - 215));
+          const nx2 = Math.cos(rp2.ang + Math.PI / 2), ny2 = Math.sin(rp2.ang + Math.PI / 2);
+          ctrl.push({ x: rp2.x - nx2 * 24, y: rp2.y - ny2 * 24 }); // eastbound lane
+          const ext = [ctrl[0], ...ctrl, ctrl[ctrl.length - 1]];
+          const pts = [];
+          for (let j = 1; j < ext.length - 2; j++) {
+            const p0 = ext[j - 1], p1 = ext[j], p2 = ext[j + 1], p3 = ext[j + 2];
+            for (let k = 0; k < 14; k++) {
+              const t = k / 14, t2 = t * t, t3 = t2 * t;
+              const cr = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * t +
+                (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+              pts.push({ x: cr(p0.x, p1.x, p2.x, p3.x), y: cr(p0.y, p1.y, p2.y, p3.y) });
+            }
+          }
+          pts.push({ ...ctrl[ctrl.length - 1] });
+          let len = 0; pts[0].d = 0;
+          for (let k = 1; k < pts.length; k++) {
+            len += Math.hypot(pts[k].x - pts[k-1].x, pts[k].y - pts[k-1].y);
+            pts[k].d = len;
+          }
+          return { pts, len };
+        };
+        if (car.mode === 'turn' || car.mode === 'shopTurn') {
+          const { pts, len } = car.mode === 'shopTurn' ? shopTurnPath() : turnPath();
+          car.turnLen = len;
+          const d = Math.max(0, Math.min(len, car.turnD || 0));
+          let k = 1; while (k < pts.length - 1 && pts[k].d < d) k++;
+          const a = pts[k - 1], b = pts[k];
+          const f = b.d > a.d ? (d - a.d) / (b.d - a.d) : 0;
+          car.x = a.x + (b.x - a.x) * f;
+          car.y = a.y + (b.y - a.y) * f;
+          car.ang = Math.atan2(b.y - a.y, b.x - a.x);
+        } else if (car.mode === 'merge') {
+          const lp = lanePos();
+          const f = Math.min(1, car.mergeT || 0);
+          const e = f * f * (3 - 2 * f);
+          car.x = car.mergeFrom.x + (lp.x - car.mergeFrom.x) * e;
+          car.y = car.mergeFrom.y + (lp.y - car.mergeFrom.y) * e;
+          let da = lp.ang - car.mergeFrom.ang;
+          while (da > Math.PI) da -= Math.PI * 2;
+          while (da < -Math.PI) da += Math.PI * 2;
+          car.ang = car.mergeFrom.ang + da * e;
+        } else {
+          const lp = lanePos();
+          car.x = lp.x; car.y = lp.y; car.ang = lp.ang;
+        }
+        // anyone in the way ahead? brake to a stop and wait.
+        // v2.7.68: brake EARLY and proportionally, and never creep
+        // into the pedestrian — the old fixed brake from cruise
+        // stopped the bumper inside Nathaniel's body circle
+        // (44 px centre-to-centre), wedging him in front of the
+        // car. Now the car eases to a halt ~95 px ahead of anyone
+        // in its lane and hard-stops if someone steps in close.
+        const fx = Math.cos(car.ang), fy = Math.sin(car.ang);
+        let blocked = false;
+        let blockedByPerson = false;
+        let nearestAhead = Infinity;
+        let nearestBehind = Infinity;
+        for (const ped of peds) {
+          const dx = ped.x - car.x, dy = ped.y - car.y;
+          const ahead = dx * fx + dy * fy;
+          const side = Math.abs(-dx * fy + dy * fx);
+          if (ahead > -10 && ahead < 210 && side < 46) {
+            blocked = true;
+            if (ped === this.p || ped === this.cioci) blockedByPerson = true;
+            if (ahead < nearestAhead) nearestAhead = ahead;
+          }
+          // v2.7.77: reversing needs the way BEHIND clear too
+          if (ahead < -18 && ahead > -130 && side < 48 &&
+              -ahead < nearestBehind) nearestBehind = -ahead;
+          // v2.7.77: proximity freeze only for someone in the
+          // FRONT half — a villager sweeping beside the road
+          // (Mrs Byrne by the shop) or a person behind the car
+          // must not strand it; the ahead cone protects the path
+          // v2.7.78: proximity freeze only inside the lane's
+          // width — a villager beside the road (Mr Doyle at
+          // 63-76 px from the lane centre) steps aside himself
+          // now and must not strand the car honking at him.
+          if (!car.uturning && ahead > -24 && side < 54 && Math.hypot(dx, dy) < 72) blocked = true;
+        }
+        // v2.7.77: the shop end of the road (west). A car held up
+        // here does NOT stand honking at the end of the road —
+        // it reverses and turns around on the street instead.
+        const nearShopEnd = car.s > VIL.ROAD_LEN - 760;
+        // keep distance from the car ahead
+        for (const other of this.cars) {
+          if (other === car || other.dir !== car.dir) continue;
+          const gap = (other.s - car.s) * car.dir;
+          if (gap > 0 && gap < 118) blocked = true;
+        }
+        if (car.mode === 'reverse') {
+          // v2.7.77: back up along the lane, slowly, only while
+          // nobody is behind; then swing round (U-turn merge
+          // onto the opposite lane) and drive off the other way.
+          car.reversing = true;
+          car.stopped = nearestBehind < 84 && car.speed < 6;
+          const rTarget = nearestBehind === Infinity ? 46
+            : Math.max(0, Math.min(46, (nearestBehind - 80) * 1.7));
+          car.speed += Math.max(-260 * dt, Math.min(160 * dt, rTarget - car.speed));
+          if (car.speed < 0) car.speed = 0;
+          if (nearestBehind < 72) car.speed = 0; // someone right behind: wait, no honk
+          const step = car.speed * dt;
+          car.s -= car.dir * step;
+          car.revD = (car.revD || 0) - step;
+          const sClamped = Math.max(170, Math.min(VIL.ROAD_LEN - 66, car.s));
+          if (sClamped !== car.s) { car.s = sClamped; car.revD = 0; }
+          if (car.revD <= 0) {
+            car.dir = -car.dir;
+            if (car.dir < 0) car.turned = false; // eastbound again: plac turn still ahead
+            car.mode = 'merge'; car.mergeT = 0; car.mergeDur = 2.3;
+            car.mergeFrom = { x: car.x, y: car.y, ang: car.ang };
+            car.uturning = true; car.reversing = false;
+            car.speed = Math.min(car.speed, 30);
+          }
+          continue;
+        }
+        car.reversing = false;
+        const cap = car.mode === 'shopTurn' ? Math.min(car.cruise, 54)
+          : car.mode === 'turn' ? Math.min(car.cruise, 62)
+          : car.uturning ? Math.min(car.cruise, 54) : car.cruise; // slow on the plac / U-turn
+        let target = cap;
+        if (blocked) {
+          target = nearestAhead === Infinity ? 0
+            : Math.max(0, Math.min(cap, (nearestAhead - 95) * 1.7));
+          if (nearestAhead < 82) { target = 0; car.speed = 0; } // stepped in close: freeze, never push into him
+        }
+        const accel = blocked ? 460 : 120;
+        car.speed += Math.max(-accel * dt, Math.min(accel * dt, target - car.speed));
+        if (car.speed < 0) car.speed = 0;
+        car.stopped = blocked && car.speed < 6;
+        if (car.stopped) {
+          car.waitT += dt;
+          if (this.cioci && this.cioci.phase === 'village' &&
+              Math.hypot(this.p.x - car.x, this.p.y - car.y) < 300 &&
+              !this.villageFlags.carWarned) {
+            this.villageFlags.carWarned = true;
+            this._ciociSay(this.cioci, { text: 'Careful, Nathaniel! A car is coming! 🚗', voice: 'cioci_car' }, 4.0);
+          }
+          // Nathaniel/Cioci holding it up at the shop end: turn
+          // round promptly. A villager just crossing the road
+          // gets a proper wait first — she clears in seconds,
+          // and reversing for her only ping-pongs the car.
+          if (nearShopEnd && car.mode !== 'turn' && car.mode !== 'shopTurn' &&
+              car.s < VIL.ROAD_LEN - 430 &&
+              car.waitT > (blockedByPerson ? 2.2 : 7)) {
+            // v2.7.77: held up at the shop end — reverse and
+            // turn around on the street, never stand there
+            // honking like a fool at the end of the road
+            car.mode = 'reverse'; car.revD = 92; car.waitT = 0;
+            car.hornT = 0; car.speed = 0; car.stopped = false;
+          } else if (car.waitT > 2.6 && car.hornCd <= 0) {
+            car.hornCd = 5; car.hornT = 1.1; car.waitT = 0;
+            this._tone('square', 392, 392, 0.22, 0.16, car);
+            setTimeout(() => this._tone('square', 392, 392, 0.18, 0.14, car), 260);
+          }
+        } else car.waitT = 0;
+        if (car.mode === 'turn' || car.mode === 'shopTurn') {
+          car.turnD = (car.turnD || 0) + car.speed * dt;
+          if (car.turnD >= (car.turnLen || 1e9)) {
+            if (car.mode === 'shopTurn') {
+              // back on the eastbound lane, plac turn ahead again
+              car.mode = 'road'; car.dir = -1; car.turned = false;
+              car.uturning = false;
+              car.s = Math.max(160, (car.shopS || VIL.ROAD_LEN - 215) - 215);
+            } else {
+              car.mode = 'merge'; car.dir = 1; car.s = 248; car.mergeT = 0;
+              car.mergeFrom = { x: car.x, y: car.y, ang: car.ang };
+            }
+          }
+        } else {
+          car.s += car.dir * car.speed * dt;
+          if (car.mode === 'merge') {
+            car.mergeT = (car.mergeT || 0) + dt / (car.mergeDur || 1.3);
+            if (car.mergeT >= 1) { car.mode = 'road'; car.uturning = false; }
+          }
+          // v2.7.78: gone only on the unseen far-away exit
+          if (car.s > VIL.ROAD_LEN - 60) this.cars.splice(i, 1);
+        }
+      }
+      VIL_CAR_SOLIDS = (this.cars || []).map((c) => ({ x: c.x, y: c.y, ang: c.ang }));
+    }
+    // --- Cioci comes along to the village (v2.7.67: she pops in
+    // at the scene gate right behind Nathaniel when he crosses)
+    _ciociVillageArrive() {
+      const p = this.p;
+      if (!p || this.fleeing) return;
+      if (!this.cioci) {
+        // v2.7.70: towing the cart, she arrives south of him,
+        // not inside the cart trailing east of the gate spawn
+        const towing = this.machine && this.machine.state === 'carried';
+        const sx = towing ? p.x - 6 : p.x + 64, sy = towing ? p.y + 62 : p.y + 34;
+        this.startCiociVisit();
+        if (this.cioci) {
+          const c = this.cioci;
+          c.x = sx; c.y = sy; c.phase = 'village'; c.phaseT = 0;
+          c.greeted = true; c.saidCold = true;
+          c.ang = Math.atan2(p.y - sy, p.x - sx); c.dir = dirOf(c.ang);
+          c.villageWalkT = 26 + Math.random() * 18;
+          c.shopSaid = false; c.carWarnCd = 0;
+          this._ciociSay(c, { text: "Wait for me, Nathaniel! I'll come with you! 🧣", voice: 'cioci_come_with_you' }, 5.4);
+          this.stars(sx, sy - 20, '#9bf6df', 10);
+        }
+      } else if (this.cioci.phase === 'seek' || this.cioci.phase === 'stand' ||
+                 this.cioci.phase === 'follow' || this.cioci.phase === 'return') {
+        const c = this.cioci;
+        const towing = this.machine && this.machine.state === 'carried';
+        c.x = towing ? p.x - 6 : p.x + 64; c.y = towing ? p.y + 62 : p.y + 34;
+        c.vx = 0; c.vy = 0; c.curSp = 0;
+        c.phase = 'village'; c.phaseT = 0;
+        c.villageWalkT = 26 + Math.random() * 18;
+        c.shopSaid = false; c.carWarnCd = 0;
+        this._ciociSay(c, { text: "Wait for me, Nathaniel! I'll come with you! 🧣", voice: 'cioci_come_with_you' }, 5.4);
+      }
+    }
+    _updateCiociVillage(dt) {
+      const c = this.cioci, p = this.p;
+      if (!c || c.phase !== 'village') return;
+      if (c.carWarnCd > 0) c.carWarnCd -= dt;
+      c.villageWalkT = (c.villageWalkT == null ? 30 : c.villageWalkT) - dt;
+      if (c.villageWalkT <= 0 && this.inVillage(p.x, p.y)) {
+        c.villageWalkT = 34 + Math.random() * 22;
+        if (c.bubbleT <= 0)
+          this._ciociSay(c, { text: 'What a lovely walk. Stay close to me, sweetheart. 🧣', voice: 'cioci_village_walk' }, 5.5);
+      }
+      if (!c.shopSaid && VIL && Math.hypot(p.x - VIL.SHOP.doorX, p.y - VIL.SHOP.doorY) < 230) {
+        c.shopSaid = true;
+        if (c.bubbleT <= 0)
+          this._ciociSay(c, { text: "Let's see what the shop has today. 🛍️", voice: 'cioci_shop' }, 3.6);
+      }
+      // warn about a car bearing down on Nathaniel on the road
+      if (c.carWarnCd <= 0 && VIL && VIL.onRoad(p.x, p.y, 6)) {
+        for (const car of this.cars || []) {
+          if (car.speed > 40 && Math.hypot(car.x - p.x, car.y - p.y) < 270) {
+            c.carWarnCd = 14;
+            if (c.bubbleT <= 0)
+              this._ciociSay(c, { text: 'Careful, Nathaniel! A car is coming! 🚗', voice: 'cioci_car' }, 4.0);
+            break;
+          }
+        }
+      }
+      // follow at a companion distance, A* around everything
+      const d = Math.hypot(p.x - c.x, p.y - c.y);
+      c.vx = Math.cos(c.ang) * (c.curSp || 0); // fresh velocity for snowball lead
+      c.vy = Math.sin(c.ang) * (c.curSp || 0);
+      if (d > 84) {
+        const sp = d > 260 ? 242 : 188; // she keeps up on the walk
+        this._ciociStep(c, p.x, p.y, sp, dt);
+      } else {
+        c.ang = wrapAng(turnToward(c.ang, Math.atan2(p.y - c.y, p.x - c.x), 3.2 * dt));
+        c.dir = dirOf(c.ang); c.moving = false;
+        c.curSp = Math.max(0, c.curSp - 420 * dt);
+      }
+    }
+    // --- candy floss sales: a kid in range every 25-35 s
+    // v2.7.73 (Castiel's rule): the placed machine farms on its
+    // own — the euro ALWAYS lands, wherever Nathaniel is. But he
+    // only says "One euro! Thank you!" (bubble + voice, and the
+    // coin sound / toast in game.js) when the machine is inside
+    // his SIGHT circle: a generous radius around him, much wider
+    // than what fits on the phone screen (~358x776 world units at
+    // 100% zoom), yet nowhere near across the village. From far
+    // away he simply does not know a sale happened — no line, no
+    // announcement, the counter just quietly ticks up. The same
+    // gate covers the final "All the sugar is gone!": discovered
+    // at the machine, not announced from the other end of town.
+    _candySaleSeen(m) {
+      if (!this.active || !this.p || !m) return false;
+      return Math.hypot(this.p.x - m.x, this.p.y - m.y) <= 600;
+    }
+    // One shared sale completion for both customer kinds
+    // (villager in the village, kid on the playground/rink), so
+    // the sight rule can never drift between the two paths.
+    _completeCandySale(m) {
+      if (!this.candy.hasSugar || this.candy.sold >= 30 || !m || m.state !== 'placed') return false;
+      this.candy.sold += 1;
+      const seen = this._candySaleSeen(m);
+      this.lastCandySale = { // QA: proof of the sight gate
+        sold: this.candy.sold, seen,
+        dist: this.p ? Math.round(Math.hypot(this.p.x - m.x, this.p.y - m.y)) : null,
+        at: this.time || 0,
+      };
+      if (this.onGainEuros) this.onGainEuros(1, 'candy', { silent: !seen });
+      this.float(m.x, m.y - 74, '+€1 🍭', '#ffb7d9'); // v2.7.74 above the little dome
+      this.stars(m.x, m.y - 24, '#ffb7d9', 10);
+      if (seen) this.say(this.candy.sold >= 30 ? 'All the sugar is gone! 🍭' : 'One euro! Thank you! 🍭');
+      if (this.candy.sold >= 30) {
+        this.candy.hasSugar = false;
+        this.shop.sugarGone = true;
+        // v2.7.83: selling has just ENDED (30th floss, sugar
+        // gone) — only now does the 30-minute delivery clock
+        // start. Not at purchase, not at placing the machine,
+        // not at the first sale: from this exact moment.
+        this.shop.sugarSoldOutAt = Date.now();
+        this.shop.sugarRestockAt = this.shop.sugarSoldOutAt + SUGAR_RESTOCK_MS;
+      }
+      return true;
+    }
+    _candyRoute(k, tx, ty) {
+      // waypoint route through the gates that actually exist:
+      // rink -> west gap -> playground -> village gate -> machine
+      const pts = [];
+      const zone = (x, y) => (x < 600 && y < -30) ? 'play' : (y < 14 ? 'field' : 'yard');
+      const from = zone(k.x, k.y), to = zone(tx, ty);
+      const order = ['field', 'play'];
+      const fi = order.indexOf(from), ti = order.indexOf(to);
+      if (fi >= 0 && ti >= 0 && fi !== ti) {
+        const step = ti > fi ? 1 : -1;
+        for (let i = fi; i !== ti; i += step) {
+          if ((order[i] === 'field' && step > 0) || (order[i] === 'play' && step < 0))
+            pts.push({ x: 566, y: -270 }, { x: 632, y: -270 });
+        }
+        if (step < 0) pts.reverse();
+      }
+      pts.push({ x: tx, y: ty });
+      return pts;
+    }
+    _updateCandyVillager(v, dt) {
+      // v2.7.67: a villager walks to the machine, buys a floss
+      // for €1, eats it on the way back to their job.
+      const c = v.candy, m = this.machine;
+      if (!c) return;
+      const finish = () => {
+        v.candy = null; v.phase = 'work'; v.phaseT = 2; v.curSp = 0;
+        if (this.candy && this.candy.customerId === c.id) this.candy.customerId = null;
+      };
+      const step = (tx, ty, sp) => {
+        const d = Math.hypot(tx - v.x, ty - v.y);
+        if (d < 20) { v.curSp = 0; return true; }
+        steer(v, Math.atan2(ty - v.y, tx - v.x), Math.min(sp, 44 + d * 1.5),
+          dt, v.r, (x, y, r) => free(x, y, r), { turn: 3.0, accel: 620, look: 82 });
+        v.facing = v.ang;
+        v.vx = Math.cos(v.ang) * v.curSp; v.vy = Math.sin(v.ang) * v.curSp;
+        v.walkPhase += dt * (4 + v.curSp * 0.09);
+        v.pose = c.phase === 'return' ? 'eat' : 'stand';
+        return false;
+      };
+      if (c.phase === 'toMachine') {
+        if (!m || m.state !== 'placed') { c.phase = 'return'; return; }
+        if (step(m.x + 30, m.y + 48, 132)) { // v2.7.70 in front of the cart, clear of the handle
+          c.phase = 'buy'; c.waitT = 1.5; v.curSp = 0;
+          v.facing = Math.atan2(m.y - v.y, m.x - v.x); v.ang = v.facing;
+          this.float(v.x, v.y - 48, '🍭 €1', '#ffb7d9');
+        }
+      } else if (c.phase === 'buy') {
+        v.curSp = 0; c.waitT -= dt;
+        if (c.waitT <= 0) {
+          this._completeCandySale(m); // v2.7.73 sight-gated thanks
+          c.phase = 'return'; c.bite = 0;
+        }
+      } else if (step(c.home.x, c.home.y, 108)) finish();
+    }
+    _updateCandySales(dt) {
+      const candy = this.candy, m = this.machine;
+      if (!candy || !m) return;
+      const active = (this.iceKids || []).concat(this.playKids || [])
+        .find((k) => k.candy && k.candy.id === candy.customerId) ||
+        (this.villagers || []).find((v) => v.candy && v.candy.id === candy.customerId);
+      if (active) return; // one customer at a time
+      candy.customerId = null;
+      if (m.state !== 'placed' || !candy.hasSugar || candy.sold >= 30) return;
+      candy.timer -= dt;
+      if (candy.timer > 0) return;
+      candy.timer = 25 + Math.random() * 10; // next try in 25-35 s
+      // v2.7.67: machine placed in the village scene — the rink
+      // kids can't walk through the gate, a villager comes instead
+      if (this.inVillage(m.x, m.y)) {
+        const pool = (this.villagers || []).filter((v) => !v.candy && v.job !== 'walkRoad');
+        if (!pool.length) { candy.timer = 8; return; }
+        const v = pool[Math.floor(Math.random() * pool.length)];
+        const id = candy.nextId++;
+        v.candy = { id, phase: 'toMachine', home: { x: v.home.x, y: v.home.y }, bite: 0, waitT: 0 };
+        candy.customerId = id;
+        this.float(v.x, v.y - 46, '🍭?', '#ffb7d9');
+        return;
+      }
+      // kids skating or snowball-fighting within ~50 m (880 px in
+      // this compressed world) of the placed machine
+      const pool = [];
+      for (const k of this.iceKids || []) {
+        if (k.state !== 'skate' || k.candy) continue;
+        if (Math.hypot(k.x - m.x, k.y - m.y) < 880) pool.push(k);
+      }
+      for (const k of this.playKids || []) {
+        if (k.state !== 'wander' || k.candy) continue;
+        if (Math.hypot(k.x - m.x, k.y - m.y) < 880) pool.push(k);
+      }
+      if (!pool.length) { candy.timer = 6 + Math.random() * 5; return; }
+      const k = pool[Math.floor(Math.random() * pool.length)];
+      const id = candy.nextId++;
+      k.candy = {
+        id, phase: 'toMachine',
+        home: { x: k.x, y: k.y },
+        homeState: k.play ? 'wander' : 'skate',
+        route: this._candyRoute(k, m.x + 30, m.y + 48), // v2.7.70 front of the cart
+        bite: 0, waitT: 0, stuckT: 0, lastX: k.x, lastY: k.y,
+      };
+      candy.customerId = id;
+      this.float(k.x, k.y - 46, '🍭?', '#ffb7d9');
+    }
+    _updateCandyKid(k, dt) {
+      const c = k.candy, m = this.machine;
+      if (!c) return false;
+      k.walk += dt * 9.5;
+      const finish = () => {
+        k.candy = null;
+        if (this.candy && this.candy.customerId === c.id) this.candy.customerId = null;
+        if (k.play) { k.state = 'wander'; k.goalT = 0; }
+        else { k.state = 'skate'; }
+        k.curSp = 0;
+      };
+      if (!m || (c.phase === 'toMachine' && m.state !== 'placed')) {
+        // machine moved away: head home, no sale
+        if (c.phase === 'toMachine') {
+          c.phase = 'return';
+          c.route = this._candyRoute(k, c.home.x, c.home.y);
+        }
+      }
+      const followRoute = (sp) => {
+        if (!c.route.length) return true;
+        const wp = c.route[0];
+        const d = Math.hypot(wp.x - k.x, wp.y - k.y);
+        if (d < 24) { c.route.shift(); return c.route.length === 0; }
+        steer(k, Math.atan2(wp.y - k.y, wp.x - k.x), Math.min(sp, 44 + d * 1.5),
+          dt, k.r, (x, y, r) => free(x, y, r), { turn: 3.0, accel: 620, look: 82 });
+        k.facing = k.ang;
+        k.vx = Math.cos(k.ang) * k.curSp; k.vy = Math.sin(k.ang) * k.curSp;
+        return false;
+      };
+      // stuck watchdog: re-route, then give up gracefully
+      c.stuckT += dt;
+      if (c.stuckT > 3.5) {
+        const moved = Math.hypot(k.x - c.lastX, k.y - c.lastY);
+        c.lastX = k.x; c.lastY = k.y; c.stuckT = 0;
+        if (moved < 26 && c.phase !== 'buy') {
+          c.stuckN = (c.stuckN || 0) + 1;
+          if (c.stuckN >= 3) { finish(); return true; }
+          const goal = c.phase === 'return' ? c.home : { x: m.x + 30, y: m.y + 48 };
+          c.route = this._candyRoute(k, goal.x, goal.y);
+        } else c.stuckN = 0;
+      }
+      if (c.phase === 'toMachine') {
+        if (followRoute(138)) {
+          c.phase = 'buy'; c.waitT = 1.5;
+          k.curSp = 0; k.vx = 0; k.vy = 0;
+          k.facing = Math.atan2(m.y - k.y, m.x - k.x); k.ang = k.facing;
+          this.float(k.x, k.y - 48, '🍭 €1', '#ffb7d9');
+        }
+      } else if (c.phase === 'buy') {
+        k.curSp = 0;
+        c.waitT -= dt;
+        if (c.waitT <= 0) {
+          if (this._completeCandySale(m)) c.bite = 0; // v2.7.73 sight-gated thanks
+          c.phase = 'return';
+          c.route = this._candyRoute(k, c.home.x, c.home.y);
+        }
+      } else if (c.phase === 'return') {
+        c.bite = Math.min(1, c.bite + dt / 16); // eating on the way back
+        if (followRoute(112)) finish();
+      }
+      return true;
+    }
+    _updateVillage(dt) {
+      if (!VIL || !this.p) return;
+      this._sugarRestockCheck(); // v2.7.82 delivery lands on time
+      // v2.7.74: the cart has exactly EIGHT poses. The displayed
+      // heading settles on the nearest compass direction of the
+      // physics heading (quantised target) and swings between
+      // poses in one quick smooth roll — the box itself is drawn
+      // in true perspective at every angle, never narrowed.
+      // Parked/in the barn it swings back to stall-front.
+      if (this.machine) {
+        const m = this.machine;
+        if (m.dispAng == null) m.dispAng = m.side < 0 ? Math.PI : 0;
+        const raw = m.state === 'carried' ? (m.ang || 0)
+          : (m.side < 0 ? Math.PI : 0);
+        const target = Math.round(raw / (Math.PI / 4)) * (Math.PI / 4);
+        m.dispAng = wrapAng(turnToward(m.dispAng, target,
+          (m.state === 'carried' ? 9 : 5) * dt));
+      }
+      this._updateMachine(dt);
+      this._updateVillagers(dt);
+      this._updateVillageDogs(dt);
+      this._updateDeer(dt);
+      this._updateCars(dt);
+      this._updateCandySales(dt);
+      // shopkeeper waves when Nathaniel is at the door
+      if (this.nearShop() && !this.villageFlags.shopGreeted) {
+        this.villageFlags.shopGreeted = true;
+        // greeting voice fires from game.js when the window opens
+      }
+      if (!this.nearShop() && this.p.x > -2900) this.villageFlags.shopGreeted = false; // v2.7.67 shop is far west
+    }
+    villageState() {
+      return {
+        machine: this.machine ? { state: this.machine.state,
+          x: Math.round(this.machine.x), y: Math.round(this.machine.y),
+          side: this.machine.side || 1,
+          // v2.7.73 QA: heading + which of the eight looks shows
+          ang: Number((this.machine.ang || 0).toFixed(3)),
+          dispAng: Number((this.machine.dispAng || 0).toFixed(3)),
+          dir8: ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][
+            ((Math.round((this.machine.dispAng || 0) / (Math.PI / 4)) % 8) + 8) % 8],
+          grip: VIL && VIL.candyGrip ? (() => { const g = VIL.candyGrip(this.machine);
+            return { x: Math.round(g.x), y: Math.round(g.y) }; })() : null,
+          ropeDist: this.p ? Math.round(Math.hypot(this.p.x - this.machine.x,
+            this.p.y - this.machine.y)) : null,
+          // v2.7.75 QA: unhitched = solid core (34x26) for everyone
+          solid: !!machineSolid(),
+          core: { a: MACHINE_CORE_A, b: MACHINE_CORE_B } } : null,
+        wasVillage: !!this._wasVillage,
+        candy: this.candy ? { found: this.candy.found, hasSugar: this.candy.hasSugar,
+          sugarBought: this.candy.sugarBought, sold: this.candy.sold,
+          timer: Math.round(this.candy.timer * 10) / 10,
+          customerId: this.candy.customerId,
+          // v2.7.82 QA: sugar delivery countdown
+          sugarRestockInSec: this.sugarRestockInSec ? this.sugarRestockInSec() : 0,
+          lastSale: this.lastCandySale || null } : null, // v2.7.73 QA sight gate
+        shop: this.shop ? { ...this.shop } : null,
+        shopState: this.shopState ? this.shopState() : null, // v2.7.82 QA
+        treats: this.treats ? { ...this.treats } : null,
+        destroyed: Object.keys(VIL_DESTROYED).length,
+        destroyedIds: Object.keys(VIL_DESTROYED),
+        villagers: (this.villagers || []).map((v) => ({ id: v.id, job: v.job,
+          x: Math.round(v.x), y: Math.round(v.y), pose: v.pose,
+          aside: !!v.aside, asideLane: Math.round(v.asideLane || 0),
+          // v2.7.81 QA: Sean's stroll + road crossing
+          s: Math.round(v.s || 0), dir: v.dir || 0,
+          laneOff: Math.round(v.laneOff || 0),
+          crossPhase: v.crossPhase || null, crossDir: v.crossDir || 0,
+          curSp: Math.round(v.curSp || 0) })),
+        dogs: (this.vdogs || []).map((d) => ({ id: d.id, x: Math.round(d.x),
+          y: Math.round(d.y), mode: d.mode || 'home', dir: d.dir,
+          barkT: Math.round((d.barkT || 0) * 10) / 10 })),
+        deer: this.deer ? { mode: this.deer.mode, x: Math.round(this.deer.x),
+          y: Math.round(this.deer.y) } : null,
+        cars: (this.cars || []).map((c) => ({ x: Math.round(c.x), y: Math.round(c.y),
+          speed: Math.round(c.speed), stopped: !!c.stopped, dir: c.dir,
+          mode: c.mode || 'road', reversing: !!c.reversing,
+          s: Math.round(c.s), shopTurns: c.shopTurns || 0, leaving: !!c.leaving,
+          hornT: Math.round((c.hornT || 0) * 10) / 10 })),
+        ciociPhase: this.cioci ? this.cioci.phase : null,
+        playerInVillage: this.p ? this.inVillage(this.p.x, this.p.y) : false,
+        // v2.7.67 QA: spacious village facts
+        roadLen: VIL ? Math.round(VIL.ROAD_LEN) : 0,
+        shopFromGate: VIL ? Math.round(Math.hypot(
+          VIL.SHOP.doorX - VIL.GATE.spawn.x, VIL.SHOP.doorY - VIL.GATE.spawn.y)) : 0,
+        villagerCount: (this.villagers || []).length,
+        dogCount: (this.vdogs || []).length,
+        carCount: (this.cars || []).length,
+        nearGate: this.nearVillageGate ? this.nearVillageGate() : null,
+      };
+    }
+    fixitClearanceNow() { // v2.7.85 QA
+      return this.fixit ? fixitClearance(this.fixit.x, this.fixit.y) : null;
     }
     fixitState() {
       const f = this.fixit;
       if (!f) return null;
       return { x: Math.round(f.x), y: Math.round(f.y), state: f.state,
-        job: f.job ? f.job.kind : null, repairs: f.repairs,
+        job: f.job ? f.job.kind : null, jobKey: f.job ? f.job.key : null,
+        escape: !!f.escape, escapeR: f.escapeR != null ? f.escapeR : null,
+        clearance: fixitClearance(f.x, f.y), // v2.7.85 room around him
+        goal: f.goal ? { x: Math.round(f.goal.x), y: Math.round(f.goal.y) } : null,
+        pathPts: f.path ? f.path.length : 0,
+        inBarn: !!this._fixitBuildingAt(f.x, f.y) &&
+          this._fixitBuildingAt(f.x, f.y).name === 'barn',
+        repairs: f.repairs,
         bubble: f.bubble, bubbleT: Number((f.bubbleT || 0).toFixed(2)),
         lastVoice: f.lastVoice, greeted: !!f.greeted,
         jobsLeft: this._fixitJobs().length,
@@ -3187,6 +5735,21 @@
       c.routeZone = pz;
       c.route = [];
     }
+    // v2.7.79 QA: is there a walkable A* route at all, and where?
+    ciociRouteDebug(sx, sy, tx, ty, probes) {
+      const path = findCiociPath(sx, sy, tx, ty, 16);
+      return {
+        path: path ? path.map((w) => [Math.round(w.x), Math.round(w.y)]) : null,
+        grid: { ...CIOCI_GRID, maxX: CIOCI_GRID.x0 + (CIOCI_GRID.cols - 1) * CIOCI_GRID.cell },
+        passable: {
+          start: ciociPassable(sx, sy, 21), goal: ciociPassable(tx, ty, 21),
+          playGap: ciociPassable(612, -268, 21), rinkSouth: ciociPassable(950, -52, 21),
+          snowmenGate: ciociPassable(1092, -4, 21), snowmenGate2: ciociPassable(1092, 20, 21),
+          yardEast: ciociPassable(1092, 68, 21),
+        },
+        probes: (probes || []).map(([x, y]) => [x, y, ciociPassable(x, y, 18)]),
+      };
+    }
     _ciociRouteHome(c) {
       c.route = [{ x: SPAWN.x, y: SPAWN.y }];
       c.routeZone = 'home';
@@ -3199,7 +5762,7 @@
     // edge instead of walking in after him.
     _ciociSafeTarget() {
       const p = this.p;
-      if (this.insideBarn() || this.insideCoop()) return { x: 1212, y: 533 }; // v2.0.29 coop: she waits at the barn door
+      if (this.insideBarn() || this.insideCoop()) return { x: 1212, y: 492 }; // v2.0.29 coop: she waits at the barn door (v2.7.73 door centre)
       if (this.insideShed()) return { x: 1246, y: 765 };
       const pen = penAt(p.x, p.y);
       if (pen) return { x: penCx(pen), y: pen.y + pen.h + 52 };
@@ -3246,7 +5809,9 @@
         const goalMoved = !c.pathGoal ||
           Math.hypot(c.pathGoal.x - tx, c.pathGoal.y - ty) > 70;
         c.pathT -= dt;
-        if (!c.path || goalMoved || (c.pathT <= 0 && c.phase !== 'return' && c.phase !== 'flee')) {
+        // v2.7.79: a failed plan retries on the 1.6 s clock, not
+        // every frame (world-spanning A* at 60 fps froze her)
+        if (goalMoved || (c.pathT <= 0 && (!c.path || (c.phase !== 'return' && c.phase !== 'flee')))) {
           c.path = findCiociPath(c.x, c.y, tx, ty, c.r);
           c.pathGoal = { x: tx, y: ty };
           c.pathT = 1.6;
@@ -3368,6 +5933,8 @@
           if (!c.saidCold) { c.saidCold = true; this._ciociSay(c, c.coldLine, 3.6); }
           this._ciociRouteHome(c);
         }
+      } else if (c.phase === 'village') { // v2.7.66 companion walk
+        this._updateCiociVillage(dt);
       } else if (c.phase === 'return' || c.phase === 'flee') {
         // v2.0.32: home is one target (the porch spawn) and
         // _ciociStep A*-plans the walkable way there from wherever
@@ -3378,7 +5945,14 @@
         // toward home; and a hard cap guarantees she is never left
         // stranded outside forever (the old bug).
         if (!c.route.length) this._ciociRouteHome(c);
-        const sp = c.phase === 'flee' ? 212 : 158;
+        // v2.7.79: boars spotted on the way home (e.g. back from
+        // the village) — she panics properly: boar line + flee
+        // speed between them, instead of strolling into the herd
+        if (c.phase === 'return' && !c.fledBoars && this._nearestBoar(c.x, c.y).dist < 215) {
+          c.phase = 'flee'; c.fledBoars = true;
+          if (c.boarLine) this._ciociSay(c, c.boarLine, 3.8);
+        }
+        const sp = c.phase === 'flee' ? 228 : 192; // v2.7.79 hurrying home, not dawdling
         c.returnT = (c.returnT || 0) + dt;
         // Progress means CLOSER TO HOME, not just moving: the old
         // movement check missed her orbiting in a pocket between a
@@ -3501,7 +6075,12 @@
       if (this.nearEggBasket())
         return { icon: '🥚', text: this.eggsCarried >= 20 ? 'TAKE EGGS TO BABCI!'
           : this.eggCd > 0 ? 'HENS RESTING ' + Math.ceil(this.eggCd) + 's' : 'CATCH EGGS!' };
-      if (this.nearDoor()) return { icon: '🚪', text: 'GO INSIDE' };
+      // v2.7.69: house door + village gate have NO pink button —
+      // walking into them crosses, smoothly, no loading screen.
+      if (this.nearShop()) return { icon: '🛍️', text: "JADZIA SHOP" }; // v2.7.66, renamed v2.7.80
+      if (this.machineAttached()) return { icon: '🍭', text: 'PLACE MACHINE' }; // v2.7.66
+      if (this.nearMachine()) return { icon: '🍭',
+        text: this.machine.state === 'barn' ? 'CANDY MACHINE!' : 'TAKE MACHINE' };
       if (this.nearYardSled()) return { icon: '🛷',
         text: this.yardSled.state === 'parkedLoaded' ? 'TAKE BOAR SLED!' : 'TAKE SLED' };
       if (this.yardSled && this.yardSled.state === 'carried' && this.nearDownBoar())
@@ -3617,6 +6196,8 @@
           h.y += Math.sin(h.ang) * h.curSp * dt;
           h.x = Math.max(COOP.x + 34, Math.min(COOP.x + COOP.w - 34, h.x));
           h.y = Math.max(COOP.y + 44, Math.min(COOP.y + COOP.h - 44, h.y));
+          const henPushed = machinePushOut(h.x, h.y, 9); // v2.7.75 hens skirt the machine too
+          if (henPushed) { h.x = henPushed.x; h.y = henPushed.y; }
           h.dir = Math.cos(h.ang) < 0 ? -1 : 1;
           h.walk += dt * (scared ? 17 : 9);
         } else h.curSp = Math.max(0, (h.curSp || 0) - 420 * dt);
@@ -3755,7 +6336,9 @@
     doAction() {
       if (this.fleeing || this._isPlayerDown()) return; // v2.0.31: no actions while lying/getting up
       if (this.nearEggBasket()) { this.startEggCatch(); return; }
-      if (this.nearDoor()) { this.exit(); return; }
+      if (this.nearShop()) { if (this.onShop) this.onShop(); return; } // v2.7.66
+      if (this.machineAttached()) { this.placeMachine(); return; }
+      if (this.nearMachine()) { this.takeMachine(); return; }
       if (this.nearYardSled()) { this.takeYardSled(); return; }
       if (this.yardSled && this.yardSled.state === 'carried' && this.nearDownBoar()) { this.loadBoarOnSled(); return; }
       if (this.nearDownBoar()) { this.say('I need the sled! 🛷'); return; }
@@ -3818,7 +6401,7 @@
         if (this.petVoiceCd <= 0) { this.petVoiceCd = 2.2; this.audio.speak && this.audio.speak('nath_pet_' + dg.name.toLowerCase(), true, null, 1.0); }
         // v2.0.10: the dog answers too — soft happy bark + whine, just after
         // Nathaniel's line starts so neither drowns the other out.
-        if (this.petSoundCd <= 0) { this.petSoundCd = 1.6; this._happyBark(dg); }
+        if (this.petSoundCd <= 0) { this.petSoundCd = 8; this._happyBark(dg); } // v2.7.72 rarely
         return;
       }
       // v2.0.37: purple TALK TO ... button = the canvas tap itself
@@ -3856,6 +6439,7 @@
         if (Math.abs(da) < 1.15 || d < 34) this._defeat(b, '+1 BOAR!');
       }
       this._slashLaundry();
+      this._slashVillageProps(); // v2.7.66 smashed forever, no Fix-It
       const smashedProps = this._slashProps();
       if (!smashedProps) this._slashNpcs(); // v2.0.35 sword waved at Remek / the girls
       this._slashSnow();
@@ -4026,10 +6610,17 @@
       let tx = this.p.x + Math.cos(this.p.facing) * 300;
       let ty = this.p.y + Math.sin(this.p.facing) * 300;
       let best = null, bd = 340;
+      // v2.7.66: on the village walk Cioci is THE snowball target —
+      // Nathaniel pelts her, she packs one and throws right back
+      if (this.cioci && this.cioci.phase === 'village' &&
+          Math.hypot(this.cioci.x - this.p.x, this.cioci.y - this.p.y) < 390) {
+        best = this.cioci; bd = Math.hypot(this.cioci.x - this.p.x, this.cioci.y - this.p.y);
+      }
       const targets = (this.iceKids || []).concat(this.playKids || [],
         (this.boars || []).filter((b) => b.alive && !b.trapped),
         this.cioci ? [this.cioci] : []); // v2.0.27 Cioci is fair game too
       for (const o of targets) {
+        if (best && this.cioci && this.cioci.phase === 'village') continue; // v2.7.66 Cioci is THE target on the walk
         const dx = o.x - this.p.x, dy = o.y - this.p.y, d = Math.hypot(dx, dy);
         if (d > bd || d < 24) continue;
         let da = Math.atan2(dy, dx) - this.p.facing;
@@ -4037,7 +6628,13 @@
         if (Math.abs(da) > 1.25) continue;
         bd = d; best = o;
       }
-      if (best) { tx = best.x + (best.vx || 0) * 0.25; ty = best.y + (best.vy || 0) * 0.25; }
+      if (best) {
+        // lead by flight time, not a flat 0.25 s — a flat lead
+        // overshoots a close target and the ball dies short
+        const leadT = Math.min(0.25, Math.hypot(best.x - this.p.x, best.y - this.p.y) / 520);
+        tx = best.x + (best.vx || 0) * leadT;
+        ty = best.y + (best.vy || 0) * leadT;
+      }
       this._throwSnowball(this.p.x, this.p.y - 14, tx, ty, 'nath');
       this.snowHeld = false;
       this.throwCd = 0.45;
@@ -4056,7 +6653,10 @@
       for (let i = this.snowballs.length - 1; i >= 0; i--) {
         const b = this.snowballs[i];
         b.t += dt;
+        b.px = b.x; b.py = b.y; // v2.7.66 segment hit test, no tunnelling
         b.x += b.vx * dt; b.y += b.vy * dt;
+        const segHit = (tx, ty, rad) =>
+          distToSegment(tx, ty, b.px, b.py, b.x, b.y) < rad;
         let dead = b.t >= b.dur;
         const splat = (x, y) => {
           this.stars(x, y, '#ffffff', 10);
@@ -4067,7 +6667,8 @@
           const all = (this.iceKids || []).concat(this.playKids || []);
           for (const k of all) {
             if (k.state === 'fallen') continue;
-            if (Math.hypot(k.x - b.x, (k.y - 12) - b.y) < 30) {
+            if (segHit(k.x, k.y - 12, 30)) {
+              if (k.candy) { k.candy = null; if (this.candy) this.candy.customerId = null; } // v2.7.66 errand ruined
               k.state = 'fallen'; k.fallT = 1.3; k.giveUpT = 8; k.attackCd = 8;
               // v2.0.43: a rink kid tagged OFF the rink gets up into
               // yard snow play and throws back; on the ice / playground
@@ -4109,7 +6710,7 @@
             dead = true; break;
           }
           if (!dead && this.cioci &&
-              Math.hypot(this.cioci.x - b.x, (this.cioci.y - 12) - b.y) < 30) {
+              segHit(this.cioci.x, this.cioci.y - 12, 32)) {
             // v2.0.28: snowball in Cioci! She yelps in her real
             // voice, scoops up snow and throws right back.
             const c = this.cioci;
@@ -4141,7 +6742,7 @@
             }
           }
         } else if (b.from === 'cioci') { // v2.0.27 Cioci throws back
-          if (!this.fleeing && Math.hypot(p.x - b.x, (p.y - 12) - b.y) < 26 &&
+          if (!this.fleeing && segHit(p.x, p.y - 12, 27) &&
               this._knockPlayerFlat(b.vx * 0.3, b.vy * 0.3)) {
             // v2.0.31: knocked flat, lies still, gets up — NO energy loss
             splat(p.x, p.y - 16);
@@ -4328,8 +6929,8 @@
         // v2.0.47 QA: NO door canopies (daszki) any more — Nathaniel
         // walked ON them. Both buildings have a ground-level wooden
         // plank entrance instead (deck + open door panels + posts).
-        barnDoorGap: { y0: 500, y1: 566 }, barnCanopy: null,
-        barnEntrance: { type: 'wood-planks', y0: 500, y1: 566, cy: 533, deckX0: BARN.x - 48, deckX1: BARN.x + 18 },
+        barnDoorGap: { y0: 437, y1: 547 }, barnCanopy: null, // v2.7.73 wide exit
+        barnEntrance: { type: 'wood-planks', y0: 437, y1: 547, cy: 492, deckX0: BARN.x - 48, deckX1: BARN.x + 18 },
         barnDoorPanel: null, // v2.0.19: red cross panel removed
         shedOpening: { y0: 730, y1: 800 }, shedCanopy: null,
         shedEntrance: { type: 'wood-planks', y0: 730, y1: 800, cy: 765, deckX0: SHED.x - 48, deckX1: SHED.x + 18 },
@@ -4557,6 +7158,12 @@
         this.yardSled.state = 'yard';
         this.yardSled.vx = 0; this.yardSled.vy = 0; this.yardSled.trail = [];
       }
+      // v2.7.66: same for the candy machine — it stays placed
+      // outside exactly where Nathaniel unhitched it.
+      if (this.machine && this.machine.state === 'carried') {
+        this.machine.state = 'placed';
+        this.machine.vx = 0; this.machine.vy = 0; this.machine.trail = [];
+      }
       this.active = false;
       if (this.onExit) this.onExit();
     }
@@ -4588,6 +7195,7 @@
       this.lastSpatialSound = { ...sp, x: Math.round(at.x), y: Math.round(at.y),
         px: this.p ? Math.round(this.p.x) : null, py: this.p ? Math.round(this.p.y) : null };
       if (!sp.audible || (this.audio && this.audio.muted)) return false;
+      if (this.audio && this.audio.gameSoundsOn === false) return false; // v2.7.79 menu = music only
       const ac = this._ctx(); if (!ac) return false;
       try {
         const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
@@ -4732,6 +7340,7 @@
       const p = this.p;
       for (const k of this.iceKids || []) {
         if (k.sledHitCd > 0) k.sledHitCd -= dt; // v2.7.61
+        if (k.candy && k.state !== 'fallen') { this._updateCandyKid(k, dt); continue; } // v2.7.66 customer
         if (k.attackCd > 0) k.attackCd -= dt;
         if (k.giveUpT > 0) k.giveUpT -= dt; // v2.0.25: whacked/snowballed kids stay given up
         k.walk += dt * 9;
@@ -4913,6 +7522,7 @@
     _updatePlayKids(dt) {
       const p = this.p;
       for (const k of this.playKids || []) {
+        if (k.candy && k.state !== 'fallen') { this._updateCandyKid(k, dt); continue; } // v2.7.66 customer
         if (k.attackCd > 0) k.attackCd -= dt;
         if (k.giveUpT > 0) k.giveUpT -= dt;
         k.walk += dt * 9;
@@ -5129,7 +7739,7 @@
       if (prey) {
         dg.state = 'chase';
         dg.idleT = 0;
-        if (dg.barkCd <= 0 && pd < 300) { dg.barkCd = 3.4; dg.bubbleT = 1.6; this._bark(dg); }
+        if (dg.barkCd <= 0 && pd < 300) { dg.barkCd = 14; dg.bubbleT = 1.6; this._bark(dg); } // v2.7.72 rarely
         stepTo(prey.x, prey.y, 238, 3.1, false);
         const dNow = Math.hypot(prey.x - dg.x, prey.y - dg.y);
         if (dNow < 38 && dg.biteCd <= 0 && prey.alive && !prey.trapped) {
@@ -5142,7 +7752,7 @@
           prey.fleeT = 0.85; prey.retreatT = 0.85;
           prey.curSp = Math.max(prey.curSp || 0, 205);
           this.stars(prey.x, prey.y - 10, '#ffe866', 10);
-          this._bark(dg);
+          if (dg.barkCd <= 0) { dg.barkCd = 14; this._bark(dg); } // v2.7.72 not every bite
           if (prey.hp <= 0) {
             this.dogKills++;
             this._defeat(prey, dg.name.toUpperCase() + ' GOT IT! 🐕🐗');
@@ -5177,6 +7787,7 @@
     }
 
     update(dt, input) {
+      if (this.sceneFadeT > 0) this.sceneFadeT = Math.max(0, this.sceneFadeT - dt); // v2.7.67 scene load fade
       if (!this.active) return;
       this.time += dt;
       const p = this.p;
@@ -5243,6 +7854,7 @@
       // v2.0.28: dragging the sled is slow work, loaded slowest of all
       if (this.yardSled && this.yardSled.state === 'loaded') speed = Math.min(speed, 94);
       else if (this.yardSled && this.yardSled.state === 'carried') speed = Math.min(speed, 168);
+      if (this.machine && this.machine.state === 'carried') speed = Math.min(speed, 150); // v2.7.66 candy machine
       p.onFurniture = onFurniture(p.x, p.y); // v2.0.25: climbing over tables/benches
       if (p.onFurniture) speed *= 0.84;
       if (this.snowSlowT > 0) speed *= 0.55; // v2.0.25: snowball splat
@@ -5250,7 +7862,14 @@
         const wp = this.fleePts[0];
         if (!wp) { this.exit(); return; }
         const dx = wp.x - p.x, dy = wp.y - p.y, d = Math.hypot(dx, dy);
-        if (d < 14) { this.fleePts.shift(); if (!this.fleePts.length) { this.exit(); return; } }
+        if (d < 14) {
+          const doneWp = this.fleePts.shift();
+          // v2.7.70: the run home touches the village exit too —
+          // transfer to the playground side and keep running.
+          if (doneWp && doneWp.villageExit && this._wasVillage)
+            this.crossVillageGate('toPlayground');
+          if (!this.fleePts.length) { this.exit(); return; }
+        }
         else { mx = dx / d; my = dy / d; speed = this.yardSled && this.yardSled.state === 'loaded' ? 126 : 290; }
       } else if (input && !this._isPlayerDown()) { // v2.0.31: no steering while lying/getting up
         mx = input.dx; my = input.dy;
@@ -5298,12 +7917,17 @@
         const grip = this.fleeing ? 5 : ((mx || my) ? 2.4 : 0.55);
         const k = 1 - Math.exp(-grip * dt);
         p.vx += (tx - p.vx) * k; p.vy += (ty - p.vy) * k;
-      } else if (this.yardSled && (this.yardSled.state === 'loaded' || this.yardSled.state === 'carried') && !this.fleeing) {
+      } else if (((this.yardSled && (this.yardSled.state === 'loaded' || this.yardSled.state === 'carried')) ||
+          (this.machine && this.machine.state === 'carried')) && !this.fleeing) {
         // v2.0.29: the sled's mass is in Nathaniel's legs too — a
         // loaded sled takes a moment to get rolling and a moment to
         // stop; the empty one barely slows his starts and stops.
-        const loadedSled = this.yardSled.state === 'loaded';
-        const accel = (tx || ty) ? (loadedSled ? 165 : 540) : (loadedSled ? 250 : 700);
+        // v2.7.70: the candy cart on its rope is the same — he
+        // leans into the string, no instant 150 px/s jerk.
+        const loadedSled = this.yardSled && this.yardSled.state === 'loaded';
+        const towingCart = this.machine && this.machine.state === 'carried';
+        const accel = (tx || ty) ? (loadedSled ? 165 : towingCart ? 430 : 540)
+          : (loadedSled ? 250 : towingCart ? 560 : 700);
         const dvx = tx - p.vx, dvy = ty - p.vy, dv = Math.hypot(dvx, dvy);
         const maxDv = accel * dt;
         if (dv <= maxDv) { p.vx = tx; p.vy = ty; }
@@ -5331,6 +7955,47 @@
         }
       }
 
+      // v2.7.70: touching the front door transfers to the
+      // other side, automatically, no pink button, no loading
+      // screen — both ways (game.js does the inside touch).
+      // The house wall stops his body centre at y=835, so the
+      // old trigger at y>838 could NEVER fire: he just slid
+      // along the wall. Touch = centre y>=826 while moving
+      // south into the door slab; spawn y=804 facing west, so
+      // stepping out never bounces straight back in.
+      if (!this.fleeing && !playerDown && p.vy > 12 &&
+          p.y >= DOOR.y - 24 && Math.abs(p.x - DOOR.x) < 34) { this.exit(); return; }
+      // v2.7.70: the village exit works the same way — touch
+      // the gate mouth and he is transferred to the other
+      // side automatically, both ways, whatever he pulls
+      // crossing hitched with him (crossVillageGate shifts
+      // sled/machine by the same delta and fires the Cioci /
+      // first-visit beats). Direction-gated so standing in the
+      // mouth or loading a save there never pops him across.
+      // v2.7.81: self-heal the gate side from where he clearly
+      // is. Deep in the village he IS on the village side and
+      // deep on the yard he is not, whatever a save, a flee
+      // route or a slow creep through the gap left behind —
+      // a stale flag must never teleport him to a spawn.
+      if (VIL) {
+        if (p.x < -140 && p.y < 10 && p.y > -800) this._wasVillage = true;
+        else if (p.x > 160) this._wasVillage = false;
+      }
+      if (VIL && !this.fleeing && !playerDown &&
+          p.y > -376 && p.y < -224) { // whole fence gap (-372..-228) transfers
+        // v2.7.81: the transfer only fires AT the gate mouth.
+        // The old unbounded p.x<=54 also matched anywhere deep
+        // in the village, so one stale _wasVillage=false (see
+        // the load fix above) teleported him to the village
+        // start mid-stroll; likewise p.x>=6 matched the whole
+        // yard. Bounds keep both spawns unreachable by accident:
+        // a legit crossing fires the first frame inside them.
+        if (!this._wasVillage && p.x <= 54 && p.x > -30 && p.vx < -12) {
+          if (this.crossVillageGate('toVillage')) return;
+        } else if (this._wasVillage && p.x >= 6 && p.x < 96 && p.vx > 12) {
+          if (this.crossVillageGate('toPlayground')) return;
+        }
+      }
       this._updateYardSled(dt); // v2.0.28 sled trails Nathaniel's path
       this._updateIceKids(dt); // v2.0.20: skating kids + crashes + attacks
       this._updatePlayKids(dt); // v2.0.25: playground snowball fight
@@ -5339,6 +8004,7 @@
       this._updateRemek(dt);     // v2.0.35 Uncle Remek in the shed
       this._updateGirls(dt);     // v2.0.35 Oliwia & Lena hopscotch
       this._updateFixit(dt);     // v2.0.39 Mr Fix-It rebuilds
+      this._updateVillage(dt);   // v2.7.66 village life + candy sales
 
       // Audi line — v2.0.16: minimum 30 s between repeats (was 8 s, so it
       // fired almost every time Nathaniel walked away and came back)
@@ -5380,7 +8046,8 @@
         const pen = dg.pen;
         const board = penGateOf(pen).board; // v2.0.23: name board in the SW corner, gate lane clear
         const penFree = (x, y) => x > pen.x + 27 && x < pen.x + pen.w - 27 &&
-          y > pen.y + 27 && y < pen.y + pen.h - 27 && !circRect(x, y, dg.r, board);
+          y > pen.y + 27 && y < pen.y + pen.h - 27 && !circRect(x, y, dg.r, board) &&
+          !machineCoreHit(x, y, dg.r); // v2.7.75 machine parked in the pen is solid too
         const pickGoal = () => {
           for (let i = 0; i < 12; i++) {
             const gx = pen.x + 34 + Math.random() * (pen.w - 68);
@@ -5406,7 +8073,7 @@
             dg.ang = wrapAng(dg.ang + dt * 6.5); // happy spin at the gate
             dg.dir = dirOf(dg.ang);
             dg.walk += dt * 10;
-            if (dg.barkCd <= 0) { dg.barkCd = 2.6; dg.bubbleT = 1.6; this._bark(dg); }
+            if (dg.barkCd <= 0) { dg.barkCd = 14; dg.bubbleT = 1.6; this._bark(dg); } // v2.7.72
             if (Math.random() < dt * 2.2) this.float(dg.x, dg.y - 40, '❤️', '#ff6fa5');
             if (dg.callT > 3.2) dg.callT = 3.2; // trick a few seconds, then release
           }
@@ -5460,7 +8127,7 @@
           }
         }
         if (dg.wagBoost > 0) dg.wagBoost -= dt;
-        if (near && dg.barkCd <= 0) { dg.barkCd = 4.5; dg.bubbleT = 1.9; this._bark(dg); }
+        if (near && dg.barkCd <= 0) { dg.barkCd = 18 + Math.random() * 10; dg.bubbleT = 1.9; this._bark(dg); } // v2.7.72 rarely
       }
 
       // Boars (v2.0.22 steering): heading + speed carry inertia and the
@@ -5623,7 +8290,7 @@
       while (this.prints.length > 460) this.prints.shift(); // v2.0.27 everyone's prints
       for (let i = (this.iceTrails || []).length - 1; i >= 0; i--) { this.iceTrails[i].life -= dt; if (this.iceTrails[i].life <= 0) this.iceTrails.splice(i, 1); }
       if (this.iceTrails && this.iceTrails.length > 90) this.iceTrails.shift();
-      for (const f of this.flakes) { f.y += f.v * dt; f.x += Math.sin(this.time * 0.9 + f.ph + f.y * 0.015) * 14 * dt; if (f.y > H) { f.y = FIELD.top - 5; f.x = Math.random() * W; } } // v2.0.27
+      for (const f of this.flakes) { f.y += f.v * dt; f.x += Math.sin(this.time * 0.9 + f.ph + f.y * 0.015) * 14 * dt; if (f.y > H) { f.y = FIELD.top - 5; f.x = WORLD_WEST + Math.random() * (WORLD_EAST - WORLD_WEST); } } // v2.0.27
 
       // Camera follows Nathaniel (also during the run home)
       const k = Math.min(1, dt * (this.fleeing ? 8 : 6));
@@ -5631,6 +8298,12 @@
     }
     _startFlee() {
       this.fleeing = true;
+      // v2.7.66: the candy machine is unhitched where it stands —
+      // Nathaniel does not drag it home through the gates.
+      if (this.machine && this.machine.state === 'carried') {
+        this.machine.state = 'placed';
+        this.machine.vx = 0; this.machine.vy = 0; this.machine.trail = [];
+      }
       if (this.p) { this.p.fallT = 0; this.p.getupT = 0; this.p.fallGraceT = 0; } this.fleePending = false; // v2.0.20: up and running home
       // v2.0.41: he keeps the sword on the run home — dropping it
       // here is why it seemed forgotten on the next trip out.
@@ -5642,7 +8315,22 @@
       // v2.0.25: from the playground home via whichever exit is
       // nearer — east through the rink gap + gate, or south down
       // the boar road through the road gap.
-      if (inPlayground(p.x, p.y)) {
+      // v2.7.67: from the village scene, run the road east to the
+      // gate, cross to the playground (villageExit waypoint), then
+      // the usual way home.
+      if (this.inVillage(p.x, p.y)) {
+        if (VIL) {
+          const sNow = VIL.roadDist(p.x, p.y).s;
+          for (let s = Math.min(sNow, VIL.ROAD_LEN - 200); s > 320; s -= 420) {
+            const rp = VIL.roadPointAt(s);
+            pts.push({ x: rp.x, y: rp.y });
+          }
+        }
+        pts.push({ x: -120, y: -304, villageExit: true },
+          { x: 170, y: -295 }, { x: 170, y: -86 }, { x: 170, y: 70 },
+          { x: 330, y: 330 }, { x: 520, y: 520 }, { x: 585, y: 600 });
+      }
+      else if (inPlayground(p.x, p.y)) {
         if (p.x > 360) pts.push({ x: 548, y: -270 }, { x: 690, y: -270 }, { x: GATE.cx, y: -70 },
           { x: GATE.cx, y: 90 }, { x: 1110, y: 320 }, { x: 905, y: 560 }, { x: 585, y: 600 });
         else pts.push({ x: 170, y: -86 }, { x: 170, y: 70 }, { x: 330, y: 330 },
@@ -5668,6 +8356,215 @@
       this.fleePts = pts;
     }
 
+    // v2.7.66: build the outdoor world without going outside, so
+    // the house can show the real yard through/behind the door
+    // from the very first minute indoors.
+    buildWorldIfNeeded() {
+      if (this.worldBuilt) return;
+      const wasActive = this.active;
+      this.enter();
+      this.active = wasActive;
+      this.bubble = ''; this.bubbleT = 0;
+    }
+    // v2.7.67: THE driveway, one drawing for both sides of the
+    // front door — the yard render and the house view call this.
+    _driveway(ctx) {
+      // v2.0.7: curved gravel driveway: diagonal road end -> sweeps past Audi -> porch, with a branch up to the barn
+      const drive = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        // v2.0.14: driveway sweeps in from the left to the porch; branch east up to the barn
+        ctx.beginPath(); ctx.moveTo(560, 560); ctx.bezierCurveTo(580, 680, 620, 770, 700, 788); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(800, 786); ctx.bezierCurveTo(950, 690, 1160, 585, 1240, 492); ctx.stroke(); }; // v2.0.25: branch ends at the bigger barn's door
+      drive(2 * ROAD_HALF, '#9c8b74'); // v2.0.7: no snow border, same width/tone as boar road
+      // v2.0.27: same gravel on BOTH driveway branches (the barn
+      // branch had none), hash-scattered along the ribbon normal.
+      for (const [seed, P] of [[201, [560, 560, 580, 680, 620, 770, 700, 788]],
+                               [301, [800, 786, 950, 690, 1160, 585, 1240, 492]]]) {
+        for (let i = 0; i < 240; i++) {
+          const t = hash01(seed + i * 1.47), u = 1 - t;
+          const gx = u*u*u*P[0] + 3*u*u*t*P[2] + 3*u*t*t*P[4] + t*t*t*P[6];
+          const gy = u*u*u*P[1] + 3*u*u*t*P[3] + 3*u*t*t*P[5] + t*t*t*P[7];
+          const tx = 3*u*u*(P[2]-P[0]) + 6*u*t*(P[4]-P[2]) + 3*t*t*(P[6]-P[4]);
+          const ty = 3*u*u*(P[3]-P[1]) + 6*u*t*(P[5]-P[3]) + 3*t*t*(P[7]-P[5]);
+          const tl = Math.hypot(tx, ty) || 1, off = (hash01(seed + i * 2.61) - 0.5) * 88;
+          gravelDot(ctx, i, seed, gx + (-ty / tl) * off, gy + (tx / tl) * off);
+        }
+      }
+    }
+    // v2.7.67: THE porch, one drawing for both sides of the
+    // front door — deck, balustrades on the PORCH_RAILS solids,
+    // west opening with threshold, posts, lantern, arrow. The
+    // yard render and the house view call this; the door itself
+    // is drawn by each side's door routine.
+    _porch(ctx, t) {
+      // v2.0.14: flat porch LEFT of centre on DOM, same level as the house,
+      // no steps; Audi parked just north-west of it, exit only to the left.
+      // v2.0.15: drawn balustrades match the PORCH_RAILS solids exactly —
+      // north + east walls, two west stubs, one west opening. No fake exit.
+      const px0 = PORCH.x, py0 = PORCH.y, pw = PORCH.w, ph = PORCH.h;
+      ctx.fillStyle = '#c8a070'; ctx.fillRect(px0, py0, pw, ph);
+      ctx.strokeStyle = 'rgba(90,60,30,0.35)'; ctx.lineWidth = 1.5;
+      for (let ix = px0 + 16; ix < px0 + pw; ix += 16) { ctx.beginPath(); ctx.moveTo(ix, py0); ctx.lineTo(ix, py0 + ph); ctx.stroke(); }
+      const rail = (rx, ry, rw, rh, vertical) => {
+        ctx.fillStyle = '#8a5a2e'; ctx.fillRect(rx, ry, rw, rh); // top rail body
+        ctx.fillStyle = '#6e4326';
+        if (vertical) { for (let by = ry + 4; by < ry + rh - 2; by += 9) ctx.fillRect(rx + 2, by, rw - 4, 3); }
+        else { for (let bx = rx + 4; bx < rx + rw - 2; bx += 9) ctx.fillRect(bx, ry + 2, 3, rh - 4); }
+        ctx.fillStyle = '#fff'; // snow sitting on the rail
+        if (vertical) ctx.fillRect(rx - 1, ry, 4, rh); else ctx.fillRect(rx, ry - 2, rw, 4);
+      };
+      for (const r of PORCH_RAILS) rail(r.x, r.y, r.w, r.h, r.h > r.w);
+      // v2.0.16: the widened west opening reads as THE entrance — warm
+      // light spilling out, a pale threshold strip, gate posts with snowy
+      // caps and a hanging lantern, footprints leading away to the left.
+      const og = ctx.createLinearGradient(648, 0, 560, 0);
+      og.addColorStop(0, 'rgba(255,214,130,0.5)'); og.addColorStop(1, 'rgba(255,214,130,0)');
+      ctx.fillStyle = og; ctx.fillRect(560, PORCH_OPENING.y + 4, 88, PORCH_OPENING.h - 8);
+      ctx.fillStyle = '#e8cf9e'; ctx.fillRect(642, PORCH_OPENING.y, 22, PORCH_OPENING.h); // threshold
+      ctx.strokeStyle = 'rgba(90,60,30,0.5)'; ctx.lineWidth = 1.5;
+      for (let ty = PORCH_OPENING.y + 10; ty < PORCH_OPENING.y + PORCH_OPENING.h; ty += 11) {
+        ctx.beginPath(); ctx.moveTo(643, ty); ctx.lineTo(663, ty); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(120,140,170,0.45)';
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(624 - i * 22, 800 + (i % 2) * 14, 5, 3, 0, 0, 7); ctx.fill(); }
+      for (const [postX, postY] of [[648, 756], [796, 756], [646, 762], [646, 838], [796, 836]]) {
+        ctx.fillStyle = '#5e3a1b'; ctx.fillRect(postX, postY, 14, 14);
+        ctx.fillStyle = '#fff'; ctx.fillRect(postX - 1, postY - 3, 16, 4); // snowy post cap
+      }
+      // lantern on the north gate post
+      ctx.fillStyle = 'rgba(255,214,130,' + (0.4 + 0.12 * Math.sin(t * 3)) + ')';
+      ctx.beginPath(); ctx.arc(653, 752, 16, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3a2a18'; ctx.fillRect(648, 744, 10, 13);
+      ctx.fillStyle = '#ffd98a'; ctx.fillRect(650, 747, 6, 7);
+      ctx.fillStyle = 'rgba(90,60,30,0.8)'; ctx.font = '900 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⬅', 730, 790); // off the porch to the left
+      // WELCOME mat on the deck in front of the door
+      ctx.fillStyle = '#6e4326'; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(730 - 34, 830, 68, 16, 4); else ctx.rect(730 - 34, 830, 68, 16);
+      ctx.fill();
+      ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 1.5; ctx.strokeRect(730 - 30, 833, 60, 10);
+      ctx.fillStyle = '#e6c27a'; ctx.font = '900 7px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('WELCOME', 730, 840);
+    }
+    // v2.7.67: the REAL yard north of the house, cloned 1:1 —
+    // the same porch, driveway, Audi, hammock corner, pool, pens
+    // and people Nathaniel sees when he steps out, drawn with the
+    // yard's own methods in yard coordinates (yard door 730,850
+    // == house door 600,0, so yard -> house is translate(-130,
+    // -850)). NO rectangular clip and no pasted square: the yard
+    // snow fills the whole visible area north of the wall and the
+    // architecture runs off the edges of the screen exactly as it
+    // does outdoors. bounds = visible house-coordinate rect.
+    drawHouseYardSlice(ctx, t, bounds) {
+      if (!this.worldBuilt) this.buildWorldIfNeeded();
+      const b = bounds || { left: -200, top: -420, right: 1400, bottom: 0 };
+      if (b.top >= 0) return; // nothing north of the wall on screen
+      ctx.save();
+      // yard snow over the WHOLE visible north side, edge to edge
+      ctx.fillStyle = '#eef4fb';
+      ctx.fillRect(b.left - 4, b.top - 4, (b.right - b.left) + 8, -b.top + 8);
+      // drifts continue seamlessly across the whole width
+      ctx.fillStyle = 'rgba(180,200,225,0.35)';
+      const step = 137;
+      for (let gy = Math.floor(b.top / 97) * 97; gy < 0; gy += 97) {
+        for (let gx = Math.floor(b.left / step) * step; gx < b.right + step; gx += step) {
+          const h1 = hash01(gx * 0.37 + gy * 0.91);
+          ctx.beginPath();
+          ctx.ellipse(gx + h1 * 70, gy + hash01(gx + gy) * 50, 40, 10, 0, 0, 7);
+          ctx.fill();
+        }
+      }
+      ctx.translate(-130, -850);
+      // visible rect in yard coordinates (for culling only)
+      const vx0 = b.left + 130, vx1 = b.right + 130;
+      const vy0 = b.top + 850;
+      const vis = (x, y, m) => x > vx0 - (m || 90) && x < vx1 + (m || 90) &&
+        y > vy0 - (m || 90) && y < 862;
+      // the diagonal gravel road + bend, same as outdoors
+      ctx.save(); ctx.translate(RC.x, RC.y); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#9c8b74'; ctx.fillRect(-150, -ROAD_HALF, 590, 2 * ROAD_HALF);
+      for (let i = 0; i < 460; i++) {
+        gravelDot(ctx, i, 11, -146 + hash01(i * 1.31) * 582,
+          -ROAD_HALF + 5 + hash01(i * 2.17 + 40) * (2 * ROAD_HALF - 10));
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#9c8b74'; ctx.lineWidth = 94; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(238, 238);
+      ctx.quadraticCurveTo(158, 178, ROAD_GAP.cx, 86);
+      ctx.lineTo(ROAD_GAP.cx, -92);
+      ctx.stroke();
+      // driveway + fence divider, the yard's own drawing
+      this._driveway(ctx);
+      ctx.fillStyle = '#7a5230'; ctx.fillRect(290, 846, 210, 5);
+      for (let fx = 290; fx <= 500; fx += 30) ctx.fillRect(fx - 2, 838, 5, 20);
+      ctx.fillStyle = '#fff'; ctx.fillRect(290, 843, 210, 3);
+      // pines north of the house
+      for (const pn of PINES) {
+        if (!vis(pn.x, pn.y, 70)) continue;
+        if (KAMILS.some((km) => km.kind === 'tree' && Math.abs(km.x - pn.x) < 6 && Math.abs(km.y - pn.y) < 6)) continue;
+        this._pine(ctx, pn.x, pn.y);
+      }
+      // frozen pool, same ice as outdoors
+      if (vis(POOL.x, POOL.y, 130)) {
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(POOL.x, POOL.y, POOL.r + 12, 0, 7); ctx.fill();
+        const g = ctx.createRadialGradient(POOL.x - 30, POOL.y - 30, 10, POOL.x, POOL.y, POOL.r);
+        g.addColorStop(0, '#e6fbff'); g.addColorStop(1, '#7cc4e8'); ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(POOL.x, POOL.y, POOL.r, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(POOL.x - 50, POOL.y - 20); ctx.lineTo(POOL.x + 10, POOL.y - 55); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.6;
+        for (const cr of [[-58, 34, -20, 12, 14, 26], [36, 52, 52, 22, 74, 30], [-16, -66, 2, -40, -8, -14]]) {
+          ctx.beginPath(); ctx.moveTo(POOL.x + cr[0], POOL.y + cr[1]);
+          ctx.lineTo(POOL.x + cr[2], POOL.y + cr[3]); ctx.lineTo(POOL.x + cr[4], POOL.y + cr[5]); ctx.stroke();
+        }
+      }
+      for (const tb of YARD_TABLES) if (vis(tb.x, tb.y)) this._yardTable(ctx, tb);
+      for (const bn of YARD_BENCHES) if (vis(bn.x, bn.y)) this._yardBench(ctx, bn);
+      // hammock corner, pens, barn, shed, coop — real buildings
+      this._hammockCorner(ctx, t);
+      if (vis(SOLIDS[2].x + 90, SOLIDS[2].y + 60, 160)) this._pen(ctx, SOLIDS[2], 'Kajtek', this.dogs && this.dogs[0]);
+      if (vis(SOLIDS[3].x + 90, SOLIDS[3].y + 60, 160)) this._pen(ctx, SOLIDS[3], 'Shrek', this.dogs && this.dogs[1]);
+      if (vis(COOP.x + 130, COOP.y + 120, 220)) this._coop(ctx, t);
+      if (vis(BARN.x + 110, BARN.y + 168, 250)) this._barn(ctx, BARN); // v2.7.73 stretched barn
+      if (vis(SHED.x + 90, SHED.y + 70, 180)) this._shed(ctx, SHED);
+      // Audi + THE porch (same drawing as outdoors)
+      this._audi(ctx, SOLIDS[1]);
+      this._porch(ctx, t);
+      // things lying in the yard
+      if (this.sword && this.sword.onGround && vis(this.sword.x, this.sword.y)) {
+        ctx.save(); ctx.translate(this.sword.x, this.sword.y);
+        ctx.rotate(0.5 + Math.sin(t * 2) * 0.05);
+        this._swordShape(ctx); ctx.restore();
+      }
+      if (this.yardSled && this.yardSled.state !== 'gone' && vis(this.yardSled.x, this.yardSled.y))
+        this._yardSled(ctx, t);
+      if (this.machine && this.machine.state !== 'barn' && vis(this.machine.x, this.machine.y) && VIL)
+        VIL.drawCandyMachine(ctx, this.machine, t, {
+          hasSugar: !!(this.candy && this.candy.hasSugar),
+          placed: this.machine.state === 'placed', spinning: false,
+          carried: this.machine.state === 'carried',
+        });
+      for (const tr of this.traps || []) if (vis(tr.x, tr.y)) this._trap(ctx, tr.x, tr.y, tr.shut);
+      for (const sf of SNOW_FIGURES) if (vis(sf.x, sf.y)) this._snowFigure(ctx, sf);
+      for (const f of FORTS) if (f.y > 0 && vis(f.x + f.w / 2, f.y + f.h / 2, 130)) this._fort(ctx, f);
+      // whoever is out there, north of the house
+      for (const d of this.dogs || []) if (vis(d.x, d.y)) this._dog(ctx, d);
+      for (const b of this.boars || []) if ((b.alive || b.down) && !b.loaded && vis(b.x, b.y)) this._boar(ctx, b);
+      for (const g of this.girls || []) if (vis(g.x, g.y)) this._girl(ctx, g, t);
+      if (this.remek && vis(this.remek.x, this.remek.y)) this._remek(ctx, t);
+      if (this.fixit && vis(this.fixit.x, this.fixit.y)) this._fixit(ctx, t);
+      if (this.cioci && vis(this.cioci.x, this.cioci.y)) this._ciociVisitor(ctx, t);
+      for (const km of this.kamils || []) if (vis(km.x, km.y)) this._kamil(ctx, km, t);
+      if (this.adminVisible() && vis(this.admin.x, this.admin.y)) this._adminMan(ctx, t);
+      // footprints in the snow by the porch (same as outdoors)
+      ctx.fillStyle = 'rgba(120,140,170,0.45)';
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.ellipse(624 - i * 22, 800 + (i % 2) * 14, 5, 3, 0, 0, 7);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // ---------- RENDER ----------
     render(ctx, vw, vh, zoom, view) {
       const t = this.time;
@@ -5677,9 +8574,10 @@
       // v2.0.21: world now spans FIELD.top..H — shift into the camera
       // helper's 0-based axis and back, so the field scrolls like the yard.
       const centreRaw = view && view.cameraCenter
-        ? view.cameraCenter(this.cam.x, this.cam.y - FIELD.top, WORLD_EAST, H - FIELD.top) // v2.0.29 coop annex
-        : { x: this.cam.x, y: this.cam.y - FIELD.top, halfW: vw / zoom / 2, halfH: vh / zoom / 2 };
-      const centre = { x: centreRaw.x, y: centreRaw.y + FIELD.top, halfW: centreRaw.halfW, halfH: centreRaw.halfH };
+        ? view.cameraCenter(this.cam.x - WORLD_WEST, this.cam.y - FIELD.top,
+            WORLD_EAST - WORLD_WEST, H - FIELD.top) // v2.7.66 village west + coop east
+        : { x: this.cam.x - WORLD_WEST, y: this.cam.y - FIELD.top, halfW: vw / zoom / 2, halfH: vh / zoom / 2 };
+      const centre = { x: centreRaw.x + WORLD_WEST, y: centreRaw.y + FIELD.top, halfW: centreRaw.halfW, halfH: centreRaw.halfH };
       this._viewCentre = centre; // v2.0.50: exact visible rect for the Good-boy rule
       const cx = centre.x, cy = centre.y;
       ctx.save();
@@ -5762,6 +8660,9 @@
       // the sled-run entrance looked stuck IN the fence. They
       // now draw in the depth-sorted entity layer below, in
       // front of the fence, like every other standing thing.
+      // v2.7.66: village ground — snow, fields, the winding road
+      // (bare asphalt, snowy verges), paths to every door
+      if (VIL) VIL.drawGround(ctx, t);
       // snow ground (yard)
       ctx.fillStyle = '#eef4fb'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(180,200,225,0.35)';
@@ -5822,26 +8723,7 @@
       ctx.moveTo(W - 14, COOP.y + COOP.h); ctx.lineTo(W - 14, H - 14); ctx.lineTo(14, H - 14);
       ctx.stroke();
       this._fieldFence(ctx, t);
-      // v2.0.7: curved gravel driveway: diagonal road end -> sweeps past Audi -> porch, with a branch up to the barn
-      const drive = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        // v2.0.14: driveway sweeps in from the left to the porch; branch east up to the barn
-        ctx.beginPath(); ctx.moveTo(560, 560); ctx.bezierCurveTo(580, 680, 620, 770, 700, 788); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(800, 786); ctx.bezierCurveTo(950, 700, 1170, 650, 1240, 545); ctx.stroke(); }; // v2.0.25: branch ends at the bigger barn's door
-      drive(2 * ROAD_HALF, '#9c8b74'); // v2.0.7: no snow border, same width/tone as boar road
-      // v2.0.27: same gravel on BOTH driveway branches (the barn
-      // branch had none), hash-scattered along the ribbon normal.
-      for (const [seed, P] of [[201, [560, 560, 580, 680, 620, 770, 700, 788]],
-                               [301, [800, 786, 950, 700, 1170, 650, 1240, 545]]]) {
-        for (let i = 0; i < 240; i++) {
-          const t = hash01(seed + i * 1.47), u = 1 - t;
-          const gx = u*u*u*P[0] + 3*u*u*t*P[2] + 3*u*t*t*P[4] + t*t*t*P[6];
-          const gy = u*u*u*P[1] + 3*u*u*t*P[3] + 3*u*t*t*P[5] + t*t*t*P[7];
-          const tx = 3*u*u*(P[2]-P[0]) + 6*u*t*(P[4]-P[2]) + 3*t*t*(P[6]-P[4]);
-          const ty = 3*u*u*(P[3]-P[1]) + 6*u*t*(P[5]-P[3]) + 3*t*t*(P[7]-P[5]);
-          const tl = Math.hypot(tx, ty) || 1, off = (hash01(seed + i * 2.61) - 0.5) * 88;
-          gravelDot(ctx, i, seed, gx + (-ty / tl) * off, gy + (tx / tl) * off);
-        }
-      }
+      this._driveway(ctx);
       // short fence divider left of DOM + clotheslines just past it
       ctx.fillStyle = '#7a5230'; ctx.fillRect(290, 846, 210, 5);
       for (let fx = 290; fx <= 500; fx += 30) ctx.fillRect(fx - 2, 838, 5, 20);
@@ -6011,46 +8893,7 @@
         ctx.fillStyle = '#4a2a15'; ctx.fillRect(wx + 24, hs.y + 15, 4, 34); ctx.fillRect(wx, hs.y + 30, 52, 3);
         ctx.fillStyle = '#fff'; ctx.fillRect(wx - 4, hs.y + 52, 60, 4);
       }
-      // v2.0.14: flat porch LEFT of centre on DOM, same level as the house,
-      // no steps; Audi parked just north-west of it, exit only to the left.
-      // v2.0.15: drawn balustrades match the PORCH_RAILS solids exactly —
-      // north + east walls, two west stubs, one west opening. No fake exit.
-      const px0 = PORCH.x, py0 = PORCH.y, pw = PORCH.w, ph = PORCH.h;
-      ctx.fillStyle = '#c8a070'; ctx.fillRect(px0, py0, pw, ph);
-      ctx.strokeStyle = 'rgba(90,60,30,0.35)'; ctx.lineWidth = 1.5;
-      for (let ix = px0 + 16; ix < px0 + pw; ix += 16) { ctx.beginPath(); ctx.moveTo(ix, py0); ctx.lineTo(ix, py0 + ph); ctx.stroke(); }
-      const rail = (rx, ry, rw, rh, vertical) => {
-        ctx.fillStyle = '#8a5a2e'; ctx.fillRect(rx, ry, rw, rh); // top rail body
-        ctx.fillStyle = '#6e4326';
-        if (vertical) { for (let by = ry + 4; by < ry + rh - 2; by += 9) ctx.fillRect(rx + 2, by, rw - 4, 3); }
-        else { for (let bx = rx + 4; bx < rx + rw - 2; bx += 9) ctx.fillRect(bx, ry + 2, 3, rh - 4); }
-        ctx.fillStyle = '#fff'; // snow sitting on the rail
-        if (vertical) ctx.fillRect(rx - 1, ry, 4, rh); else ctx.fillRect(rx, ry - 2, rw, 4);
-      };
-      for (const r of PORCH_RAILS) rail(r.x, r.y, r.w, r.h, r.h > r.w);
-      // v2.0.16: the widened west opening reads as THE entrance — warm
-      // light spilling out, a pale threshold strip, gate posts with snowy
-      // caps and a hanging lantern, footprints leading away to the left.
-      const og = ctx.createLinearGradient(648, 0, 560, 0);
-      og.addColorStop(0, 'rgba(255,214,130,0.5)'); og.addColorStop(1, 'rgba(255,214,130,0)');
-      ctx.fillStyle = og; ctx.fillRect(560, PORCH_OPENING.y + 4, 88, PORCH_OPENING.h - 8);
-      ctx.fillStyle = '#e8cf9e'; ctx.fillRect(642, PORCH_OPENING.y, 22, PORCH_OPENING.h); // threshold
-      ctx.strokeStyle = 'rgba(90,60,30,0.5)'; ctx.lineWidth = 1.5;
-      for (let ty = PORCH_OPENING.y + 10; ty < PORCH_OPENING.y + PORCH_OPENING.h; ty += 11) {
-        ctx.beginPath(); ctx.moveTo(643, ty); ctx.lineTo(663, ty); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(120,140,170,0.45)';
-      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(624 - i * 22, 800 + (i % 2) * 14, 5, 3, 0, 0, 7); ctx.fill(); }
-      for (const [postX, postY] of [[648, 756], [796, 756], [646, 762], [646, 838], [796, 836]]) {
-        ctx.fillStyle = '#5e3a1b'; ctx.fillRect(postX, postY, 14, 14);
-        ctx.fillStyle = '#fff'; ctx.fillRect(postX - 1, postY - 3, 16, 4); // snowy post cap
-      }
-      // lantern on the north gate post
-      ctx.fillStyle = 'rgba(255,214,130,' + (0.4 + 0.12 * Math.sin(t * 3)) + ')';
-      ctx.beginPath(); ctx.arc(653, 752, 16, 0, 7); ctx.fill();
-      ctx.fillStyle = '#3a2a18'; ctx.fillRect(648, 744, 10, 13);
-      ctx.fillStyle = '#ffd98a'; ctx.fillRect(650, 747, 6, 7);
-      ctx.fillStyle = 'rgba(90,60,30,0.8)'; ctx.font = '900 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⬅', 730, 790); // off the porch to the left
+      this._porch(ctx, t);
       this._door(ctx, DOOR.x, hs.y, t);
       // v2.0.16: hammock corner (secret star first, peeking from behind
       // the Christmas tree), then pens, barn and the unlabelled shed
@@ -6096,6 +8939,9 @@
       // draw after the ground: ents / barn / shed / fallen laundry.)
       for (const f of FORTS) if (f.hp <= 0) this._fort(ctx, f);
       for (const sf of SNOW_FIGURES) if (!sf.alive) this._snowFigure(ctx, sf);
+      // v2.7.66: village ground dressing (cemetery, fences, props
+      // intact or forever-rubble, well, hedge) under the characters
+      if (VIL) VIL.drawBack(ctx, t, VIL_DESTROYED);
       // entities depth sorted
       const ents = [];
       for (const sf of SNOW_FIGURES) if (sf.alive) ents.push({ y: sf.y, f: () => this._snowFigure(ctx, sf) }); // v2.0.19; v2.0.27 dead = ground layer
@@ -6137,8 +8983,72 @@
       if (this.remek) ents.push({ y: this.remek.y, f: () => this._remek(ctx, t) }); // v2.0.35
       if (this.fixit) ents.push({ y: this.fixit.y, f: () => this._fixit(ctx, t) }); // v2.0.39
       for (const g of this.girls || []) ents.push({ y: g.y, f: () => this._girl(ctx, g, t) }); // v2.0.35
+      // v2.7.66: the village in the depth layer — buildings/trees
+      // by base y, villagers, dogs, deer, cars, the candy machine
+      // (also in the barn, where Nathaniel finds it) and Mrs
+      // Pani Jadzia in her shop doorway.
+      if (VIL) {
+        for (const item of VIL.frontItems())
+          ents.push({ y: item.y, f: () => item.draw(ctx, t) });
+        for (const v of this.villagers || [])
+          ents.push({ y: v.y, f: () => {
+            VIL.drawPerson(ctx, v, t);
+            if (v.job === 'barrow') { // wheelbarrow in front of him
+              const bx = v.x + Math.cos(v.facing) * 34, by = v.y + Math.sin(v.facing) * 34;
+              ctx.save(); ctx.translate(bx, by); ctx.rotate(v.facing);
+              ctx.fillStyle = '#5e7a3a';
+              ctx.beginPath(); ctx.ellipse(0, 0, 20, 13, 0, 0, 7); ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.ellipse(-2, -2, 15, 8, 0, 0, 7); ctx.fill();
+              ctx.fillStyle = '#2c2c30';
+              ctx.beginPath(); ctx.arc(19, 0, 6, 0, 7); ctx.fill();
+              ctx.strokeStyle = '#5e4630'; ctx.lineWidth = 3.4;
+              ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-30, -9);
+              ctx.moveTo(-14, 8); ctx.lineTo(-30, 9); ctx.stroke();
+              ctx.restore();
+            }
+            if (v.job === 'hens') { // hens pecking round her feet
+              for (let i = 0; i < 4; i++) {
+                const hx = v.x - 38 + ((i * 37 + Math.sin(t * 0.7 + i * 2) * 9) % 76);
+                const hy = v.y + 16 + (i % 2) * 20 + Math.cos(t * 0.9 + i) * 5;
+                const peck = Math.max(0, Math.sin(t * 3.4 + i * 1.7)) * 3;
+                ctx.fillStyle = i % 2 ? '#c8642a' : '#f7f2e6';
+                ctx.beginPath(); ctx.ellipse(hx, hy, 10, 7.5, 0, 0, 7); ctx.fill();
+                ctx.beginPath(); ctx.arc(hx + 8, hy - 5 + peck, 4.6, 0, 7); ctx.fill();
+                ctx.fillStyle = '#d9383a';
+                ctx.beginPath(); ctx.arc(hx + 8, hy - 9 + peck, 2.6, 0, 7); ctx.fill();
+                ctx.fillStyle = '#e8a13a';
+                ctx.beginPath();
+                ctx.moveTo(hx + 12, hy - 5 + peck); ctx.lineTo(hx + 17, hy - 3.6 + peck);
+                ctx.lineTo(hx + 12, hy - 2.4 + peck); ctx.closePath(); ctx.fill();
+              }
+              ctx.fillStyle = '#e8c95e'; // scattered grain
+              for (let i = 0; i < 12; i++)
+                ctx.fillRect(-1356 + ((i * 53) % 84), -158 + ((i * 29) % 44), 2.6, 2.6);
+            }
+          } });
+        for (const d of this.vdogs || [])
+          ents.push({ y: d.y, f: () => VIL.drawDog(ctx, d, t) });
+        if (this.deer) ents.push({ y: this.deer.y, f: () => VIL.drawDeer(ctx, this.deer, t) });
+        if (this.deer2) ents.push({ y: this.deer2.y, f: () => VIL.drawDeer(ctx, this.deer2, t) });
+        for (const car of this.cars || [])
+          ents.push({ y: car.y + 14, f: () => VIL.drawCar(ctx, car, t) });
+        if (this.machine)
+          ents.push({ y: this.machine.y + 8, f: () => VIL.drawCandyMachine(ctx, this.machine, t, {
+            hasSugar: !!(this.candy && this.candy.hasSugar),
+            placed: this.machine.state === 'placed',
+            carried: this.machine.state === 'carried',
+            spinning: this.machine.state === 'placed' && !!(this.candy && this.candy.hasSugar),
+          }) });
+        ents.push({ y: VIL.SHOP.doorY + 2, f: () =>
+          VIL.drawShopkeeper(ctx, VIL.SHOP.doorX - 38, VIL.SHOP.doorY - 8, t) });
+      }
       ents.push({ y: this.p.y, f: () => this._player(ctx) });
       ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
+      // v2.7.70: the candy-machine rope over cart and boy alike,
+      // grip knot to mitten, so the string always reads
+      if (VIL && VIL.drawCandyRope && this.machine && this.machine.state === 'carried')
+        VIL.drawCandyRope(ctx, this.machine, this.p, t);
       // v2.0.19: flying / landed snow chunks from smashed figures
       for (const c of this.snowChunks || []) {
         ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.95, c.life) + ')';
@@ -6160,25 +9070,46 @@
       for (const f of this.fx) { ctx.fillStyle = f.c; ctx.font = '14px sans-serif'; ctx.fillText('✦', f.x, f.y); }
       for (const tx of this.texts) { ctx.font = '900 18px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText(tx.t, tx.x, tx.y); ctx.fillStyle = tx.c; ctx.fillText(tx.t, tx.x, tx.y); }
       if (this.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble) global.Characters.drawSpeechBubble(ctx, this.bubble, this.p.x, this.p.y - 52, 'normal');
+      // v2.7.82: speech bubbles stay in their own scene. Yard
+      // people (Remek, the girls, Mr Fix-It, Kamil the admin)
+      // never bubble into the village, villagers never bubble
+      // onto the yard, and Cioci only bubbles on the same side
+      // of the gate as Nathaniel — she crosses with him, so her
+      // village lines still show. drawSpeechBubble itself also
+      // refuses off-screen speakers now, so a bubble can no
+      // longer be clamped onto the screen from far away.
+      const playerVillage = this.inVillage(this.p.x, this.p.y);
       // v2.0.26: Cioci's bubble (text only, no voice)
-      if (this.cioci && this.cioci.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble)
+      if (this.cioci && this.cioci.bubbleT > 0 && global.Characters && global.Characters.drawSpeechBubble &&
+          this.inVillage(this.cioci.x, this.cioci.y) === playerVillage)
         global.Characters.drawSpeechBubble(ctx, this.cioci.bubble, this.cioci.x, this.cioci.y - 56, 'normal');
       // v2.0.35: Remek + girls bubbles (voice plays through the mixer)
       if (global.Characters && global.Characters.drawSpeechBubble) {
-        if (this.remek && this.remek.bubbleT > 0)
-          global.Characters.drawSpeechBubble(ctx, this.remek.bubble, this.remek.x, this.remek.y - 58,
-            this.remek.kurdeT > 0 ? 'kurde' : 'normal');
-        for (const g of this.girls || [])
-          if (g.bubbleT > 0)
-            global.Characters.drawSpeechBubble(ctx, g.bubble, g.x, g.y - 54, 'normal');
-        if (this.fixit && this.fixit.bubbleT > 0)
-          global.Characters.drawSpeechBubble(ctx, this.fixit.bubble, this.fixit.x, this.fixit.y - 60, 'normal');
-        if (this.adminVisible() && this.admin.bubbleT > 0)
-          global.Characters.drawSpeechBubble(ctx, this.admin.bubble, this.admin.x, this.admin.y - 66, 'normal'); // v2.7.49
+        if (!playerVillage) {
+          if (this.remek && this.remek.bubbleT > 0)
+            global.Characters.drawSpeechBubble(ctx, this.remek.bubble, this.remek.x, this.remek.y - 58,
+              this.remek.kurdeT > 0 ? 'kurde' : 'normal');
+          for (const g of this.girls || [])
+            if (g.bubbleT > 0)
+              global.Characters.drawSpeechBubble(ctx, g.bubble, g.x, g.y - 54, 'normal');
+          if (this.fixit && this.fixit.bubbleT > 0)
+            global.Characters.drawSpeechBubble(ctx, this.fixit.bubble, this.fixit.x, this.fixit.y - 60, 'normal');
+          if (this.adminVisible() && this.admin.bubbleT > 0)
+            global.Characters.drawSpeechBubble(ctx, this.admin.bubble, this.admin.x, this.admin.y - 66, 'normal'); // v2.7.49
+        } else {
+          for (const v of this.villagers || []) // v2.7.66
+            if (v.bubbleT > 0)
+              global.Characters.drawSpeechBubble(ctx, v.bubble, v.x, v.y - 58, 'normal');
+        }
       }
       // v2.0.27 snowfall: sparse soft flakes drifting over the yard
       for (const f of this.flakes) { ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
       ctx.restore();
+      // v2.7.67: village scene load fade (screen space)
+      if (this.sceneFadeT > 0) {
+        ctx.fillStyle = 'rgba(8,22,34,' + (0.88 * this.sceneFadeT / 0.55).toFixed(3) + ')';
+        ctx.fillRect(0, 0, vw, vh);
+      }
 
       // v2.7.56 HUD: ONLY the energy pill on screen — a slim glass
       // pill in the same style as the DOM HUD pills, parked at the
@@ -6313,9 +9244,7 @@
       // warm porch lamp east of the frame, clear of the east rail
       ctx.fillStyle = 'rgba(255,214,130,' + (0.35 + 0.1 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.arc(cx + 54, top + 16, 17, 0, 7); ctx.fill();
       ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(cx + 54, top + 16, 5, 0, 7); ctx.fill();
-      ctx.fillStyle = '#6e4326'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(cx - FD.matW / 2, top - 20, FD.matW, 16, 4); else ctx.rect(cx - FD.matW / 2, top - 20, FD.matW, 16); ctx.fill();
-      ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - FD.matW / 2 + 4, top - 17, FD.matW - 8, 10);
-      ctx.fillStyle = '#e6c27a'; ctx.font = '900 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('WELCOME', cx, top - 10);
+      // WELCOME mat is part of _porch (same both sides of the door)
     }
     _pine(ctx, x, y) {
       ctx.fillStyle = 'rgba(40,60,90,0.18)'; ctx.beginPath(); ctx.ellipse(x + 4, y + 12, 18, 6, 0, 0, 7); ctx.fill();
@@ -6399,19 +9328,21 @@
       // v2.0.25: playground fences (west/north/south with road gate)
       ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.moveTo(36, -30); ctx.lineTo(36, -786); ctx.lineTo(600, -786);
+      // v2.7.69: west fence split by the open village gate
+      ctx.moveTo(36, -30); ctx.lineTo(36, -228);
+      ctx.moveTo(36, -372); ctx.lineTo(36, -786); ctx.lineTo(600, -786);
       ctx.moveTo(36, -30); ctx.lineTo(ROAD_GAP.x0, -30);
       ctx.moveTo(ROAD_GAP.x1, -30); ctx.lineTo(600, -30);
       ctx.stroke();
       ctx.fillStyle = '#6b4a2b';
-      for (let fy = -756; fy < -44; fy += 58) ctx.fillRect(32, fy, 8, 16);
+      for (let fy = -756; fy < -44; fy += 58) { if (fy > -388 && fy < -212) continue; ctx.fillRect(32, fy, 8, 16); }
       for (let fx = 66; fx < 592; fx += 58) ctx.fillRect(fx, -790, 8, 16);
       for (let fx = 52; fx < 592; fx += 58) {
         if (fx > ROAD_GAP.x0 - 14 && fx < ROAD_GAP.x1) continue;
         ctx.fillRect(fx, -34, 8, 16);
       }
       ctx.fillStyle = '#fff';
-      for (let fy = -756; fy < -44; fy += 58) ctx.fillRect(31, fy - 3, 10, 4);
+      for (let fy = -756; fy < -44; fy += 58) { if (fy > -388 && fy < -212) continue; ctx.fillRect(31, fy - 3, 10, 4); }
       for (let fx = 66; fx < 592; fx += 58) ctx.fillRect(fx - 1, -793, 10, 4);
       // gate posts + fully-open panels lying flat along the fences:
       // rink->playground panel flat inside the playground (north side),
@@ -6431,7 +9362,8 @@
       // flat inside the playground west of the road — both gates on
       // the road read as open gates, passage completely clear.
       flatPanel(ROAD_GAP.x0 - 84, -44, 76, -0.02);
-      for (const [gx, gy] of [[FIELD.x, PLAY_GAP_WEST.y0], [FIELD.x, PLAY_GAP_WEST.y1],
+      for (const [gx, gy] of [[36, -372], [36, -228],
+                              [FIELD.x, PLAY_GAP_WEST.y0], [FIELD.x, PLAY_GAP_WEST.y1],
                               [ROAD_GAP.x0, 14], [ROAD_GAP.x1, 14],
                               [ROAD_GAP.x0, -30], [ROAD_GAP.x1, -30]]) {
         ctx.fillStyle = '#5e3a1b'; ctx.fillRect(gx - 7, gy - 12, 14, 26);
@@ -7514,7 +10446,7 @@
     _barn(ctx, s) {
       ctx.fillStyle = '#d9b96a'; ctx.fillRect(s.x, s.y, s.w, s.h); // straw floor
       ctx.strokeStyle = 'rgba(160,120,40,0.5)'; ctx.lineWidth = 1.5;
-      for (let i = 0; i < 26; i++) { const gx = s.x + 16 + ((i * 53) % (s.w - 32)), gy = s.y + 20 + ((i * 71) % (s.h - 40));
+      for (let i = 0; i < 42; i++) { const gx = s.x + 16 + ((i * 53) % (s.w - 32)), gy = s.y + 20 + ((i * 71) % (s.h - 40)); // v2.7.73 longer barn, more straw
         ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 12, gy + 3); ctx.stroke(); }
       const warm = ctx.createRadialGradient(s.x + s.w / 2, s.y + s.h / 2, 10, s.x + s.w / 2, s.y + s.h / 2, 130);
       warm.addColorStop(0, 'rgba(255,214,130,0.35)'); warm.addColorStop(1, 'rgba(255,214,130,0)');
@@ -7533,8 +10465,8 @@
       // pitched roof frame (cutaway, interior visible), ridge north-south
       this._roofFrame(ctx, s, 'ns', { base: '#6b4038', light: '#7d4c40', dark: '#4e2c26', gable: '#5d352e', fascia: '#3a201b', beam: '#7a5230' });
       // v2.0.47: wooden plank entrance over the door gap
-      // (y 500..566, centre 533) — no canopy/daszek to walk on.
-      this._woodEntrance(ctx, s.x, 500, 566, {
+      // (y 437..547, centre 492 — v2.7.73 wide exit) — no canopy.
+      this._woodEntrance(ctx, s.x, 437, 547, {
         plank: '#a8763e', plank2: '#96682f', frame: '#5e3a1b',
         door: '#a3342b', doorDark: '#7c2620' });
     }
@@ -8355,6 +11287,9 @@
         ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('💫', k.x, k.y - 30);
       }
+      // v2.7.66: bought candy floss in hand, eaten on the way back
+      if (k.candy && k.candy.phase === 'return' && VIL && !fallen)
+        VIL.drawCandyFlossInHand(ctx, k.x + 17, k.y - 8, this.time, k.candy.bite || 0);
     }
     _player(ctx) {
       const p = this.p, t = this.time;
@@ -8430,7 +11365,7 @@
       if (global.Characters.drawNameTag) global.Characters.drawNameTag(ctx, 'nathaniel', p.x, p.y, null);
     }
   }
-  WinterYard.W = W; WinterYard.H = H; WinterYard.WORLD_EAST = WORLD_EAST; WinterYard.COOP = COOP;
+  WinterYard.W = W; WinterYard.H = H; WinterYard.WORLD_EAST = WORLD_EAST; WinterYard.WORLD_WEST = WORLD_WEST; WinterYard.COOP = COOP;
   // v2.7.64: the real Kamil sprite, shared with the sled race
   // and its rival-select portrait (feet-at-origin, ~62 px tall).
   WinterYard.drawKamilMan = (ctx, t) => WinterYard.prototype._kamilMan.call(null, ctx, t || 0);

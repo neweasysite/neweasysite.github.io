@@ -22,9 +22,6 @@
   const goalFillEl = document.getElementById('goal-fill');
   const timerPillEl = document.getElementById('timer-pill');
   const timerTextEl = document.getElementById('timer-text');
-  const stealthPillEl = document.getElementById('stealth-pill');
-  const stealthIconEl = document.getElementById('stealth-icon');
-  const stealthTextEl = document.getElementById('stealth-text');
   const toastEl = document.getElementById('toast-banner');
 
   const btnMute = document.getElementById('btn-mute');
@@ -48,6 +45,11 @@
   const pauseZoomValueEl = document.getElementById('pause-zoom-value');
   const btnZoomIn = document.getElementById('btn-zoom-in');
   const btnZoomOut = document.getElementById('btn-zoom-out');
+  const musicSlider = document.getElementById('music-slider'); // v2.7.81
+  const musicValueEl = document.getElementById('music-value');
+  const pauseMusicValueEl = document.getElementById('pause-music-value');
+  const btnMusicUp = document.getElementById('btn-music-up');
+  const btnMusicDown = document.getElementById('btn-music-down');
   const zoomPillEl = document.getElementById('zoom-pill'); // v2.7.58 pinch readout
   const btnFinishPause = document.getElementById('btn-finish-pause');
   const btnPlayAgain = document.getElementById('btn-play-again');
@@ -94,6 +96,11 @@
   const bonusPopupEl = document.getElementById('bonus-popup'); // v2.7.61
   const bonusPopupListEl = document.getElementById('bonus-popup-list');
   const btnBonusPopupClose = document.getElementById('btn-bonus-popup-close');
+  const shopEl = document.getElementById('shop-screen'); // v2.7.66 Jadzia Shop
+  const shopGoodsEl = document.getElementById('shop-goods');
+  const shopEurosEl = document.getElementById('shop-euros');
+  const shopMsgEl = document.getElementById('shop-msg');
+  const btnShopClose = document.getElementById('btn-shop-close');
   const joystickZone = document.getElementById('joystick-zone');
   const joystickBase = joystickZone ? joystickZone.querySelector('.joystick-base') : null;
   const joystickKnob = document.getElementById('joystick-knob');
@@ -114,7 +121,8 @@
       try { startScreen.inert = false; } catch (e) { /* older browser: overlay still covers it */ }
     }
     audio.unlock();
-    audio.startMusic();
+    audio.setGameSoundsEnabled(false); // v2.7.79 menu = music only
+    audio.startMusic('menu');
   }
   if (preloaderEl && startScreen && !global.__NATHANIEL_PRELOADER_STARTED__) {
     try { startScreen.inert = true; } catch (e) { /* older browser: overlay still covers it */ }
@@ -175,13 +183,19 @@
     saveRun(); // v2.0.45 money is part of the save, at once
     return true;
   };
-  yard.onGainEuros = (amount, kind) => {
+  yard.onGainEuros = (amount, kind, opts) => {
     euros += amount;
-    audio.sfxCoin(true);
-    showToast(kind === 'eggs' ? '🥚 +€' + amount + ' Eggs!' :
-      kind === 'remek' ? '🔨 +€' + amount + ' Uncle Remek!' :
-      kind === 'hopscotch' ? '🎲 +€' + amount + ' Hopscotch!' :
-      '🍄 +€' + amount + ' Mushrooms!'); // v2.0.29 + v2.0.35
+    // v2.7.73: a candy sale beyond Nathaniel's sight farms
+    // silently — the euro lands and the counter ticks up, but no
+    // coin sound and no toast announce a sale he never saw.
+    if (!(opts && opts.silent)) {
+      audio.sfxCoin(true);
+      showToast(kind === 'eggs' ? '🥚 +€' + amount + ' Eggs!' :
+        kind === 'remek' ? '🔨 +€' + amount + ' Uncle Remek!' :
+        kind === 'hopscotch' ? '🎲 +€' + amount + ' Hopscotch!' :
+        kind === 'candy' ? '🍭 +€' + amount + ' Candy floss!' : // v2.7.66
+        '🍄 +€' + amount + ' Mushrooms!'); // v2.0.29 + v2.0.35
+    }
     updateHudUI();
     saveRun(); // v2.0.45
     checkMiniGameUnlocks();
@@ -204,9 +218,13 @@
     if (gameId === 'sled_run') yard.sledCd = 150;
   };
   // v2.0.26: Cioci back home -> next visit in 2 minutes
+  // v2.7.79: she comes IN through the front door after
+  // Nathaniel — until this moment there is no Cioci in the
+  // house at all (she was outside, not in two places at once).
   yard.onCiociDone = () => {
     ciociVisitActive = false;
     ciociVisitTimer = 120;
+    ciociEntersHouse();
   };
   // v2.0.28: boar dragged in on the sled -> hallway scene with Daddy
   yard.onBoarSledHome = () => startBoarScene();
@@ -220,6 +238,7 @@
   const housePets = new global.HousePets();
   const HOUSE_DOOR = { x: 600, y: 52 }; // v2.0.14: front door, top wall, left of centre (wall restored)
   const roomKurdeLock = {};
+  yard.onSceneChange = () => { saveRun(); }; // v2.7.67 village gate crossing saves like the front door
   yard.onExit = () => {
     player.x = 600; player.y = 104; player.facing = Math.PI / 2; // v2.0.14: back in through the top door, facing into the house
     cam.x = player.x; cam.y = player.y;
@@ -228,6 +247,14 @@
     if (yard.fleeing) sayNathaniel('Safe at home!', 2.4, 'normal', 'nath_safe_home', 0);
     else sayNathaniel('Warm inside!', 2, 'normal', 'nath_warm_inside', 20);
     yard.fleeing = false;
+    // v2.7.79: Nathaniel is in first. If Cioci is still out
+    // (yard visit / village walk), she hurries home after him
+    // and enters through the door — she is NOT already inside.
+    if (yard.cioci && yard.cioci.phase !== 'return' && yard.cioci.phase !== 'flee') {
+      yard.cioci.phase = 'return';
+      if (yard._ciociRouteHome) yard._ciociRouteHome(yard.cioci);
+    }
+    syncCiociPresence();
     resizeCanvas(); // v2.0.9: top world padding shrinks back after the yard
     updateHudUI(); // v2.0.33 egg basket pill stays in the corner indoors too
     saveRun(); // v2.0.45: exact state saved at the door
@@ -251,10 +278,11 @@
     // before he popped indoors is cancelled the same way — she
     // came back in with him, she is never waiting at the door.
     ciociVisitTimer = 120;
-    if (ciociVisitActive) {
-      yard.cioci = null;
-      ciociVisitActive = false;
-    }
+    // v2.7.79: a Cioci who is still outside STAYS outside (she
+    // keeps hurrying home and will enter after him). The old
+    // cancel teleported her back indoors — she was in the
+    // house and on the yard at the same time.
+    syncCiociPresence();
     resizeCanvas(); // v2.0.9: top world padding grows to hold the yard energy HUD
     updateHudUI();
     saveRun(); // v2.0.45: exact state saved at the door
@@ -330,7 +358,8 @@
     if (zoomSlider) zoomSlider.value = String(pct);
     if (zoomValueEl) zoomValueEl.textContent = pct + '%';
     if (pauseZoomValueEl) pauseZoomValueEl.textContent = pct + '%';
-    document.querySelectorAll('.zoom-preset-btn').forEach((b) =>
+    // [data-zoom]: music presets share the styling class (v2.7.81)
+    document.querySelectorAll('.zoom-preset-btn[data-zoom]').forEach((b) =>
       b.classList.toggle('active', Number(b.getAttribute('data-zoom')) === pct));
   }
   function setUserZoom(z, save, raw) {
@@ -342,9 +371,36 @@
     resizeCanvas(); // cam.zoom = base (fixed proportions) x userZoom
     return userZoom;
   }
+  // ===== v2.7.81: music volume in OPTIONS (menu gear + pause) =====
+  // 100% is exactly the level the game already had — the good
+  // base level. 0% silences only the music (voices/SFX stay,
+  // unlike the HUD mute), 200% is twice as loud. Saved like
+  // zoom/mute, applied live while the slider moves, so the
+  // menu waltz / house / yard / village tracks all follow.
+  const MUSIC_VOL_MAX = 2;
+  const clampMusicVol = (v) => Math.max(0, Math.min(MUSIC_VOL_MAX,
+    (typeof v === 'number' && !Number.isNaN(v)) ? v : 1));
+  let musicVolume = clampMusicVol(saveData.musicVolume);
+  if (audio.setMusicVolume) audio.setMusicVolume(musicVolume);
+  function syncMusicUI() {
+    const pct = Math.round(musicVolume * 100);
+    if (musicSlider) musicSlider.value = String(pct);
+    if (musicValueEl) musicValueEl.textContent = pct + '%';
+    if (pauseMusicValueEl) pauseMusicValueEl.textContent = pct + '%';
+    document.querySelectorAll('.music-preset-btn').forEach((b) =>
+      b.classList.toggle('active', Number(b.getAttribute('data-music')) === pct));
+  }
+  function setMusicVolume(v, save) {
+    musicVolume = clampMusicVol(Math.round(v * 100) / 100);
+    if (audio.setMusicVolume) audio.setMusicVolume(musicVolume);
+    if (save !== false) { saveData.musicVolume = musicVolume; storeSave(); }
+    syncMusicUI();
+    return musicVolume;
+  }
   function openOptions() {
     optionsOpen = true;
     syncZoomUI();
+    syncMusicUI(); // v2.7.81
     if (optionsScreen) optionsScreen.classList.remove('hidden');
     if (zoomSlider) { try { zoomSlider.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
   }
@@ -442,6 +498,7 @@
   // While it is open the world holds its breath exactly like
   // Kamil's question: no timer, no yard, no mini-game ambush.
   let leaderboardOpen = false;
+  let shopOpen = false; // v2.7.66 Jadzia Shop window
   const BONUS_TITLES = { // v2.7.59 leaderboard buttons
     euro_rain: '🪙 Euro Rain',
     gift_rush: '🎁 Gift Rush',
@@ -479,6 +536,7 @@
       ['🎯 Snowball hits', String(yard.snowHits || 0)],
       ['🧺 Laundry cut', String(yard.laundryCut || 0)],
       ['☃️ Snow smashed', String((yard.snowSmashed || 0) + (yard.propsSmashed || 0))],
+      ['🍭 Candy floss', ((yard.candy && yard.candy.sold) || 0) + '/30'], // v2.7.66
     ];
     const extras = [];
     if (yard.boarSledDeliveries) extras.push('🐗🛷 x' + yard.boarSledDeliveries);
@@ -622,6 +680,150 @@
   if (bonusPopupEl) bonusPopupEl.addEventListener('click', (e) => {
     if (e.target === bonusPopupEl) closeBonusPopup();
   });
+  // v2.7.66: JADZIA SHOP (Pani Jadzia, renamed v2.7.80) — walking in (pink button at the
+  // door) opens the goods window. Sugar €2 only after the candy
+  // machine is found in the barn; one bag makes 30 flosses, then
+  // v2.7.82 the next delivery lands 30 real minutes later and
+  // the shop window counts it down live until Nathaniel can buy
+  // the sugar and put it in the machine again like the first
+  // time. Lollipops and other bits too. Greyed goods stay
+  // tappable so Pani Jadzia can say why not.
+  const SHOP_GOODS = [
+    { id: 'sugar', icon: '🍭', name: 'Candy floss sugar', desc: 'One big bag — makes 30 candy flosses!', cost: 2 },
+    { id: 'lollipop', icon: '🍬', name: 'Lollipop', desc: 'Sugar rush — run faster!', cost: 1 },
+    { id: 'cocoa', icon: '☕', name: 'Hot cocoa', desc: 'Warm and cosy + energy', cost: 1 },
+    { id: 'cookie', icon: '🍪', name: 'Ginger cookie', desc: '+25% energy', cost: 1 },
+    { id: 'sticker', icon: '⭐', name: 'Star sticker', desc: 'For your sled!', cost: 1 },
+    { id: 'balloon', icon: '🎈', name: 'Red balloon', desc: 'It floats!', cost: 2 },
+  ];
+  let shopBoughtThisVisit = false;
+  let shopCountdownTimer = null; // v2.7.82 live sugar-delivery countdown
+  function sugarCountdownText(sec) {
+    const s = Math.max(0, Math.ceil(sec || 0));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function stopShopCountdown() {
+    if (shopCountdownTimer) { clearInterval(shopCountdownTimer); shopCountdownTimer = null; }
+  }
+  // The world waits while the shop window is open, but the
+  // delivery is real time — tick the countdown in place (no
+  // full re-render, so a finger on a button is never disturbed)
+  // and flip the sugar back to buyable the moment it lands.
+  function startShopCountdown() {
+    stopShopCountdown();
+    shopCountdownTimer = setInterval(() => {
+      if (!shopOpen) { stopShopCountdown(); return; }
+      const st = yard.shopState ? yard.shopState() : {};
+      const el = shopGoodsEl ? shopGoodsEl.querySelector('.shop-sugar-countdown') : null;
+      if (st.sugarRestockInSec > 0) {
+        if (el) el.textContent = '🚚 Delivery in ' +
+          sugarCountdownText(st.sugarRestockInSec) + ' ⏳';
+      } else if (el) {
+        renderShop('🚚🍭 The sugar delivery is here! Fresh sugar, dear!');
+        if (audio.sfxCoin) audio.sfxCoin(true);
+      }
+    }, 250);
+  }
+  function shopVoice(key) {
+    if (audio.playVoice) audio.playVoice(key, { priority: true, recordedOnly: true });
+  }
+  function renderShop(msg) {
+    if (!shopGoodsEl) return;
+    const st = yard.shopState ? yard.shopState() : {};
+    if (shopEurosEl) shopEurosEl.textContent = '💶 You have €' + euros;
+    if (shopMsgEl && msg) shopMsgEl.textContent = msg;
+    shopGoodsEl.textContent = '';
+    for (const g of SHOP_GOODS) {
+      let reason = '';
+      let countdown = false;
+      if (g.id === 'sugar') {
+        if (!st.foundMachine) reason = 'Find the candy machine in the barn first!';
+        else if (st.sugarRestockInSec > 0) {
+          // v2.7.82: used up — show when the delivery lands
+          reason = '🚚 Delivery in ' +
+            sugarCountdownText(st.sugarRestockInSec) + ' ⏳';
+          countdown = true;
+        } else if (st.hasSugar) reason = '🍭 In the machine! ' + st.sold + '/30 sold';
+        else if (st.sugarGone || st.sugarBought) reason = 'Sold out — the sugar is all gone!';
+      }
+      if (!reason && euros < g.cost) reason = 'Need €' + g.cost;
+      const owned = st.treats && st.treats[g.id] ? '  ×' + st.treats[g.id] : '';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.goodId = g.id;
+      btn.className = 'shop-good' + (reason ? ' unavailable' : ' available') +
+        (g.id === 'sugar' ? ' shop-good-sugar' : '');
+      btn.innerHTML = '<span class="shop-good-icon">' + g.icon + '</span>' +
+        '<span class="shop-good-main"><b>' + g.name + owned + '</b>' +
+        '<small' + (countdown ? ' class="shop-sugar-countdown"' : '') + '>' +
+        (reason || g.desc) + '</small></span>' +
+        '<span class="shop-good-price">€' + g.cost + '</span>';
+      btn.addEventListener('click', () => buyShopGood(g.id));
+      shopGoodsEl.appendChild(btn);
+    }
+  }
+  function buyShopGood(id) {
+    audio.unlock();
+    const res = yard.buyShopItem ? yard.buyShopItem(id) : { ok: false };
+    if (res.ok) {
+      shopBoughtThisVisit = true;
+      if (audio.sfxCoin) audio.sfxCoin(true);
+      if (id === 'sugar') { shopVoice('shop_sugar'); renderShop('🍭 Sugar! Place the machine where the kids play!'); }
+      else if (id === 'lollipop') { shopVoice('shop_lollipop'); renderShop('🍬 Yummy! Sugar rush!'); }
+      else { shopVoice('shop_thanks'); renderShop('Thank you, dear!'); }
+      updateHudUI();
+      saveRun();
+      return true;
+    }
+    if (res.reason === 'needMachine') {
+      shopVoice('shop_need_machine');
+      renderShop('That sugar is for a candy floss machine, dear. Have a look in your barn!');
+    } else if (res.reason === 'noSugar') {
+      shopVoice('shop_no_sugar');
+      renderShop(res.restockInSec > 0
+        ? 'Sorry, dear. 🚚 Sugar delivery in ' + sugarCountdownText(res.restockInSec) + '!'
+        : 'Sorry, dear. The sugar is all gone.');
+    } else if (res.reason === 'haveSugar') {
+      renderShop('🍭 The sugar is already in your machine, dear!');
+    } else if (res.reason === 'noMoney') {
+      renderShop('Not enough euros, dear. Boo somebody first! 👻');
+    }
+    return false;
+  }
+  function openShop() {
+    if (gameState !== 'playing' || miniGameActive || alienTown.active || adminPromptKind) return false;
+    if (shopOpen) return true;
+    shopOpen = true;
+    shopBoughtThisVisit = false;
+    resetInputState();
+    if (yard.shop) yard.shop.visits = (yard.shop.visits || 0) + 1;
+    renderShop('Hello, Nathaniel! Welcome to my shop! 🛍️');
+    startShopCountdown(); // v2.7.82
+    if (shopEl) shopEl.classList.remove('hidden');
+    document.body.classList.add('shop-open');
+    audio.unlock();
+    shopVoice('shop_hello');
+    if (btnShopClose) setTimeout(() => btnShopClose.focus(), 60);
+    return true;
+  }
+  function closeShop() {
+    if (!shopOpen) return false;
+    shopOpen = false;
+    stopShopCountdown(); // v2.7.82
+    if (shopEl) shopEl.classList.add('hidden');
+    document.body.classList.remove('shop-open');
+    if (shopBoughtThisVisit) shopVoice('shop_thanks');
+    saveRun();
+    return true;
+  }
+  yard.onShop = () => openShop();
+  if (btnShopClose) btnShopClose.addEventListener('click', () => {
+    audio.unlock(); closeShop();
+  });
+  if (shopEl) shopEl.addEventListener('click', (e) => {
+    if (e.target === shopEl) closeShop();
+  });
+
   function updateAlienHud() {
     if (alienKillsEl) alienKillsEl.textContent = alienTown.kills + ' / ' + alienTown.goal;
     if (alienProgressEl) alienProgressEl.style.width =
@@ -1565,7 +1767,8 @@
   // brand-new game from absolute zero (v2.0.46: Kamils 0/10, €0,
   // house/yard/family/items rebuilt, sword back on the snow,
   // record + last result + TV hi-scores erased, storage clean —
-  // only the menu choices round length + mute + zoom survive, because
+  // only the menu choices round length + mute + zoom + music
+  // volume survive, because
   // the player just picked them); RELOAD in pause erases the same
   // plus those settings and lands back on the menu.
   function plainClone(v, seen) {
@@ -1777,9 +1980,16 @@
       ciociCandyCooldown = num(c.ciociCandyCooldown, 26);
       skyGrowlCd = num(c.skyGrowlCd, 0); skyWasNear = !!c.skyWasNear;
       skyGrowlCount = num(c.skyGrowlCount, 0);
-      lastPetVoiceAt = num(c.lastPetVoiceAt, 0); lastPetSoundAt = num(c.lastPetSoundAt, 0);
+      // v2.7.78: lastPetVoiceAt / lastPetSoundAt / lastPetCallAt
+      // are performance.now() stamps — meaningless after a reload
+      // (the clock restarts near zero). Restoring them blocked
+      // Sky's call voice and growl for as long as the previous
+      // session had lasted, while Wednesday (never called that
+      // session, no stamp) answered fine. Anti-spam clocks start
+      // fresh on Continue; they are never saved meaningfully.
+      lastPetVoiceAt = 0; lastPetSoundAt = 0;
     }
-    lastPetCallAt = run.lastPetCallAt || {};
+    lastPetCallAt = {};
     autoHide = run.autoHide || null;
     boarScene = run.boarScene || null;
     footprints = Array.isArray(run.footprints) ? run.footprints : [];
@@ -1853,7 +2063,8 @@
   // The yard copies (kamilSavedIds/kamilFoundIds/rememberedSword)
   // MUST clear before resetRound() rebuilds the yard from them —
   // that was the 2.0.45 bug: a new game still showed 9 Kamils.
-  // keepSettings keeps only round length + mute + zoom (menu choices);
+  // keepSettings keeps only round length + mute + zoom + music
+  // volume (menu choices);
   // keepRecord keeps only the record + last result (PLAY AGAIN
   // right after a finished round, where he just earned them).
   function wipeProgress(opts) {
@@ -1862,6 +2073,7 @@
     const keptDuration = selectedDuration;
     const keptMuted = !!saveData.muted;
     const keptZoom = userZoom; // v2.7.57: zoom is a setting, like mute
+    const keptMusicVol = musicVolume; // v2.7.81: music volume too
     const keptBest = keepRecord ? saveData.best : null;
     const keptResult = keepRecord ? saveData.lastResult : null;
     try {
@@ -1884,6 +2096,12 @@
     saveData.zoomScale = 2; // v2.7.58: zoom already on the new scale
     if (keepSettings && keptZoom !== 1) saveData.zoom = keptZoom;
     syncZoomUI();
+    // v2.7.81: NEW GAME keeps the music volume he just picked;
+    // RELOAD (no keepSettings) returns it to the 100% base.
+    musicVolume = keepSettings ? keptMusicVol : 1;
+    if (audio.setMusicVolume) audio.setMusicVolume(musicVolume);
+    if (keepSettings && keptMusicVol !== 1) saveData.musicVolume = keptMusicVol;
+    syncMusicUI();
     if (keptBest) saveData.best = keptBest;
     if (keptResult) saveData.lastResult = keptResult;
     lastResult = keptResult || null;
@@ -2490,6 +2708,7 @@
   }
 
   function canNpcSeePlayer(npc) {
+    if (npc.awayOutdoors) return false; // v2.7.79 she is outside
     if (player.hidingCoverId) return false;
     const dist = Math.hypot(player.x - npc.x, player.y - npc.y);
     if (dist > npc.visionRange) return false;
@@ -2527,7 +2746,7 @@
   // Cioci caught eating sweets as before. Outside that window a tap
   // on an adult is a harmless no-op (see tapAdultAt).
   function pounceTargetForNpc(npc) {
-    if (!npc || npc.pounceCooldown > 0) return null;
+    if (!npc || npc.awayOutdoors || npc.pounceCooldown > 0) return null; // v2.7.79
     if (player.bounceCoverId) return null; // v2.0.59: no Boo from the cushions
     const dist = Math.hypot(npc.x - player.x, npc.y - player.y);
 
@@ -2568,6 +2787,7 @@
   function adultAtPoint(wx, wy) {
     let best = null, bestQ = 1;
     for (const npc of npcs) {
+      if (npc.awayOutdoors) continue; // v2.7.79
       const dx = (wx - npc.x) / 64;
       const dy = (wy - (npc.y - 10)) / 78;
       const q = dx * dx + dy * dy;
@@ -2639,6 +2859,7 @@
     const pRoom = global.GameMap.getRoomAt(player.x, player.y);
     let best = null, bestD = 150;
     for (const npc of npcs) {
+      if (npc.awayOutdoors) continue; // v2.7.79
       if (global.GameMap.getRoomAt(npc.x, npc.y) !== pRoom) continue;
       const d = Math.hypot(npc.x - player.x, npc.y - player.y);
       if (d < bestD) { bestD = d; best = npc; }
@@ -2770,15 +2991,22 @@
       spawnFloatingText(npc.x, npc.y - 44, '+€5 CANDY CATCH! 🍬', '#ffe866');
       spawnBurst(npc.x, npc.y - 10, '#ffe866', 24);
     } else {
+      // v2.7.83: BOO! is an interrupt line. Whoever is talking
+      // right now (Babci mid-sentence, anyone) is faded out
+      // fast and every waiting line is dropped, so Nathaniel
+      // boos in the moment of the button press — never queued
+      // behind a sentence that finishes after everyone has
+      // walked away. The victim's reply below is scheduled
+      // after this and queues behind the BOO.
       if (npc.id === 'cioci') {
         player.bubbleText = 'BOO! Cioci, give me one euro!';
-        audio.speak('nath_boo_cioci', true, null, 1.0);
+        audio.playVoice('nath_boo_cioci', { priority: true, interrupt: true });
       } else if (npc.id === 'babci') {
         player.bubbleText = 'BOO! Babci, give me one euro!';
-        audio.speak('nath_boo_babci', true, null, 1.0);
+        audio.playVoice('nath_boo_babci', { priority: true, interrupt: true });
       } else {
         player.bubbleText = 'BOO! Give me one euro!';
-        audio.speak('nath_boo_euro', true, null, 1.0);
+        audio.playVoice('nath_boo_euro', { priority: true, interrupt: true });
       }
       player.bubbleTimer = 2.5;
       player.bubbleStyle = 'euro';
@@ -2926,7 +3154,7 @@
     noiseRings.push({ x, y, r: 10, maxR: 145, life: 0.55, maxLife: 0.55 });
     const pRoom = global.GameMap.getRoomAt(x, y);
     for (const npc of npcs) {
-      if (npc.kurdeTimer > 0) continue;
+      if (npc.awayOutdoors || npc.kurdeTimer > 0) continue; // v2.7.79
       const dist = Math.hypot(npc.x - x, npc.y - y);
       const sameRoom = global.GameMap.getRoomAt(npc.x, npc.y) === pRoom;
       if (dist <= 148 && (sameRoom || global.GameMap.hasLineOfSight(npc.x, npc.y, x, y))) {
@@ -2986,6 +3214,7 @@
     const pRoom = global.GameMap.getRoomAt(player.x, player.y);
     let witness = null;
     for (const n of npcs) {
+      if (n.awayOutdoors) continue; // v2.7.79
       const nRoom = global.GameMap.getRoomAt(n.x, n.y);
       const d = Math.hypot(n.x - player.x, n.y - player.y);
       const los = global.GameMap.hasLineOfSight(n.x, n.y, player.x, player.y);
@@ -3059,7 +3288,7 @@
   let lastPetVoiceAt = 0;
   function playPetVoice(key) { // Nathaniel talks to the pets (short anti-spam cooldown)
     const now = performance.now();
-    if (!key || now - lastPetVoiceAt < 2200) return;
+    if (!key || (now >= lastPetVoiceAt && now - lastPetVoiceAt < 2200)) return;
     lastPetVoiceAt = now;
     audio.speak(key, true, null, 1.0);
   }
@@ -3081,13 +3310,13 @@
     sky.wagBoost = 2;
     sky.alertT = 2.2; // lifts his head / stands even out of a nap
     sky.dir = global.Animals.dirFrom(player.x - sky.x, player.y - sky.y, sky.dir);
-    skyGrowlCd = 7;
+    skyGrowlCd = 25; // v2.7.72: dogs rarely — Sky greets, then quiet
     skyGrowlCount++;
     if (audio.sfxDogGrowl) audio.sfxDogGrowl({ pitch: 1.08, volume, delay: delay || 0, dur: 0.65 });
   }
   // Sky notices Nathaniel nearby (same room / line of sight) and growls
   // quietly — tiptoeing shrinks the radius, hiding keeps him calm. Repeat
-  // at most every 7 s while Nathaniel stays close, like the yard dogs' cd.
+  // at most every 25 s while Nathaniel stays close (v2.7.72: rarely).
   function updateSkyReaction(dt) {
     if (skyGrowlCd > 0) skyGrowlCd -= dt;
     const sky = housePets.sky;
@@ -3102,7 +3331,7 @@
   }
   function playPetAnimalSound(id) {
     const now = performance.now();
-    if (now - lastPetSoundAt < 1600) return;
+    if (now >= lastPetSoundAt && now - lastPetSoundAt < 1600) return; // v2.7.78 clock-reset safe
     lastPetSoundAt = now;
     if (id === 'sky') skyQuietGrowl(0.5, 0.55); // quiet wrr only, NO bark indoors
     else if (id === 'wed' && audio.sfxCatPet) audio.sfxCatPet({ volume: 1, delay: 0.55 });
@@ -3115,7 +3344,8 @@
   function callHousePet(id) {
     if (!id) return false;
     const now = performance.now();
-    if (lastPetCallAt[id] != null && now - lastPetCallAt[id] < 1500) return true;
+    if (lastPetCallAt[id] != null && now >= lastPetCallAt[id] &&
+        now - lastPetCallAt[id] < 1500) return true; // v2.7.78 clock-reset safe
     lastPetCallAt[id] = now;
     player.bubbleText = housePets.callLineFor(id);
     player.bubbleTimer = 2.2;
@@ -3133,8 +3363,13 @@
     // them. In the action window it beats every other context (the
     // euro moment is brief); outside the window it is offered only
     // when nothing else claims the button (see updateHudUI order).
+    // v2.7.65: EXCEPT the Babci/Cioci BOO — scaring them lives on
+    // the big round BOO! button ONLY (sneaking up behind them and
+    // from cover alike). The pink pill never says BOO any more, so
+    // pressing it in that window must never scare either; it falls
+    // through to whatever other context it is actually showing.
     const adultWin = nearAdultForButton();
-    if (adultWin && adultWin.window) {
+    if (adultWin && adultWin.window && adultWin.mode !== 'boo') {
       tapAdultAt(adultWin.npc.x, adultWin.npc.y - 10);
       updateHudUI();
       return;
@@ -3160,6 +3395,11 @@
     const prankDist = nearP ? Math.hypot(nearP.x - player.x, nearP.y - player.y) : Infinity;
     if (nearP && (!adultNear || prankDist <= adultNear.dist) && triggerPrank()) return true;
     if (adultNear) {
+      // v2.7.65: in the BOO window the pink pill never acts on her
+      // at all — a tap on her here would BOO, and BOO is the round
+      // button's job alone. (The egg hand-over needs no button in
+      // that window: tryDeliverEggs pays out on contact by itself.)
+      if (adultNear.window && adultNear.mode === 'boo') return false;
       tapAdultAt(adultNear.npc.x, adultNear.npc.y - 10);
       updateHudUI();
       return true;
@@ -3358,33 +3598,9 @@
       timerPillEl.classList.toggle('urgent', sec <= 30 && gameState === 'playing');
     }
 
-    stealthPillEl.classList.remove('hidden-state', 'visible', 'hugged', 'tiptoe');
-    if (player.hugTimer > 0) {
-      stealthPillEl.classList.add('hugged');
-      stealthIconEl.textContent = '🤗';
-      stealthTextEl.textContent = 'HUGGED!';
-    } else if (player.listeningToNpcId) {
-      stealthPillEl.classList.add('hidden-state');
-      stealthIconEl.textContent = '👂';
-      stealthTextEl.textContent = 'LISTENING...';
-    } else if (player.hidingCoverId) {
-      const cov = global.GameMap.getCoverById(player.hidingCoverId);
-      stealthPillEl.classList.add('hidden-state');
-      stealthIconEl.textContent = cov ? cov.icon : '🛋️';
-      stealthTextEl.textContent = cov ? cov.label.toUpperCase() : 'HIDING';
-    } else if (player.bounceCoverId) { // v2.0.59
-      stealthPillEl.classList.add('visible');
-      stealthIconEl.textContent = '🛋️';
-      stealthTextEl.textContent = 'BOUNCING!';
-    } else if (player.isTiptoe) {
-      stealthPillEl.classList.add('tiptoe');
-      stealthIconEl.textContent = '👣';
-      stealthTextEl.textContent = 'TIPTOE';
-    } else {
-      stealthPillEl.classList.add('visible');
-      stealthIconEl.textContent = '👀';
-      stealthTextEl.textContent = 'IN THE OPEN';
-    }
+    // v2.7.86: no stealth status pill in the HUD any more — the
+    // sneaking/hiding state is visible on Nathaniel himself, and
+    // the pill only clashed with the egg basket in the corner.
 
     if (btnPrank) {
       const nearBowl = gameState === 'playing' ? findNearestSweetsBowl() : null;
@@ -3398,15 +3614,20 @@
         btnPrank.classList.remove('sweets-mode', 'tv-mode');
         btnPrank.classList.toggle('hidden-prank', !yAct);
         if (yAct) { prankIconEl.textContent = yAct.icon; prankTextEl.textContent = yAct.text; }
-      } else if (nearAdult && nearAdult.window) {
-        // v2.0.38: action window open — the purple button is the tap
+      } else if (nearAdult && nearAdult.window && nearAdult.mode !== 'boo') {
+        // v2.0.38: action window open — the purple button is the tap.
+        // v2.7.65: but never for the Babci/Cioci BOO. That scare is
+        // the big round BOO! button alone — sneaking up behind her
+        // and hiding in cover alike — so no second pink BOO pill
+        // above it. In the BOO window the pill only ever shows a
+        // genuinely different nearby action (sweets/TV/door/pet/
+        // prank below), never the scare and never TALK TO her
+        // (tapping her then would BOO anyway).
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
-        prankIconEl.textContent = nearAdult.mode === 'boo' ? '👻' : '🎯';
-        prankTextEl.textContent = nearAdult.mode === 'boo'
-          ? 'BOO ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '! €1'
-          : nearAdult.mode === 'catch_cioci_sweets'
-            ? 'CAUGHT YOU, CIOCI! 🍬 €5'
-            : 'GOTCHA, ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '! KURDE €1';
+        prankIconEl.textContent = '🎯';
+        prankTextEl.textContent = nearAdult.mode === 'catch_cioci_sweets'
+          ? 'CAUGHT YOU, CIOCI! 🍬 €5'
+          : 'GOTCHA, ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '! KURDE €1';
       } else if (nearBowl) {
         btnPrank.classList.remove('hidden-prank', 'tv-mode');
         btnPrank.classList.add('sweets-mode');
@@ -3417,10 +3638,7 @@
         btnPrank.classList.add('tv-mode');
         prankIconEl.textContent = '📺';
         prankTextEl.textContent = 'PLAY TV';
-      } else if (nearDoorH) {
-        btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
-        prankIconEl.textContent = '🚪';
-        prankTextEl.textContent = 'GO OUTSIDE';
+      } else if (false) { // v2.7.69: door has no pink button, walking in crosses
       } else if (nearPet) {
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
         prankIconEl.textContent = nearPet.icon;
@@ -3433,14 +3651,22 @@
         prankTextEl.textContent = nearP.id === 'tree_lights'
           ? (nearP.state === 'messed' ? 'TURN ON' : 'TURN OFF')
           : nearP.btnLabel;
-      } else if (nearAdult && nearAdult.npc.id === 'babci' && eggsInBasket() >= 20) {
+      } else if (nearAdult && nearAdult.npc.id === 'babci' && eggsInBasket() >= 20 &&
+          !(nearAdult.window && nearAdult.mode === 'boo')) {
         // v2.7.61: the egg hand-over says so, plainly — this is
         // NOT the BOO button, Babci pays €3 for the basket.
+        // v2.7.65: not in her BOO window either — pressing it from
+        // cover would have scared her instead of paying the eggs,
+        // and the round BOO! button is the only scare button.
+        // Contact alone delivers the eggs (tryDeliverEggs).
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
         prankIconEl.textContent = '🥚';
         prankTextEl.textContent = 'GIVE EGGS TO BABCI! €3';
-      } else if (nearAdult) {
-        // v2.0.38: by an indoor adult, like by the girls / Remek
+      } else if (nearAdult && !(nearAdult.window && nearAdult.mode === 'boo')) {
+        // v2.0.38: by an indoor adult, like by the girls / Remek.
+        // v2.7.65: not in the BOO window — TALK TO BABCI/CIOCI then
+        // would just be the pink BOO in disguise (the tap scares),
+        // and the round BOO! button is the only scare button.
         btnPrank.classList.remove('hidden-prank', 'sweets-mode', 'tv-mode');
         prankIconEl.textContent = '💬';
         prankTextEl.textContent = 'TALK TO ' + ADULT_BUTTON_LABEL[nearAdult.npc.id] + '!';
@@ -3519,6 +3745,79 @@
     }
   }
 
+
+  // ==================== v2.7.79 MUSIC ZONES + MENU SILENCE ====================
+  // Menu = calm waltz and NO game sounds (Nathaniel does not
+  // talk behind the menu); house = mischievous caper; yard =
+  // adventure; village = folk dance. Zone changes crossfade
+  // in audio.js. Sounds only start with PLAY/CONTINUE/NEW GAME.
+  function musicZoneNow() {
+    if (gameState === 'menu' || gameState === 'ended') return 'menu';
+    if (alienTown.active) return 'yard';
+    if (yard.active) {
+      const p = yard.p;
+      return (p && yard.inVillage && yard.inVillage(p.x, p.y)) || yard._wasVillage
+        ? 'village' : 'yard';
+    }
+    return 'home';
+  }
+  function syncMusicZone() {
+    if (audio.setGameSoundsEnabled) {
+      audio.setGameSoundsEnabled(gameState !== 'menu');
+    }
+    if (audio.musicPlaying && audio.setMusicZone) {
+      audio.setMusicZone(musicZoneNow());
+    }
+  }
+
+  // ==================== v2.7.79 CIOCI: ONE PLACE AT A TIME ====================
+  // While the outdoor Cioci exists (yard visit, village walk,
+  // hurrying home), the indoor Cioci is simply not in the
+  // house: not drawn, no vision, no BOO, no sweets, no tap.
+  // She reappears by walking in through the front door.
+  function ciociIndoorNpc() { return npcs.find((n) => n.id === 'cioci') || null; }
+  function syncCiociPresence() {
+    const npc = ciociIndoorNpc();
+    if (!npc) return;
+    const away = !!yard.cioci;
+    if (away && !npc.awayOutdoors) {
+      npc.bubbleText = ''; npc.bubbleTimer = 0;
+      npc.eatingSweetsTimer = 0; npc.eatingBowlId = null;
+      npc.kurdeTimer = 0; npc.investigateTimer = 0;
+      npc.fixingPrankId = null; npc.fixingTimer = 0;
+    }
+    npc.awayOutdoors = away;
+  }
+  function ciociEntersHouse() {
+    const npc = ciociIndoorNpc();
+    if (!npc) return;
+    npc.awayOutdoors = false;
+    npc.eatingSweetsTimer = 0; npc.eatingBowlId = null;
+    npc.kurdeTimer = 0; npc.investigateTimer = 0;
+    npc.fixingPrankId = null; npc.fixingTimer = 0;
+    const stop = CHARACTER_ITINERARIES.cioci[npc.stopIdx % CHARACTER_ITINERARIES.cioci.length];
+    if (!yard.active) {
+      // Nathaniel is inside: she comes through the front door
+      // behind him and walks to her next job from there.
+      npc.x = HOUSE_DOOR.x; npc.y = HOUSE_DOOR.y + 46;
+      npc.facing = Math.PI / 2; npc.targetFacing = Math.PI / 2;
+      npc.room = global.GameMap.getRoomAt(npc.x, npc.y);
+      npc.route = navRouteTo(npc, stop.x, stop.y, { finalSpot: stop }) || [];
+      npc.isWorking = false; npc.taskLabel = ''; npc.busyTimer = 0;
+      npc.bubbleText = 'Warm inside! 🧣'; npc.bubbleTimer = 2.6; npc.bubbleStyle = 'normal';
+    } else {
+      // She got home while Nathaniel is still out: by the time
+      // he comes in she is back at her job, not at the door.
+      npc.x = stop.x; npc.y = stop.y;
+      npc.facing = stop.facing; npc.targetFacing = stop.facing;
+      npc.room = stop.room; npc.route = [];
+      npc.isWorking = true; npc.taskLabel = stop.task;
+      npc.busyTimer = 5.5 + Math.random() * 2.5;
+      npc.bubbleText = ''; npc.bubbleTimer = 0;
+    }
+    npc.lastX = npc.x; npc.lastY = npc.y; npc.stuckTimer = 0;
+  }
+
   function setScreen(state) {
     if (state !== 'playing') resetInputState();
     // v2.0.45: leaving play for pause/menu saves the exact game,
@@ -3533,6 +3832,7 @@
     if (state !== 'ended' && creditsPopup) creditsPopup.classList.add('hidden'); // v2.0.18: popup only over the end screen
     hudEl.classList.toggle('hidden', state === 'menu');
     touchEl.classList.toggle('hidden', state !== 'playing');
+    syncMusicZone(); // v2.7.79 menu silence + zone crossfade
   }
 
   function finishRound() {
@@ -3640,6 +3940,8 @@
   // ==================== MAIN UPDATE LOOP ====================
   function update(dt) {
     elapsed += dt;
+    syncMusicZone(); // v2.7.79 house/yard/village crossfades
+    syncCiociPresence(); // v2.7.79 no indoor Cioci while she is out
 
     if (toastTimer > 0) {
       toastTimer -= dt;
@@ -3648,7 +3950,7 @@
 
     if (gameState === 'paused' || miniGameActive) return;
     if (adminPromptKind) return; // v2.7.49 Kamil is asking — world holds its breath
-    if (leaderboardOpen) return; // v2.7.51 reading the board — timer and world wait
+    if (leaderboardOpen || shopOpen) return; // v2.7.51 board / v2.7.66 shop — timer and world wait
     if (alienTown.active && gameState === 'playing') {
       const dir = getHeldDirection();
       alienTown.update(dt, {
@@ -3703,6 +4005,12 @@
       if (ciociVisitTimer <= 0 && yard.active && !yard.fleeing && yard.startCiociVisit()) {
         ciociVisitActive = true;
       }
+    }
+    // v2.7.79: Nathaniel went in first — Cioci keeps hurrying
+    // home outside and enters through the door after him.
+    if (gameState === 'playing' && !yard.active && yard.cioci && yard._updateCioci) {
+      yard._updateCioci(dt);
+      syncCiociPresence();
     }
     if (yard.active && gameState === 'playing') {
       yard.update(dt, getHeldDirection());
@@ -3841,6 +4149,18 @@
       }
     }
 
+    // v2.7.70: touching the front door transfers to the other
+    // side automatically — no pink button, no loading screen,
+    // both ways (yard.js does the outside touch). Coming back
+    // in spawns at y=104, trigger is y<80, so it never bounces
+    // straight back out.
+    if (gameState === 'playing' && !yard.active && !player.hidingCoverId &&
+        !player.bounceCoverId && player.y < HOUSE_DOOR.y + 28 &&
+        Math.abs(player.x - HOUSE_DOOR.x) < 36) {
+      enterYard();
+      updateHudUI();
+      return;
+    }
     // 2. Update Family NPCs (Living House Multi-Room Itineraries!)
     player.listeningToNpcId = null;
 
@@ -3931,6 +4251,7 @@
     }
 
     for (const npc of npcs) {
+      if (npc.awayOutdoors) continue; // v2.7.79 Cioci is outside
       if (npc.bubbleTimer > 0) npc.bubbleTimer -= dt;
       if (npc.pounceCooldown > 0) npc.pounceCooldown -= dt;
       if (npc.politeCooldown > 0) npc.politeCooldown -= dt;
@@ -4279,6 +4600,7 @@
     if (gameState === 'playing') {
       for (let i = 0; i < npcs.length; i++) for (let j = i + 1; j < npcs.length; j++) {
         const a = npcs[i], b = npcs[j];
+        if (a.awayOutdoors || b.awayOutdoors) continue; // v2.7.79
         let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
         if (d >= 34) continue;
         if (d < 0.01) { dx = 1; dy = 0; d = 1; }
@@ -4288,6 +4610,7 @@
       }
       if (!player.hidingCoverId && !player.bounceCoverId && player.pounceTimer <= 0) { // v2.0.59
         for (const n of npcs) {
+          if (n.awayOutdoors) continue; // v2.7.79
           const dx = n.x - player.x, dy = n.y - player.y, d = Math.hypot(dx, dy);
           if (d < 34 && d > 0.01) {
             const push = (34 - d) * Math.min(1, dt * 6) + 0.3;
@@ -4499,7 +4822,7 @@
     document.documentElement.style.setProperty('--card-scale', view.cardScale.toFixed(3));
     const ui = view.uiScale;
     view.basePadTop = safe.top + Math.round((yard.active ? (w > h ? 72 : 165) : landscapeShort ? 70 : 92) * ui);
-    view.porchPadTop = safe.top + Math.round((landscapeShort ? 140 : 165) * ui);
+    view.porchPadTop = safe.top + Math.round((landscapeShort ? 205 : 315) * ui); // v2.7.66 yard slice behind the door
     if (yard.active || view.padTop == null) view.padTop = view.basePadTop;
     view.padBottom = bottomOffset + Math.max(joy + 14, btnPounce + 48) + 10;
     view.padLeft = insetLeft + joy + 8;
@@ -4611,8 +4934,16 @@
 
     // snow outside the house walls (the world padding), then the house itself
     drawExteriorSnow(cx - centre.halfW, cy - centre.halfH, cx + centre.halfW, cy + centre.halfH,
-      global.GameMap.WORLD_W, global.GameMap.WORLD_H, '#dcebf7', 'rgba(150, 185, 220, 0.35)');
+      global.GameMap.WORLD_W, global.GameMap.WORLD_H, '#eef4fb', 'rgba(180, 200, 225, 0.35)');
 
+    // v2.7.67: the real yard north of the house, cloned 1:1 with
+    // the yard's own drawing (porch, driveway, Audi, hammock
+    // corner, pool, pens, people) over the whole visible north
+    // side — no clipped square, architecture runs off-screen.
+    if (yard.drawHouseYardSlice) yard.drawHouseYardSlice(ctx, elapsed, {
+      left: cx - centre.halfW, top: cy - centre.halfH,
+      right: cx + centre.halfW, bottom: cy + centre.halfH,
+    });
     global.GameMap.drawHouseFloorAndWalls(ctx, elapsed, dt);
 
     // Draw expanding footstep sound-wave rings!
@@ -4643,12 +4974,12 @@
     }
 
     for (const npc of npcs) {
-      drawVisionCone(ctx, npc);
+      if (!npc.awayOutdoors) drawVisionCone(ctx, npc); // v2.7.79
     }
 
     const readyTarget = gameState === 'playing' ? findPounceTarget() : null;
     for (const npc of npcs) {
-      drawNpcActionRings(ctx, npc, readyTarget && readyTarget.npc === npc);
+      if (!npc.awayOutdoors) drawNpcActionRings(ctx, npc, readyTarget && readyTarget.npc === npc);
     }
 
     const hideStatusNow = gameState === 'playing' ? getHideStatus() : null;
@@ -4660,6 +4991,7 @@
       drawList.push({ kind: 'cover', cov, y: sortY });
     }
     for (const n of npcs) {
+      if (n.awayOutdoors) continue; // v2.7.79 not in the house
       drawList.push({ kind: 'npc', npc: n, y: n.y + 18 });
     }
     if (!player.hidingCoverId) {
@@ -4997,6 +5329,10 @@
       }
       return;
     }
+    if (shopOpen) { // v2.7.66 Esc closes the shop window
+      if (e.code === 'Escape') { e.preventDefault(); closeShop(); }
+      return;
+    }
     // v2.7.57: OPTIONS swallows Esc (back, not resume); −/+ zoom
     // anywhere except while typing (admin password/money inputs).
     if (optionsOpen && e.code === 'Escape') { e.preventDefault(); closeOptions(); return; }
@@ -5064,7 +5400,7 @@
   }
   function pinchAllowed() {
     return gameState === 'playing' && !miniGameActive && !adminPromptKind &&
-      !leaderboardOpen && !optionsOpen && !boarScene;
+      !leaderboardOpen && !shopOpen && !optionsOpen && !boarScene;
   }
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch' || !pinchAllowed()) return;
@@ -5138,23 +5474,36 @@
       }
       return;
     }
-    if (adminPromptKind || leaderboardOpen) return;
+    if (adminPromptKind || leaderboardOpen || shopOpen) return;
     if (yard.active) {
-      const raw = cameraCenter(yard.cam.x, yard.cam.y + 800, global.WinterYard.WORLD_EAST || 1500, 1900); // v2.0.29 coop
-      const wx = raw.x + (e.clientX - rect.left - view.w / 2) / cam.zoom;
+      const WEST = global.WinterYard.WORLD_WEST || 0; // v2.7.66 village
+      const raw = cameraCenter(yard.cam.x - WEST, yard.cam.y + 800,
+        (global.WinterYard.WORLD_EAST || 1500) - WEST, 1900);
+      const wx = raw.x + WEST + (e.clientX - rect.left - view.w / 2) / cam.zoom;
       const wy = (raw.y - 800) + (e.clientY - rect.top - view.h / 2) / cam.zoom;
       if (yard.tapAdminAt && yard.tapAdminAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.7.49 Kamil in person
       if (yard.tapLeaderboardAt && yard.tapLeaderboardAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.7.51 board
       if (yard.tapSledAt && yard.tapSledAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; }
       if (yard.tapKamilAt && yard.tapKamilAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.0.43 hidden Kamil
       if (yard.tapNpcAt && yard.tapNpcAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.0.35 Remek / Oliwia / Lena
+      if (yard.tapMachineAt && yard.tapMachineAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.7.66
+      if (yard.tapVillagerAt && yard.tapVillagerAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; } // v2.7.66
       if (yard.callDogAt && yard.callDogAt(wx, wy)) { e.preventDefault(); updateHudUI(); }
       return;
     }
     const centre = cameraCenter(cam.x, cam.y, global.GameMap.WORLD_W, global.GameMap.WORLD_H);
     const wx = centre.x + (e.clientX - rect.left - view.w / 2) / cam.zoom;
     const wy = centre.y + (e.clientY - rect.top - view.h / 2) / cam.zoom;
-    if (tapAdultAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; }
+    // v2.7.78: a tap ON Sky/Wednesday is theirs even when an
+    // adult's generous tap ellipse overlaps them (Babci by the
+    // sofa used to swallow taps meant for Sky) — nearer centre
+    // wins, unless the adult is in the euro action window.
+    const petHit = housePets.petAt ? housePets.petAt(wx, wy) : null;
+    const adultHit = adultAtPoint(wx, wy);
+    const petFirst = petHit && (!adultHit ||
+      (!pounceTargetForNpc(adultHit) &&
+       petHit.dist < Math.hypot(wx - adultHit.x, wy - (adultHit.y - 10))));
+    if (!petFirst && tapAdultAt(wx, wy)) { e.preventDefault(); updateHudUI(); return; }
     const petId = housePets.callAt(wx, wy, player);
     if (petId) { e.preventDefault(); callHousePet(petId); updateHudUI(); return; }
     const cover = coverAtPoint(wx, wy);
@@ -5461,9 +5810,21 @@
   if (zoomSlider) zoomSlider.addEventListener('input', () => setUserZoom(Number(zoomSlider.value) / 100));
   if (btnZoomIn) btnZoomIn.addEventListener('click', () => setUserZoom(userZoom + 0.05));
   if (btnZoomOut) btnZoomOut.addEventListener('click', () => setUserZoom(userZoom - 0.05));
-  document.querySelectorAll('.zoom-preset-btn').forEach((b) =>
+  document.querySelectorAll('.zoom-preset-btn[data-zoom]').forEach((b) =>
     b.addEventListener('click', () => setUserZoom(Number(b.getAttribute('data-zoom')) / 100)));
   syncZoomUI();
+  // v2.7.81 music volume: slider + steppers + presets, live.
+  // The tap that opens OPTIONS already unlocked audio, so the
+  // menu/pause music follows the slider as it moves.
+  if (musicSlider) musicSlider.addEventListener('input', () => {
+    audio.unlock();
+    setMusicVolume(Number(musicSlider.value) / 100);
+  });
+  if (btnMusicUp) btnMusicUp.addEventListener('click', () => { audio.unlock(); setMusicVolume(musicVolume + 0.1); });
+  if (btnMusicDown) btnMusicDown.addEventListener('click', () => { audio.unlock(); setMusicVolume(musicVolume - 0.1); });
+  document.querySelectorAll('.music-preset-btn').forEach((b) =>
+    b.addEventListener('click', () => { audio.unlock(); setMusicVolume(Number(b.getAttribute('data-music')) / 100); }));
+  syncMusicUI();
 
   btnRestartPause.addEventListener('click', () => {
     audio.unlock();
@@ -5679,6 +6040,7 @@
       lastAnimalSound: audio.lastAnimalSound || null,
       barkBufferLoaded: !!audio.barkBuffer, // v2.0.13: real bark MP3 decoded
       voiceMix: audio.getVoiceMix ? audio.getVoiceMix() : [],
+      music: audio.musicState ? audio.musicState() : null, // v2.7.79 zones + menu gate
       sneakyActiveOrQueued: audio.isVoicePlaying('nath_sneaky'),
       sneakyCooldown: Number(sneakyCooldown.toFixed(2)),
       playerBubble: player.bubbleText,
@@ -5871,7 +6233,13 @@
     snowballNow: () => { const ok = yard.active ? yard.snowballAction() : false; updateHudUI(); return ok; },
     // v2.0.26 QA: Cioci visit clock / force a visit now
     getCiociVisitState: () => ({ timer: Number(ciociVisitTimer.toFixed(1)),
-      active: ciociVisitActive, yardCioci: yard.qaState ? yard.qaState().cioci : null }),
+      active: ciociVisitActive, yardCioci: yard.qaState ? yard.qaState().cioci : null,
+      // v2.7.79 one Cioci at a time
+      indoor: (() => { const n = ciociIndoorNpc(); return n ? {
+        awayOutdoors: !!n.awayOutdoors, x: Math.round(n.x), y: Math.round(n.y),
+        bubble: n.bubbleText } : null; })(),
+      outdoor: yard.cioci ? { x: Math.round(yard.cioci.x), y: Math.round(yard.cioci.y),
+        phase: yard.cioci.phase } : null }),
     ciociVisitNow: () => {
       if (!yard.active) return false;
       ciociVisitTimer = 0;
@@ -5978,6 +6346,21 @@
       menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
     }),
     setZoomNow: (pct) => setUserZoom(pct / 100),
+    // v2.7.81 QA: music volume options state + drivers
+    getMusicState: () => ({
+      musicVolume, pct: Math.round(musicVolume * 100),
+      sliderValue: musicSlider ? Number(musicSlider.value) : null,
+      valueText: musicValueEl ? musicValueEl.textContent : null,
+      pauseValueText: pauseMusicValueEl ? pauseMusicValueEl.textContent : null,
+      savedMusicVolume: (typeof saveData.musicVolume === 'number') ? saveData.musicVolume : null,
+      audioVolume: audio.musicVolume,
+      musicGain: audio.musicGain ? Number(audio.musicGain.gain.value.toFixed(3)) : null,
+      baseGain: audio.musicBaseGain,
+      optionsVisible: !!(optionsScreen && !optionsScreen.classList.contains('hidden')),
+      presetActive: (() => { const b = document.querySelector('.music-preset-btn.active');
+        return b ? Number(b.getAttribute('data-music')) : null; })(),
+    }),
+    setMusicVolumeNow: (pct) => setMusicVolume(pct / 100),
     openOptionsNow: () => { openOptions(); return optionsOpen; },
     closeOptionsNow: () => { closeOptions(); return optionsOpen; },
     getPlayerScreenPos: () => {
@@ -6000,8 +6383,10 @@
     },
     getYardState: () => {
       // v2.0.21: yard world spans the field (y -800) to the house (1100)
-      const raw = cameraCenter(yard.cam.x, yard.cam.y + 800, global.WinterYard.WORLD_EAST || 1500, 1900); // v2.0.29 coop
-      const centre = { x: raw.x, y: raw.y - 800 };
+      const WEST = global.WinterYard.WORLD_WEST || 0; // v2.7.66 village
+      const raw = cameraCenter(yard.cam.x - WEST, yard.cam.y + 800,
+        (global.WinterYard.WORLD_EAST || 1500) - WEST, 1900);
+      const centre = { x: raw.x + WEST, y: raw.y - 800 };
       const toScreen = (x, y) => ({
         x: Math.round((x - centre.x) * cam.zoom + view.w / 2),
         y: Math.round((y - centre.y) * cam.zoom + view.h / 2),
@@ -6015,6 +6400,8 @@
         yardDoor: yard.doorState ? yard.doorState() : null, // v2.0.14 QA
         porch: yard.porchState ? yard.porchState() : null, // v2.0.15 QA
         yard16: yard.qaState ? yard.qaState() : null, // v2.0.16 QA: barn/shed/hammock/secret/audi cd
+        village: yard.villageState ? yard.villageState() : null, // v2.7.66 QA
+        shopOpen: !!shopOpen,
         dogs: (yard.dogs || []).map((d) => ({ name: d.name, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, state: d.state, bubbleT: Number((d.bubbleT || 0).toFixed(2)), barkCd: Number((d.barkCd || 0).toFixed(2)) })),
         p: yard.p ? { x: Math.round(yard.p.x), y: Math.round(yard.p.y) } : null,
         cam: { x: Math.round(yard.cam.x), y: Math.round(yard.cam.y) },
@@ -6289,6 +6676,204 @@
     discoverKamilNow: () => {
       const km = (yard.kamils || []).find((k) => !k.found);
       return km ? yard.discoverKamil(km) : false;
+    },
+    // v2.7.82 QA: yard bubbles stay out of the village + the
+    // 30-minute sugar delivery countdown in Jadzia Shop
+    get82State: () => {
+      const bub = (ent) => ent ? { bubble: ent.bubble || '',
+        bubbleT: Number((ent.bubbleT || 0).toFixed(2)),
+        x: Math.round(ent.x), y: Math.round(ent.y) } : null;
+      const rect = (el) => { if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { x: Math.round(b.x), y: Math.round(b.y),
+          w: Math.round(b.width), h: Math.round(b.height),
+          right: Math.round(b.right), bottom: Math.round(b.bottom),
+          visible: !el.classList.contains('hidden') &&
+            getComputedStyle(el).display !== 'none' }; };
+      return {
+        menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
+        yardActive: !!yard.active,
+        player: yard.p ? { x: Math.round(yard.p.x), y: Math.round(yard.p.y),
+          inVillage: !!(yard.inVillage && yard.inVillage(yard.p.x, yard.p.y)) } : null,
+        bubbles: {
+          player: { bubble: yard.bubble || '', bubbleT: Number((yard.bubbleT || 0).toFixed(2)) },
+          fixit: bub(yard.fixit), remek: bub(yard.remek), admin: bub(yard.admin),
+          girls: (yard.girls || []).map(bub),
+          cioci: yard.cioci ? { ...bub(yard.cioci), phase: yard.cioci.phase } : null,
+          villagers: (yard.villagers || []).filter((v) => v.bubbleT > 0).map(bub),
+          dogs: (yard.dogs || []).map((d) => ({ name: d.name,
+            bubbleT: Number((d.bubbleT || 0).toFixed(2)) })),
+          vdogs: (yard.vdogs || []).map((d) => ({
+            barkT: Number((d.barkT || 0).toFixed(2)) })),
+        },
+        shop: yard.shopState ? yard.shopState() : null,
+        candy: yard.candy ? { ...yard.candy } : null,
+        shopRaw: yard.shop ? { ...yard.shop } : null,
+        shopOpen: !!shopOpen,
+        shopText: shopEl ? shopEl.textContent.replace(/\s+/g, ' ').trim() : null,
+        countdownText: (() => { const el = shopGoodsEl &&
+          shopGoodsEl.querySelector('.shop-sugar-countdown');
+          return el ? el.textContent : null; })(),
+        sugarBtn: (() => { const b = shopGoodsEl &&
+          shopGoodsEl.querySelector('[data-good-id="sugar"]');
+          return b ? { text: b.textContent.replace(/\s+/g, ' ').trim(),
+            cls: b.className, rect: rect(b) } : null; })(),
+        euros, gameState,
+        viewport: { w: window.innerWidth, h: window.innerHeight },
+        hud: { root: rect(hudEl),
+          left: rect(document.querySelector('.hud-left')),
+          center: rect(document.querySelector('.hud-center')),
+          right: rect(document.querySelector('.hud-right')),
+          euro: rect(document.getElementById('euro-pill')),
+          goal: rect(document.querySelector('.goal-wrap')),
+          timer: rect(document.getElementById('timer-pill')),
+          egg: rect(document.getElementById('egg-pill')),
+          mute: rect(document.getElementById('btn-mute')),
+          pause: rect(document.getElementById('btn-pause')) },
+        shopCard: rect(shopEl ? shopEl.querySelector('.shop-card') : null),
+      };
+    },
+    openShopNow: () => openShop(),
+    closeShopNow: () => closeShop(),
+    buyShopNow: (id) => buyShopGood(id || 'sugar'),
+    // QA driver: pretend the bag was just used up, delivery in
+    // `sec` seconds (default the real 30 minutes)
+    sugarUsedUpNow: (sec) => {
+      yard.candy.found = true;
+      yard.candy.hasSugar = false;
+      yard.candy.sugarBought = true;
+      yard.candy.sold = 30;
+      yard.shop.sugarGone = true;
+      yard.shop.sugarRestockAt = Date.now() +
+        (typeof sec === 'number' ? sec : 30 * 60) * 1000;
+      // v2.7.83: keep soldOutAt consistent (delivery = sold
+      // out + 30 min) so a short QA countdown reads as a bag
+      // that sold out 30 min before the delivery lands
+      yard.shop.sugarSoldOutAt = yard.shop.sugarRestockAt - 30 * 60 * 1000;
+      if (shopOpen) renderShop();
+      return yard.shopState();
+    },
+    // v2.7.83 QA: BOO! interrupt + sugar clock from sold-out.
+    // speakBooNow fires the exact interrupt path triggerPounce
+    // uses; candySaleNow runs one real sale completion through
+    // yard._completeCandySale at a chosen sold count.
+    speakBooNow: (key) => audio.playVoice(key || 'nath_boo_cioci',
+      { priority: true, interrupt: true }),
+    candySaleNow: (soldBefore) => {
+      yard.candy.found = true;
+      yard.candy.hasSugar = true;
+      yard.candy.sugarBought = true;
+      yard.candy.sold = typeof soldBefore === 'number' ? soldBefore : 29;
+      yard.shop.sugarGone = false;
+      yard.shop.sugarSoldOutAt = null;
+      yard.shop.sugarRestockAt = null;
+      if (!yard.machine) yard.machine = { state: 'placed', x: 0, y: 0 };
+      const prevState = yard.machine.state;
+      yard.machine.state = 'placed';
+      const before = Date.now();
+      const ok = yard._completeCandySale(yard.machine);
+      const after = Date.now();
+      yard.machine.state = prevState;
+      return { ok, before, after, candy: { ...yard.candy },
+        shop: yard.shopState ? yard.shopState() : null,
+        shopRaw: yard.shop ? { ...yard.shop } : null };
+    },
+    get83State: () => ({
+      menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
+      voiceMix: audio.getVoiceMix ? audio.getVoiceMix() : [],
+      activeVoiceKey: audio.activeVoiceKey || null,
+      lastVoiceKey: audio.lastVoiceKey || null,
+      booBuffers: ['nath_boo_euro', 'nath_boo_cioci', 'nath_boo_babci']
+        .map((k) => !!audio.voiceBuffers[k]),
+      playerBubble: player.bubbleText,
+      euros, gameState, yardActive: !!yard.active,
+      shop: yard.shopState ? yard.shopState() : null,
+      shopRaw: yard.shop ? { ...yard.shop } : null,
+      candy: yard.candy ? { ...yard.candy } : null,
+      lastCandySale: yard.lastCandySale || null,
+    }),
+    // v2.7.84 QA: Mr Fix-It barn escape, removed bench/table,
+    // stale voice lines dropped from the queue.
+    get84State: () => ({
+      menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
+      fixit: yard.fixitState ? yard.fixitState() : null,
+      furniture: yard.qaState ? (() => { const q = yard.qaState();
+        return { tables: q.tables, benches: q.benches }; })() : null,
+      voiceMix: audio.getVoiceMix ? audio.getVoiceMix() : [],
+      staleDropped: audio._staleDropped || 0,
+      freshMs: audio._voiceFreshMs ? {
+        cold: audio._voiceFreshMs('nath_hey_cold'),
+        kurde: audio._voiceFreshMs('babci_kurde'),
+        pay: audio._voiceFreshMs('cioci_pay'),
+        girl: audio._voiceFreshMs('oliwia_hello'),
+      } : null,
+      gameState, yardActive: !!yard.active,
+    }),
+    // v2.7.85 QA: Mr Fix-It like the household — Nathaniel
+    // pushes him aside, he never pushes Nathaniel; his found
+    // path goes between obstacles, squeezing only when wedged.
+    get85State: () => ({
+      menuVersion: (document.querySelector('#start-screen .festive-ribbon') || {}).textContent || null,
+      fixit: yard.fixitState ? yard.fixitState() : null,
+      player: yard.p ? { x: Math.round(yard.p.x), y: Math.round(yard.p.y),
+        vx: Math.round(yard.p.vx || 0), vy: Math.round(yard.p.vy || 0) } : null,
+      dist: (yard.p && yard.fixit)
+        ? Math.round(Math.hypot(yard.p.x - yard.fixit.x, yard.p.y - yard.fixit.y)) : null,
+      gameState, yardActive: !!yard.active,
+    }),
+    // QA driver: place both bodies, optionally send Mr Fix-It
+    // to a goal through his real path planner.
+    fixit85Place: (fx, fy, px, py, gx, gy) => {
+      if (!yard.fixit || !yard.p) return null;
+      const f = yard.fixit;
+      f.x = fx; f.y = fy; f.job = null; f.path = null;
+      f.escape = false; f.escapeR = null; f.escapeTried = false;
+      f.state = 'idle'; f.idleT = 999; f.greeted = true; f.skip = {};
+      yard.p.x = px; yard.p.y = py; yard.p.vx = 0; yard.p.vy = 0;
+      yard.cam.x = fx; yard.cam.y = fy; yard.camFrozen = true;
+      let planned = null;
+      if (gx != null && gy != null) {
+        planned = yard._fixitGoTo(gx, gy);
+        if (planned) { f.state = 'patrol'; }
+      }
+      return { planned, fixit: yard.fixitState(),
+        path: f.path ? f.path.map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) })) : null };
+    },
+    // QA driver: step Mr Fix-It (and optionally walk Nathaniel
+    // at a fixed velocity through the yard's own move()) while
+    // tracking the tightest clearance he walks through and how
+    // far each body actually travelled.
+    fixit85Step: (seconds, pvx, pvy) => {
+      const f = yard.fixit, p = yard.p;
+      if (!f || !p) return null;
+      const dt = 1 / 60, steps = Math.max(1, Math.round((seconds || 1) * 60));
+      const p0 = { x: p.x, y: p.y }, f0 = { x: f.x, y: f.y };
+      let minClear = 99, minDist = 99;
+      const wasWalking = f.state === 'patrol' || f.state === 'toJob';
+      for (let i = 0; i < steps; i++) {
+        // stop on arrival so patrol/idle does not wander off
+        // and pollute the measurement
+        if (wasWalking && f.state === 'idle') break;
+        if (pvx || pvy) {
+          p.vx = pvx || 0; p.vy = pvy || 0;
+          // the yard's own player mover is module-private; the
+          // QA walk mirrors it via update() input instead when
+          // needed — here a plain step is enough to test the
+          // push, the ground is chosen clear for it.
+          p.x += p.vx * dt; p.y += p.vy * dt;
+        }
+        yard.time += dt;
+        yard._updateFixit(dt);
+        const c = yard.fixitClearanceNow();
+        if (c < minClear) minClear = c;
+        const d = Math.hypot(p.x - f.x, p.y - f.y);
+        if (d < minDist) minDist = d;
+      }
+      return { fixit: yard.fixitState(),
+        player: { x: Math.round(p.x), y: Math.round(p.y) },
+        playerMoved: Math.round(Math.hypot(p.x - p0.x, p.y - p0.y)),
+        fixitMoved: Math.round(Math.hypot(f.x - f0.x, f.y - f0.y)),
+        minClearance: minClear, minDist: Math.round(minDist) };
     },
   };
 })(window);

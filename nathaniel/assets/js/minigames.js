@@ -152,11 +152,17 @@
     // select screen). Cioci is weak and wobbly, Daddy is properly
     // good, and the girls (Oliwia, Lenka) are genuinely hard.
     // v2.7.63: the girls are harder still, and Kamil the game
-    // admin is the HARDEST of all (diff 6): speedF 1.12 makes his
-    // top speed EXACTLY Nathaniel's (rival base 302+168p x 1.12 =
-    // 338+188p, the player's own curve — never slower), skill
-    // 0.98 means he almost never stumbles and steers round
-    // obstacles instead of hitting them (see _updateSledRival).
+    // admin is the HARDEST of all (diff 6).
+    // v2.7.65: Kamil is now plainly the FASTEST sled on the hill,
+    // not just the cleanest driver. speedF 1.24 puts his top
+    // speed at 374 -> 583 (rival base 302+168p x 1.24) — about
+    // 14% faster than Lenka (329 -> 512) and about 11% faster
+    // than Nathaniel himself (338 -> 526), so he visibly pulls
+    // away from Lenka instead of riding beside her. Beating him
+    // takes rocket starts, boost pads, drift boosts and items.
+    // Skill 0.99: he almost never stumbles and steers round
+    // obstacles instead of hitting them (see _updateSledRival),
+    // and his rocket start is guaranteed (see _initSledRace).
     { id: 'cioci',  name: 'Cioci',      icon: '🧣', color: '#156b59', trait: 'Wobbly sled',     diff: 1, speedF: 0.90, skill: 0.30, aggro: 0.30 },
     { id: 'babci',  name: 'Babci',      icon: '👵', color: '#6c3b7a', trait: 'Trap queen',      diff: 2, speedF: 0.93, skill: 0.45, aggro: 0.60 },
     { id: 'remek',  name: 'Remek',      icon: '🪵', color: '#7a4a1f', trait: 'Strong & heavy',  diff: 2, speedF: 0.96, skill: 0.40, aggro: 0.32 },
@@ -165,7 +171,7 @@
     { id: 'daddy',  name: 'Daddy',      icon: '👨', color: '#a62629', trait: 'Fast & brave',    diff: 4, speedF: 1.03, skill: 0.68, aggro: 0.50 },
     { id: 'oliwia', name: 'Oliwia',     icon: '🎀', color: '#c2185b', trait: 'Light & nimble',  diff: 5, speedF: 1.08, skill: 0.88, aggro: 0.65 },
     { id: 'lena',   name: 'Lenka',      icon: '🌼', color: '#0f766e', trait: 'Careful lines',   diff: 5, speedF: 1.09, skill: 0.92, aggro: 0.60 },
-    { id: 'kamil',  name: 'Kamil',      icon: '🕵️', color: '#1d7a46', trait: 'Game admin!',     diff: 6, speedF: 1.12, skill: 0.98, aggro: 0.85, locked: true },
+    { id: 'kamil',  name: 'Kamil',      icon: '🕵️', color: '#1d7a46', trait: 'Game admin!',     diff: 6, speedF: 1.24, skill: 0.99, aggro: 0.92, locked: true },
   ];
   const SLED_ITEMS = {
     banana:   { icon: '🍌', label: 'BANANA!' },
@@ -1417,7 +1423,8 @@
         stars: this.sledCoinsTaken || 0,
         rivalStumbles: (this.sledRivals || []).reduce((n, r) => n + (r.stumbles || 0), 0),
         // v2.7.63 QA: full tier table + top speeds. Player curve
-        // is 338 -> 526; Kamil (speedF 1.12) matches it exactly.
+        // is 338 -> 526; v2.7.65 Kamil (speedF 1.24, 374 -> 583)
+        // is the fastest of all, clearly ahead of Lenka (1.09).
         playerTopSpeed: [338, 526],
         racerTiers: SLED_RACERS.map((r) => ({ id: r.id, diff: r.diff,
           speedF: r.speedF, skill: r.skill, aggro: r.aggro,
@@ -1475,7 +1482,10 @@
           finished: false, finishTime: null, bubble: '', bubbleT: 0, crashes: 0,
           stumbles: 0, // v2.7.62 weak rivals trip often, the girls almost never
           stumbleT: this._sledStumbleEvery(base.skill) + i * 2, // v2.7.63 Kamil: longer than the race
-          rocket: Math.random() < 0.04 + base.skill * base.skill * 0.85 }; // v2.7.63 Kamil rockets ~86% of starts
+          // v2.7.65: the game admin NEVER fluffs the start — his
+          // rocket start is guaranteed, every single race.
+          rocket: base.id === 'kamil' ||
+            Math.random() < 0.04 + base.skill * base.skill * 0.85 };
       });
       this._sledSyncItemButton();
       this.hudScoreEl.textContent = '⭐0 • 2nd'; // v2.7.61 stars, not euros
@@ -1642,7 +1652,7 @@
     // v2.7.63: seconds between self-stumbles. Weak rivals trip
     // every ~9-15 s as before; above skill 0.8 the interval
     // stretches hard — Oliwia ~40 s, Lenka ~55 s, and Kamil
-    // (0.98) ~85 s, longer than the whole ~60 s race, so the
+    // (0.99) ~90 s, longer than the whole ~60 s race, so the
     // game admin practically never falls over on his own.
     _sledStumbleEvery(skill) {
       const base = (5.5 + skill * 12) + Math.random() * (4 + skill * 7);
@@ -1661,11 +1671,15 @@
       const gap = r.dist - this.sledDist;
       const rubber = gap < -1500 ? 1.02 + r.skill * 0.05
         : gap > 450 ? Math.min(1, 0.84 + r.skill * 0.16) : 1; // v2.7.63 Cioci eases off, Kamil never does
-      let target = (302 + progress * 168) * (r.speedF || 1) * rubber; // v2.7.63 Kamil 1.12 = Nathaniel's own speed
+      let target = (302 + progress * 168) * (r.speedF || 1) * rubber; // v2.7.65 Kamil 1.24 = fastest on the hill
       if (r.boostT > 0) target *= 1.45;
       if (r.spinT > 0) target *= 0.32;
       else if (r.crashT > 0) target *= 0.45;
-      r.speed += (target - r.speed) * Math.min(1, dt * (r.boostT > 0 ? 2.6 : 1.5));
+      // v2.7.65: acceleration follows the tier too — Kamil (1.24)
+      // gets up to his top speed visibly sooner than Lenka (1.09),
+      // weak rivals spool up slowest.
+      r.speed += (target - r.speed) * Math.min(1,
+        dt * (r.boostT > 0 ? 2.6 : 1.05 + (r.speedF || 1) * 0.55));
       // v2.7.61: rivals STUMBLE on their own — a wobble, a spin,
       // stars round the head — more often when they are ahead of
       // Nathaniel, so the lead keeps coming back to the kid.
@@ -1813,7 +1827,12 @@
           } else {
             this.sledSpeed = 262; // v2.7.61 snappier launch for the kid
           }
-          for (const r of this.sledRivals) r.speed = r.rocket ? 300 + r.skill * 40 : 190 + r.skill * 45; // v2.7.62 launch by skill
+          // v2.7.65: launch speed scales with the tier as well —
+          // Kamil rockets away at ~421, Lenka at ~367 even when
+          // she rockets too, so the admin leads from the first
+          // second instead of riding beside her.
+          for (const r of this.sledRivals) r.speed =
+            (r.rocket ? 300 + r.skill * 40 : 190 + r.skill * 45) * (r.speedF || 1);
           this._addPopup(165, 150, '🟢 GO!', '#5be37d');
           this._sledSyncItemButton();
         }
